@@ -1,0 +1,198 @@
+// App.tsx
+// Main entrypoint loading custom Google Fonts, initializing settings, and rendering bottom tab navigation.
+
+import React, { useEffect } from 'react';
+import { ActivityIndicator, StyleSheet, View, LogBox } from 'react-native';
+
+LogBox.ignoreLogs(['SafeAreaView has been deprecated']);
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import {
+  useFonts,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_700Bold,
+  Inter_800ExtraBold,
+} from '@expo-google-fonts/inter';
+import {
+  JetBrainsMono_400Regular,
+  JetBrainsMono_500Medium,
+  JetBrainsMono_700Bold,
+} from '@expo-google-fonts/jetbrains-mono';
+
+import { DashboardScreen } from './src/screens/DashboardScreen';
+import { DevicesScreen } from './src/screens/DevicesScreen';
+import { LogsScreen } from './src/screens/LogsScreen';
+import { SettingsScreen } from './src/screens/SettingsScreen';
+import { useVescStore } from './src/store/useVescStore';
+import * as keepAwake from 'expo-keep-awake';
+import SessionLogger from './src/utils/SessionLogger';
+
+const Tab = createBottomTabNavigator();
+
+const DarkAppTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: '#0A0A0F',
+    card: '#0D0D14',
+    border: '#1C1C27',
+    primary: '#6C63FF',
+    text: '#F0F0FF',
+  },
+};
+
+const LightAppTheme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    background: '#FFFFFF',
+    card: '#F5F5FA',
+    border: '#E2E2EC',
+    primary: '#6C63FF',
+    text: '#000000',
+  },
+};
+
+export default function App() {
+  const settings = useVescStore((state) => state.settings);
+  const isLight = settings.theme === 'light';
+  const isAmoled = !isLight && (settings.amoled_mode === true);
+  const activeTheme = isLight ? LightAppTheme : {
+    ...DarkAppTheme,
+    colors: {
+      ...DarkAppTheme.colors,
+      background: isAmoled ? '#000000' : '#0A0A0F',
+      card: isAmoled ? '#000000' : '#0D0D14',
+      border: isAmoled ? '#111116' : '#1C1C27',
+    },
+  };
+
+  // Load custom fonts asynchronously
+  const [fontsLoaded] = useFonts({
+    'Inter': Inter_400Regular,
+    'Inter-Regular': Inter_400Regular,
+    'Inter-Medium': Inter_500Medium,
+    'Inter-Bold': Inter_700Bold,
+    'Inter-ExtraBold': Inter_800ExtraBold,
+    'JetBrains Mono': JetBrainsMono_400Regular,
+    'JetBrainsMono-Regular': JetBrainsMono_400Regular,
+    'JetBrainsMono-Medium': JetBrainsMono_500Medium,
+    'JetBrainsMono-Bold': JetBrainsMono_700Bold,
+    'Minecraft': require('./assets/fonts/Minecraft.ttf'),
+  });
+
+  // Load persistent configurations from AsyncStorage on mount
+  useEffect(() => {
+    useVescStore.getState().loadSettings();
+  }, []);
+
+  const keepScreenAwakeSetting = settings.keep_screen_awake ?? true;
+
+  // Screen Keep Awake management
+  useEffect(() => {
+    if (keepScreenAwakeSetting) {
+      keepAwake.activateKeepAwakeAsync().catch(() => {});
+    } else {
+      keepAwake.deactivateKeepAwake();
+    }
+    return () => {
+      keepAwake.deactivateKeepAwake();
+    };
+  }, [keepScreenAwakeSetting]);
+
+  const connectionState = useVescStore((state) => state.connectionState);
+  const autoRecordLogsSetting = settings.auto_record_logs ?? false;
+
+  // Auto-record session logs when connected to VESC
+  useEffect(() => {
+    if (autoRecordLogsSetting && connectionState === 'connected') {
+      SessionLogger.startRecording();
+    } else {
+      if (SessionLogger.isRecording() && (!autoRecordLogsSetting || connectionState !== 'connected')) {
+        SessionLogger.stopRecording().catch(err => {
+          console.error('[LOGGER] Failed to auto-stop recording:', err);
+        });
+      }
+    }
+  }, [connectionState, autoRecordLogsSetting]);
+
+
+
+  if (!fontsLoaded) {
+    return (
+      <View style={[styles.loadingContainer, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F' }]}>
+        <ActivityIndicator size="large" color="#6C63FF" />
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaProvider>
+      <StatusBar style={isLight ? 'dark' : 'light'} />
+      <NavigationContainer theme={activeTheme}>
+        <Tab.Navigator
+          screenOptions={({ route }) => ({
+            headerShown: false,
+            tabBarIcon: ({ focused, color, size }) => {
+              let iconName: any = '';
+
+              if (route.name === 'Dashboard') {
+                iconName = focused ? 'view-dashboard' : 'view-dashboard-outline';
+              } else if (route.name === 'Devices') {
+                iconName = focused ? 'bluetooth' : 'bluetooth-audio';
+              } else if (route.name === 'Logs') {
+                iconName = focused ? 'chart-timeline-variant' : 'chart-timeline-variant-shimmer';
+              } else if (route.name === 'Settings') {
+                iconName = focused ? 'cog' : 'cog-outline';
+              }
+
+              return <MaterialCommunityIcons name={iconName as any} size={size - 2} color={color} />;
+            },
+            tabBarActiveTintColor: '#6C63FF',
+            tabBarInactiveTintColor: isLight ? '#8888AA' : '#444466',
+            tabBarStyle: [
+              styles.tabBar,
+              {
+                backgroundColor: isLight ? '#F5F5FA' : (isAmoled ? '#000000' : '#0D0D14'),
+                borderColor: isLight ? '#E2E2EC' : (isAmoled ? '#111116' : '#1C1C27'),
+              }
+            ],
+            tabBarLabelStyle: styles.tabBarLabel,
+          })}
+        >
+          <Tab.Screen name="Dashboard" component={DashboardScreen} />
+          <Tab.Screen name="Devices" component={DevicesScreen} />
+          <Tab.Screen name="Logs" component={LogsScreen} />
+          <Tab.Screen name="Settings" component={SettingsScreen} />
+        </Tab.Navigator>
+      </NavigationContainer>
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: '#0A0A0F',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabBar: {
+    backgroundColor: '#0D0D14',
+    borderTopWidth: 0.5,
+    borderColor: '#1C1C27',
+    height: 60,
+    paddingBottom: 8,
+    paddingTop: 8,
+  },
+  tabBarLabel: {
+    fontFamily: 'Inter',
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+});
