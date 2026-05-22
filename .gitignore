@@ -50,3 +50,6 @@ yarn-error.*
 *.njsproj
 *.sln
 *.sw?
+
+# releases
+/releases/

@@ -4,7 +4,21 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.7 (code 8) - [Current]
+## 📱 Version 1.0.8 (code 9) - [Current]
+**Release Date:** May 22, 2026  
+**Type:** G-Force Smoothing & Telemetry Expansion
+
+### 🛠️ Changes Implemented:
+- **Low-Pass Filtered G-Force:** Replaced raw accelerometer calculations with a net G-Force magnitude ($|G - 1.0|$) smoothed using an Exponential Moving Average ($\alpha = 0.08$) and a noise threshold deadzone ($0.05\text{ G}$) to eliminate engine/road vibration noise.
+- **Connective G-Force Tracking:** Configured the accelerometer to run only when connected to the VESC, displaying `-.--` on the dashboard when disconnected to save power.
+- **Configurable Connectivity Lock:** Added a setting toggle **"G-FORCE ONLY WHEN CONNECTED"** / **"FUERZA G SOLO CONECTADA"** under settings to allow users to toggle this VESC connectivity lock.
+- **GPS Speedometer Session Integration:** Calibrated session metrics (distance, odometer, top speed, average speed, and telemetry logs) to calculate values from mobile GPS when "USAR VELOCIDAD GPS" is active, ensuring complete data consistency.
+- **Expanded CSV Session Logging:** Configured the session logger to record 27 telemetry variables including MOSFET temperatures, current metrics, voltages, tachometer readings, amp hours, watt hours, and G-Force. Saved sessions successfully to the history tab.
+- **Version Bump:** Bumped app version to `1.0.8` (versionCode: `9`) in `app.json` and `package.json`.
+
+---
+
+## 📱 Version 1.0.7 (code 8)
 **Release Date:** May 22, 2026  
 **Type:** GPS Speedometer Improvement & Standalone Mode
 
