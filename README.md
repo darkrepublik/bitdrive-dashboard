@@ -1,4 +1,4 @@
-# VESC BLE Commander
+# BitDrive Dashboard
 
 Una aplicación React Native (Expo) premium para el monitoreo de telemetría en tiempo real de controladores de velocidad VESC (Vedder ESC) a través de Bluetooth Low Energy (BLE). Diseñada con una estética oscura estilo Tesla/Linear para vehículos eléctricos personalizados como e-skates, e-bikes y más.
 

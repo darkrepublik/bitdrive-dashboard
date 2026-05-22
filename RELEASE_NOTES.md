@@ -1,6 +1,6 @@
-# VESC BLE Commander - Release History & Version Log
+# BitDrive Dashboard - Release History & Version Log
 
-This document records the chronological development history, feature upgrades, bug reports, and resolutions for the **VESC BLE Commander** (BitDrive Dashboard) mobile application.
+This document records the chronological development history, feature upgrades, bug reports, and resolutions for the **BitDrive Dashboard** mobile application.
 
 ---
 
