@@ -16,6 +16,7 @@ import { ConnectionStatusPill } from '../components/ConnectionStatusPill';
 import { FaultBanner } from '../components/FaultBanner';
 import { SessionBar } from '../components/SessionBar';
 import { BitDriveLogo } from '../components/BitDriveLogo';
+import { Gt3DashboardView } from '../components/Gt3DashboardView';
 import { TRANSLATIONS } from '../utils/translations';
 import * as Location from 'expo-location';
 import appJson from '../../app.json';
@@ -477,161 +478,187 @@ export const DashboardScreen = () => {
         </Pressable>
       </View>
 
-      {/* Full-Screen Retro LCD Telemetry Panel */}
-      <View style={[styles.lcdDashboard, { backgroundColor: themeBg }]}>
-        {/* Massive Speed Display Area */}
-        <View style={[styles.lcdSpeedBox, { backgroundColor: themeBg }]}>
-          {/* Header Row */}
-          <View style={styles.speedHeaderRow}>
-            <Text style={[styles.speedVersionText, { color: isLight ? '#888899' : '#555566' }]}>v{appJson?.expo?.version || '1.0.1'}</Text>
-            <Text style={[styles.speedUnitText, { color: isLight ? '#888899' : '#555566' }]}>
-              {isMph ? 'MPH' : 'KPH'} ({settings.use_gps_speed ? 'GPS' : 'VESC'})
-            </Text>
+      {/* Full-Screen Dashboard Layout based on Theme selection */}
+      {settings.dashboard_theme === 'gt3' ? (
+        <Gt3DashboardView
+          voltage={voltage}
+          batteryPct={batteryPct}
+          speedStr={speedStr}
+          speedVal={speedVal}
+          speedUnit={settings.speed_unit || 'kmh'}
+          erpm={erpm}
+          erpmStr={erpmStr}
+          currentInput={values?.current_input || 0}
+          currentMotor={values?.current_motor || 0}
+          tempFet={values?.temp_fet || 0}
+          gForce={gForce}
+          displayRemainingRange={displayRemainingRange}
+          displayTrip={displayTrip}
+          connectionState={connectionState}
+          activeEscId={activeEscId}
+          topSpeed={displayTopSpeed}
+          topKw={topKw}
+          settings={settings}
+          t={t}
+          isLight={isLight}
+          isAmoled={isAmoled}
+        />
+      ) : (
+        <View style={[styles.lcdDashboard, { backgroundColor: themeBg }]}>
+          {/* Massive Speed Display Area */}
+          <View style={[styles.lcdSpeedBox, { backgroundColor: themeBg }]}>
+            {/* Header Row */}
+            <View style={styles.speedHeaderRow}>
+              <Text style={[styles.speedVersionText, { color: isLight ? '#888899' : '#555566' }]}>v{appJson?.expo?.version || '1.0.1'}</Text>
+              <Text style={[styles.speedUnitText, { color: isLight ? '#888899' : '#555566' }]}>
+                {isMph ? 'MPH' : 'KPH'} ({settings.use_gps_speed ? 'GPS' : 'VESC'})
+              </Text>
+            </View>
+            
+            {/* Centered Speed numbers */}
+            <View style={styles.speedNumContainer}>
+              <PixelText text={speedStr} pixelSize={speedPixelSize} color={speedColor} gap={0.5} />
+            </View>
           </View>
-          
-          {/* Centered Speed numbers */}
-          <View style={styles.speedNumContainer}>
-            <PixelText text={speedStr} pixelSize={speedPixelSize} color={speedColor} gap={0.5} />
+
+          {/* Telemetry Grid — 3 Columns × 3 Rows */}
+          <View style={[styles.lcdGridContainer, { backgroundColor: themeBg }]}>
+
+            {/* Row 1: Battery V | Top Speed | Peak Power */}
+            <View style={styles.lcdGridRow}>
+              <View style={styles.lcdGridCell}>
+                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.batteryV}</Text>
+                <View style={styles.pixelValRow}>
+                  <PixelText
+                    text={connectionState === 'connected' ? voltage.toFixed(1) : '0.0'}
+                    pixelSize={4.4}
+                    color={valueTextColor}
+                    gap={0.4}
+                  />
+                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>V</Text>
+                </View>
+              </View>
+
+              <View style={styles.lcdGridCell}>
+                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.topSpeed}</Text>
+                <View style={styles.pixelValRow}>
+                  <PixelText
+                    text={connectionState === 'connected' ? displayTopSpeed.toFixed(0) : '0'}
+                    pixelSize={4.4}
+                    color={speedColor}
+                    gap={0.4}
+                  />
+                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>{isMph ? 'mph' : 'kph'}</Text>
+                </View>
+              </View>
+
+              <View style={styles.lcdGridCell}>
+                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.peakPower}</Text>
+                <View style={styles.pixelValRow}>
+                  <PixelText
+                    text={connectionState === 'connected' ? topKw.toFixed(2) : '0.00'}
+                    pixelSize={4.4}
+                    color={peakPowerColor}
+                    gap={0.4}
+                  />
+                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>kW</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Row 2: ERPM | Battery A | Efficiency */}
+            <View style={styles.lcdGridRow}>
+              <View style={styles.lcdGridCell}>
+                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>ERPM</Text>
+                <View style={styles.pixelValRow}>
+                  <PixelText
+                    text={erpmStr}
+                    pixelSize={3.6}
+                    color={erpmColor}
+                    gap={0.32}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.lcdGridCell}>
+                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.batteryAmps}</Text>
+                <View style={styles.pixelValRow}>
+                  <PixelText
+                    text={connectionState === 'connected' ? (values?.current_input || 0).toFixed(1) : '0.0'}
+                    pixelSize={4.4}
+                    color={valueTextColor}
+                    gap={0.4}
+                  />
+                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>A</Text>
+                </View>
+              </View>
+
+              <View style={styles.lcdGridCell}>
+                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.motorAmps}</Text>
+                <View style={styles.pixelValRow}>
+                  <PixelText
+                    text={connectionState === 'connected' ? (values?.current_motor || 0).toFixed(1) : '0.0'}
+                    pixelSize={4.4}
+                    color={valueTextColor}
+                    gap={0.4}
+                  />
+                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>A</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Row 3: Range Rem | ESC Temp | Battery % */}
+            <View style={styles.lcdGridRow}>
+              <View style={styles.lcdGridCell}>
+                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.rangeRemaining}</Text>
+                <View style={styles.pixelValRow}>
+                  <PixelText
+                    text={connectionState === 'connected' ? displayRemainingRange.toFixed(1) : '0.0'}
+                    pixelSize={4.4}
+                    color={valueTextColor}
+                    gap={0.4}
+                  />
+                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>{isMph ? t.rangeUnitMi : t.rangeUnitKm}</Text>
+                </View>
+              </View>
+
+              <View style={styles.lcdGridCell}>
+                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.escTemp}</Text>
+                <View style={styles.pixelValRow}>
+                  <PixelText
+                    text={connectionState === 'connected' ? (values?.temp_fet || 0).toFixed(1) : '0.0'}
+                    pixelSize={4.4}
+                    color={values?.temp_fet && values.temp_fet >= settings.temp_fet_danger ? '#FF3D5A' : (values?.temp_fet && values.temp_fet >= settings.temp_fet_warning ? '#FFB300' : valueTextColor)}
+                    gap={0.4}
+                  />
+                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>°C</Text>
+                </View>
+              </View>
+
+              <View style={styles.lcdGridCell}>
+                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.gForce}</Text>
+                <View style={styles.pixelValRow}>
+                  <PixelText
+                    text={
+                      (settings.use_gforce && (!settings.gforce_only_connected || connectionState === 'connected'))
+                        ? gForce.toFixed(2)
+                        : '-.--'
+                    }
+                    pixelSize={4.4}
+                    color={valueTextColor}
+                    gap={0.4}
+                  />
+                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>G</Text>
+                </View>
+              </View>
+            </View>
+
           </View>
+
+          {/* 52px horizontal segmented battery bar at the very bottom of the screen */}
+          {renderHorizontalBattery()}
         </View>
-
-        {/* Telemetry Grid — 3 Columns × 3 Rows */}
-        <View style={[styles.lcdGridContainer, { backgroundColor: themeBg }]}>
-
-          {/* Row 1: Battery V | Top Speed | Peak Power */}
-          <View style={styles.lcdGridRow}>
-            <View style={styles.lcdGridCell}>
-              <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.batteryV}</Text>
-              <View style={styles.pixelValRow}>
-                <PixelText
-                  text={connectionState === 'connected' ? voltage.toFixed(1) : '0.0'}
-                  pixelSize={4.4}
-                  color={valueTextColor}
-                  gap={0.4}
-                />
-                <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>V</Text>
-              </View>
-            </View>
-
-            <View style={styles.lcdGridCell}>
-              <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.topSpeed}</Text>
-              <View style={styles.pixelValRow}>
-                <PixelText
-                  text={connectionState === 'connected' ? displayTopSpeed.toFixed(0) : '0'}
-                  pixelSize={4.4}
-                  color={speedColor}
-                  gap={0.4}
-                />
-                <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>{isMph ? 'mph' : 'kph'}</Text>
-              </View>
-            </View>
-
-            <View style={styles.lcdGridCell}>
-              <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.peakPower}</Text>
-              <View style={styles.pixelValRow}>
-                <PixelText
-                  text={connectionState === 'connected' ? topKw.toFixed(2) : '0.00'}
-                  pixelSize={4.4}
-                  color={peakPowerColor}
-                  gap={0.4}
-                />
-                <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>kW</Text>
-              </View>
-            </View>
-          </View>
-
-          {/* Row 2: ERPM | Battery A | Efficiency */}
-          <View style={styles.lcdGridRow}>
-            <View style={styles.lcdGridCell}>
-              <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>ERPM</Text>
-              <View style={styles.pixelValRow}>
-                <PixelText
-                  text={erpmStr}
-                  pixelSize={3.6}
-                  color={erpmColor}
-                  gap={0.32}
-                />
-              </View>
-            </View>
-
-            <View style={styles.lcdGridCell}>
-              <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.batteryAmps}</Text>
-              <View style={styles.pixelValRow}>
-                <PixelText
-                  text={connectionState === 'connected' ? (values?.current_input || 0).toFixed(1) : '0.0'}
-                  pixelSize={4.4}
-                  color={valueTextColor}
-                  gap={0.4}
-                />
-                <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>A</Text>
-              </View>
-            </View>
-
-            <View style={styles.lcdGridCell}>
-              <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.motorAmps}</Text>
-              <View style={styles.pixelValRow}>
-                <PixelText
-                  text={connectionState === 'connected' ? (values?.current_motor || 0).toFixed(1) : '0.0'}
-                  pixelSize={4.4}
-                  color={valueTextColor}
-                  gap={0.4}
-                />
-                <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>A</Text>
-              </View>
-            </View>
-          </View>
-
-          {/* Row 3: Range Rem | ESC Temp | Battery % */}
-          <View style={styles.lcdGridRow}>
-            <View style={styles.lcdGridCell}>
-              <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.rangeRemaining}</Text>
-              <View style={styles.pixelValRow}>
-                <PixelText
-                  text={connectionState === 'connected' ? displayRemainingRange.toFixed(1) : '0.0'}
-                  pixelSize={4.4}
-                  color={valueTextColor}
-                  gap={0.4}
-                />
-                <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>{isMph ? t.rangeUnitMi : t.rangeUnitKm}</Text>
-              </View>
-            </View>
-
-            <View style={styles.lcdGridCell}>
-              <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.escTemp}</Text>
-              <View style={styles.pixelValRow}>
-                <PixelText
-                  text={connectionState === 'connected' ? (values?.temp_fet || 0).toFixed(1) : '0.0'}
-                  pixelSize={4.4}
-                  color={values?.temp_fet && values.temp_fet >= settings.temp_fet_danger ? '#FF3D5A' : (values?.temp_fet && values.temp_fet >= settings.temp_fet_warning ? '#FFB300' : valueTextColor)}
-                  gap={0.4}
-                />
-                <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>°C</Text>
-              </View>
-            </View>
-
-            <View style={styles.lcdGridCell}>
-              <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.gForce}</Text>
-              <View style={styles.pixelValRow}>
-                <PixelText
-                  text={
-                    (settings.use_gforce && (!settings.gforce_only_connected || connectionState === 'connected'))
-                      ? gForce.toFixed(2)
-                      : '-.--'
-                  }
-                  pixelSize={4.4}
-                  color={valueTextColor}
-                  gap={0.4}
-                />
-                <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>G</Text>
-              </View>
-            </View>
-          </View>
-
-        </View>
-
-        {/* 52px horizontal segmented battery bar at the very bottom of the screen */}
-        {renderHorizontalBattery()}
-      </View>
+      )}
 
       {/* Fixed session summary strip above bottom tabs */}
       <SessionBar />

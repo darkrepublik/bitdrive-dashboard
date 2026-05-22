@@ -32,6 +32,7 @@ export interface VescSettings {
   auto_record_logs?: boolean;
   use_gforce?: boolean;
   gforce_only_connected?: boolean;
+  dashboard_theme?: 'pixelated' | 'gt3';
 }
 
 export interface HistorySnapshot {
@@ -105,6 +106,7 @@ const DEFAULT_SETTINGS: VescSettings = {
   auto_record_logs: false,
   use_gforce: true,
   gforce_only_connected: true,
+  dashboard_theme: 'pixelated',
 };
 
 const MAX_HISTORY_SAMPLES = 1200; // 60 seconds at 20Hz

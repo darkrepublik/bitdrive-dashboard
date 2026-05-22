@@ -29,6 +29,8 @@ export const SettingsScreen = () => {
   const [autoRecordLogs, setAutoRecordLogs] = useState(settings.auto_record_logs ?? false);
   const [useGforce, setUseGforce] = useState(settings.use_gforce ?? true);
   const [gforceOnlyConnected, setGforceOnlyConnected] = useState(settings.gforce_only_connected ?? true);
+  const [dashboardTheme, setDashboardTheme] = useState<Required<VescSettings>['dashboard_theme']>(settings.dashboard_theme || 'pixelated');
+  const [showThemeDropdown, setShowThemeDropdown] = useState(false);
 
   const [tempFetWarning, setTempFetWarning] = useState(settings.temp_fet_warning.toString());
   const [tempFetDanger, setTempFetDanger] = useState(settings.temp_fet_danger.toString());
@@ -69,6 +71,7 @@ export const SettingsScreen = () => {
     setAutoRecordLogs(settings.auto_record_logs ?? false);
     setUseGforce(settings.use_gforce ?? true);
     setGforceOnlyConnected(settings.gforce_only_connected ?? true);
+    setDashboardTheme(settings.dashboard_theme || 'pixelated');
     setTempFetWarning(settings.temp_fet_warning.toString());
     setTempFetDanger(settings.temp_fet_danger.toString());
     setVoltageWarningPerCell((settings.voltage_warning_per_cell ?? 3.4).toString());
@@ -132,6 +135,7 @@ export const SettingsScreen = () => {
         auto_record_logs: autoRecordLogs,
         use_gforce: useGforce,
         gforce_only_connected: gforceOnlyConnected,
+        dashboard_theme: dashboardTheme,
         temp_fet_warning: fetWarnNum,
         temp_fet_danger: fetDangerNum,
         voltage_warning_per_cell: voltWarnPerCellNum,
@@ -253,6 +257,67 @@ export const SettingsScreen = () => {
                 >
                   <Text style={[styles.segmentText, { color: theme === 'light' ? '#F0F0FF' : (isLight ? '#555566' : '#444466') }, theme === 'light' && styles.segmentTextActive]}>{t.themeLight}</Text>
                 </Pressable>
+              </View>
+            </View>
+
+            <View style={styles.divider} />
+
+            {/* Dashboard Theme Selection */}
+            <View style={[styles.settingRow, { zIndex: 1000 }]}>
+              <View style={styles.labelCol}>
+                <Text style={[styles.settingLabel, { color: themeText }]}>{t.dashboardTheme}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.dashboardThemeDesc}</Text>
+              </View>
+              <View style={styles.dropdownWrapper}>
+                <Pressable
+                  style={[styles.dropdownHeader, { backgroundColor: isLight ? '#EAEAEA' : '#0A0A0F', borderColor: themeBorder }]}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setShowThemeDropdown(!showThemeDropdown);
+                  }}
+                >
+                  <Text style={[styles.dropdownHeaderText, { color: themeText }]}>
+                    {dashboardTheme === 'pixelated' ? t.themePixelated : t.themeGt3}
+                  </Text>
+                  <MaterialCommunityIcons 
+                    name={showThemeDropdown ? "chevron-up" : "chevron-down"} 
+                    size={16} 
+                    color={themeSubText} 
+                  />
+                </Pressable>
+                
+                {showThemeDropdown && (
+                  <View style={[styles.dropdownList, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
+                    <Pressable
+                      style={[styles.dropdownItem, dashboardTheme === 'pixelated' && { backgroundColor: isLight ? '#DCDCE6' : '#1C1C2A' }]}
+                      onPress={async () => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                        setDashboardTheme('pixelated');
+                        setShowThemeDropdown(false);
+                        await updateSettings({ dashboard_theme: 'pixelated' });
+                      }}
+                    >
+                      <Text style={[styles.dropdownItemText, { color: themeText }]}>{t.themePixelated}</Text>
+                      {dashboardTheme === 'pixelated' && (
+                        <MaterialCommunityIcons name="check" size={14} color="#6C63FF" />
+                      )}
+                    </Pressable>
+                    <Pressable
+                      style={[styles.dropdownItem, dashboardTheme === 'gt3' && { backgroundColor: isLight ? '#DCDCE6' : '#1C1C2A' }]}
+                      onPress={async () => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                        setDashboardTheme('gt3');
+                        setShowThemeDropdown(false);
+                        await updateSettings({ dashboard_theme: 'gt3' });
+                      }}
+                    >
+                      <Text style={[styles.dropdownItemText, { color: themeText }]}>{t.themeGt3}</Text>
+                      {dashboardTheme === 'gt3' && (
+                        <MaterialCommunityIcons name="check" size={14} color="#6C63FF" />
+                      )}
+                    </Pressable>
+                  </View>
+                )}
               </View>
             </View>
 
@@ -915,5 +980,53 @@ const styles = StyleSheet.create({
     fontSize: 8.5,
     color: '#444466',
     textAlign: 'center',
+  },
+  dropdownWrapper: {
+    position: 'relative',
+    width: 120,
+    zIndex: 1000,
+  },
+  dropdownHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+    borderWidth: 0.5,
+    height: 32,
+  },
+  dropdownHeaderText: {
+    fontFamily: 'Inter',
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  dropdownList: {
+    position: 'absolute',
+    top: 36,
+    left: 0,
+    right: 0,
+    borderRadius: 6,
+    borderWidth: 0.5,
+    padding: 2,
+    zIndex: 1001,
+    elevation: 5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+  },
+  dropdownItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 4,
+  },
+  dropdownItemText: {
+    fontFamily: 'Inter',
+    fontSize: 9,
+    fontWeight: '700',
   },
 });

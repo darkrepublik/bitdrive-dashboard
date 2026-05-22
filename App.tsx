@@ -22,6 +22,11 @@ import {
   JetBrainsMono_500Medium,
   JetBrainsMono_700Bold,
 } from '@expo-google-fonts/jetbrains-mono';
+import {
+  Orbitron_400Regular,
+  Orbitron_700Bold,
+  Orbitron_900Black,
+} from '@expo-google-fonts/orbitron';
 
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { DevicesScreen } from './src/screens/DevicesScreen';
@@ -83,6 +88,9 @@ export default function App() {
     'JetBrainsMono-Medium': JetBrainsMono_500Medium,
     'JetBrainsMono-Bold': JetBrainsMono_700Bold,
     'Minecraft': require('./assets/fonts/Minecraft.ttf'),
+    'Orbitron-Regular': Orbitron_400Regular,
+    'Orbitron-Bold': Orbitron_700Bold,
+    'Orbitron-Black': Orbitron_900Black,
   });
 
   // Load persistent configurations from AsyncStorage on mount
