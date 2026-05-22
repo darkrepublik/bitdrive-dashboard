@@ -27,6 +27,12 @@ import {
   Orbitron_700Bold,
   Orbitron_900Black,
 } from '@expo-google-fonts/orbitron';
+import {
+  ChakraPetch_400Regular,
+  ChakraPetch_500Medium,
+  ChakraPetch_600SemiBold,
+  ChakraPetch_700Bold,
+} from '@expo-google-fonts/chakra-petch';
 
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { DevicesScreen } from './src/screens/DevicesScreen';
@@ -91,6 +97,10 @@ export default function App() {
     'Orbitron-Regular': Orbitron_400Regular,
     'Orbitron-Bold': Orbitron_700Bold,
     'Orbitron-Black': Orbitron_900Black,
+    'ChakraPetch-Regular': ChakraPetch_400Regular,
+    'ChakraPetch-Medium': ChakraPetch_500Medium,
+    'ChakraPetch-SemiBold': ChakraPetch_600SemiBold,
+    'ChakraPetch-Bold': ChakraPetch_700Bold,
   });
 
   // Load persistent configurations from AsyncStorage on mount
