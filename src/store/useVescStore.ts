@@ -5,6 +5,8 @@ import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { VescValues } from '../ble/VescPacket';
 import * as Haptics from 'expo-haptics';
+import * as Location from 'expo-location';
+import { Accelerometer } from 'expo-sensors';
 
 export interface VescSettings {
   motor_poles: number;
@@ -28,6 +30,8 @@ export interface VescSettings {
   keep_screen_awake?: boolean;
   use_gps_speed?: boolean;
   auto_record_logs?: boolean;
+  use_gforce?: boolean;
+  gforce_only_connected?: boolean;
 }
 
 export interface HistorySnapshot {
@@ -60,6 +64,9 @@ interface VescState {
   sessionMaxPower: number; // peak watts in this session
   sessionTopSpeed: number; // peak speed in km/h
   lastSavedOdo: number; // throttle anchor
+  gpsSpeedKmh: number;
+  gpsError: 'permission_denied' | 'disabled' | null;
+  gForce: number;
 
   // Actions
   setConnectionState: (state: 'connected' | 'disconnected' | 'connecting' | 'error') => void;
@@ -96,6 +103,8 @@ const DEFAULT_SETTINGS: VescSettings = {
   keep_screen_awake: true,
   use_gps_speed: false,
   auto_record_logs: false,
+  use_gforce: true,
+  gforce_only_connected: true,
 };
 
 const MAX_HISTORY_SAMPLES = 1200; // 60 seconds at 20Hz
@@ -106,6 +115,94 @@ const createEmptyHistory = (): VescHistory => ({
   temp: Array(MAX_HISTORY_SAMPLES).fill(0),
   voltage: Array(MAX_HISTORY_SAMPLES).fill(0),
 });
+
+let gpsSubscription: any = null;
+let accelSubscription: any = null;
+
+const startGpsTracking = async () => {
+  if (gpsSubscription) return;
+  try {
+    const { status } = await Location.requestForegroundPermissionsAsync();
+    if (status !== 'granted') {
+      console.warn('[GPS STORE] Foreground location permissions denied');
+      useVescStore.setState({ gpsError: 'permission_denied', gpsSpeedKmh: 0 });
+      return;
+    }
+
+    const enabled = await Location.hasServicesEnabledAsync();
+    if (!enabled) {
+      console.warn('[GPS STORE] Location services disabled');
+      useVescStore.setState({ gpsError: 'disabled', gpsSpeedKmh: 0 });
+      return;
+    }
+
+    useVescStore.setState({ gpsError: null });
+
+    gpsSubscription = await Location.watchPositionAsync(
+      {
+        accuracy: Location.Accuracy.BestForNavigation,
+        timeInterval: 400,
+        distanceInterval: 0,
+      },
+      (location) => {
+        const speedMs = location.coords.speed;
+        if (speedMs !== null && speedMs >= 0.278) { // Filter out jitter below ~1 km/h
+          const speedKmh = speedMs * 3.6;
+          useVescStore.setState({ gpsSpeedKmh: speedKmh, gpsError: null });
+        } else {
+          useVescStore.setState({ gpsSpeedKmh: 0 });
+        }
+      }
+    );
+  } catch (err) {
+    console.error('[GPS STORE] watchPositionAsync error:', err);
+    useVescStore.setState({ gpsError: 'disabled', gpsSpeedKmh: 0 });
+  }
+};
+
+const stopGpsTracking = () => {
+  if (gpsSubscription) {
+    gpsSubscription.remove();
+    gpsSubscription = null;
+  }
+  useVescStore.setState({ gpsSpeedKmh: 0, gpsError: null });
+};
+
+let lastMagnitude = 1.0;
+const startAccelerometer = () => {
+  if (accelSubscription) return;
+  Accelerometer.setUpdateInterval(100); // 10Hz
+  accelSubscription = Accelerometer.addListener((data) => {
+    const magnitude = Math.sqrt(data.x * data.x + data.y * data.y + data.z * data.z);
+    const alpha = 0.08; // Stronger low-pass filter (smaller = smoother, filters road jitter)
+    lastMagnitude = alpha * magnitude + (1 - alpha) * lastMagnitude;
+    
+    // Subtract gravity (1.0G) to show net force on the device
+    const netG = Math.abs(lastMagnitude - 1.0);
+    // Apply a deadzone threshold of 0.05G to ignore small road noise/engine jitter
+    const filteredG = netG < 0.05 ? 0.0 : netG;
+    useVescStore.setState({ gForce: filteredG });
+  });
+};
+
+const stopAccelerometer = () => {
+  if (accelSubscription) {
+    accelSubscription.remove();
+    accelSubscription = null;
+  }
+  useVescStore.setState({ gForce: 0 });
+};
+
+const syncGForceTracker = () => {
+  const state = useVescStore.getState();
+  const shouldRun = state.settings.use_gforce && 
+    (!state.settings.gforce_only_connected || state.connectionState === 'connected');
+  if (shouldRun) {
+    startAccelerometer();
+  } else {
+    stopAccelerometer();
+  }
+};
 
 export const useVescStore = create<VescState>((set, get) => ({
   connectionState: 'disconnected',
@@ -126,12 +223,16 @@ export const useVescStore = create<VescState>((set, get) => ({
   sessionMaxPower: 0,
   sessionTopSpeed: 0,
   lastSavedOdo: 0,
+  gpsSpeedKmh: 0,
+  gpsError: null,
+  gForce: 0,
 
   setConnectionState: (state) => {
     set({ connectionState: state });
     if (state === 'connected') {
       get().resetSession();
     }
+    syncGForceTracker();
   },
 
   setDevices: (devices) => set({ devices }),
@@ -147,7 +248,15 @@ export const useVescStore = create<VescState>((set, get) => ({
         history[id] = createEmptyHistory();
       }
     });
-    set({ polledEscIds, history });
+
+    // Auto-select activeEscId if not present in polledEscIds
+    const currentActive = get().activeEscId;
+    let nextActive = currentActive;
+    if (polledEscIds.length > 0 && !polledEscIds.includes(currentActive)) {
+      nextActive = polledEscIds[0];
+    }
+
+    set({ polledEscIds, history, activeEscId: nextActive });
   },
 
   updateValues: (escId, incomingValues) => {
@@ -155,13 +264,15 @@ export const useVescStore = create<VescState>((set, get) => ({
     const state = get();
     const currentValues = { ...state.values, [escId]: incomingValues };
 
-    // Calculate speed in kmh using configured settings
-    const speedKmh = Math.abs(
-      (incomingValues.rpm / (state.settings.motor_poles / 2)) *
-        (60 / state.settings.gear_ratio) *
-        ((state.settings.wheel_diameter_mm * Math.PI) / 1000.0) /
-        1000.0
-    );
+    // Calculate speed in kmh using configured settings or GPS speed
+    const speedKmh = state.settings.use_gps_speed
+      ? state.gpsSpeedKmh
+      : Math.abs(
+          (incomingValues.rpm / (state.settings.motor_poles / 2)) *
+            (60 / state.settings.gear_ratio) *
+            ((state.settings.wheel_diameter_mm * Math.PI) / 1000.0) /
+            1000.0
+        );
 
     // Update circular history buffer for this ESC
     const escHistory = state.history[escId] || createEmptyHistory();
@@ -286,6 +397,18 @@ export const useVescStore = create<VescState>((set, get) => ({
     const updated = { ...get().settings, ...newSettings };
     set({ settings: updated });
     await AsyncStorage.setItem('vesc_settings', JSON.stringify(updated));
+
+    // Handle GPS dynamic state
+    if (newSettings.use_gps_speed !== undefined) {
+      if (newSettings.use_gps_speed) {
+        startGpsTracking();
+      } else {
+        stopGpsTracking();
+      }
+    }
+
+    // Handle G-Force dynamic state
+    syncGForceTracker();
   },
 
   loadSettings: async () => {
@@ -307,6 +430,12 @@ export const useVescStore = create<VescState>((set, get) => ({
         }
       }
       set(loadedState);
+
+      // Start global listeners
+      syncGForceTracker();
+      if (loadedState.settings?.use_gps_speed) {
+        startGpsTracking();
+      }
     } catch (e) {
       console.error('Failed to load local storage configurations:', e);
     }

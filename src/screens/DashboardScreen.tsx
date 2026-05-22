@@ -219,6 +219,9 @@ export const DashboardScreen = () => {
   const sessionTopSpeed = useVescStore((state) => state.sessionTopSpeed);
   const polledEscIds = useVescStore((state) => state.polledEscIds);
   const rollingHistory3Min = useVescStore((state) => state.rollingHistory3Min);
+  const gpsSpeedKmh = useVescStore((state) => state.gpsSpeedKmh);
+  const gpsError = useVescStore((state) => state.gpsError);
+  const gForce = useVescStore((state) => state.gForce);
 
   // Dynamic theme colors (AMOLED = pure black backgrounds)
   const isLight = settings.theme === 'light';
@@ -258,71 +261,7 @@ export const DashboardScreen = () => {
     };
   }, [sessionStartTime]);
 
-  const [gpsSpeedKmh, setGpsSpeedKmh] = useState(0);
-  const [gpsError, setGpsError] = useState<'permission_denied' | 'disabled' | null>(null);
-
-  // GPS Speed subscription
-  useEffect(() => {
-    let subscription: any = null;
-    let isActive = true;
-
-    const startTracking = async () => {
-      setGpsError(null);
-      if (!settings.use_gps_speed) {
-        setGpsSpeedKmh(0);
-        return;
-      }
-
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== 'granted') {
-          console.warn('[GPS SPEED] Foreground location permissions denied');
-          setGpsError('permission_denied');
-          return;
-        }
-
-        const enabled = await Location.hasServicesEnabledAsync();
-        if (!enabled) {
-          console.warn('[GPS SPEED] Location services disabled');
-          setGpsError('disabled');
-          return;
-        }
-
-        if (!isActive) return;
-
-        subscription = await Location.watchPositionAsync(
-          {
-            accuracy: Location.Accuracy.BestForNavigation,
-            timeInterval: 400,
-            distanceInterval: 0,
-          },
-          (location) => {
-            if (!isActive) return;
-            setGpsError(null);
-            const speedMs = location.coords.speed;
-            if (speedMs !== null && speedMs >= 0.278) { // Filter out jitter below ~1 km/h
-              const speedKmh = speedMs * 3.6;
-              setGpsSpeedKmh(speedKmh);
-            } else {
-              setGpsSpeedKmh(0);
-            }
-          }
-        );
-      } catch (err) {
-        console.error('[GPS SPEED] watchPositionAsync error:', err);
-        setGpsError('disabled');
-      }
-    };
-
-    startTracking();
-
-    return () => {
-      isActive = false;
-      if (subscription) {
-        subscription.remove();
-      }
-    };
-  }, [settings.use_gps_speed]);
+  // Local GPS subscription removed; now handled globally in useVescStore.
 
   // Telemetry variables formatting
   const voltage = values ? values.v_in : 0;
@@ -545,7 +484,9 @@ export const DashboardScreen = () => {
           {/* Header Row */}
           <View style={styles.speedHeaderRow}>
             <Text style={[styles.speedVersionText, { color: isLight ? '#888899' : '#555566' }]}>v{appJson?.expo?.version || '1.0.1'}</Text>
-            <Text style={[styles.speedUnitText, { color: isLight ? '#888899' : '#555566' }]}>{isMph ? 'MPH' : 'KPH'}</Text>
+            <Text style={[styles.speedUnitText, { color: isLight ? '#888899' : '#555566' }]}>
+              {isMph ? 'MPH' : 'KPH'} ({settings.use_gps_speed ? 'GPS' : 'VESC'})
+            </Text>
           </View>
           
           {/* Centered Speed numbers */}
@@ -669,15 +610,19 @@ export const DashboardScreen = () => {
             </View>
 
             <View style={styles.lcdGridCell}>
-              <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.batteryPct}</Text>
+              <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.gForce}</Text>
               <View style={styles.pixelValRow}>
                 <PixelText
-                  text={connectionState === 'connected' ? batteryPct.toFixed(0) : '0'}
+                  text={
+                    (settings.use_gforce && (!settings.gforce_only_connected || connectionState === 'connected'))
+                      ? gForce.toFixed(2)
+                      : '-.--'
+                  }
                   pixelSize={4.4}
-                  color={batteryPct <= 15 ? '#FF3D5A' : batteryPct <= 30 ? '#FFB300' : valueTextColor}
+                  color={valueTextColor}
                   gap={0.4}
                 />
-                <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>%</Text>
+                <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>G</Text>
               </View>
             </View>
           </View>

@@ -19,6 +19,22 @@ export interface TelemetryRow {
   erpm: number;
   faultCode: number;
   powerW: number;
+  ampHours: number;
+  ampHoursCharged: number;
+  wattHours: number;
+  wattHoursCharged: number;
+  tachometer: number;
+  tachometerAbs: number;
+  idCurrent: number;
+  iqCurrent: number;
+  vdVoltage: number;
+  vqVoltage: number;
+  pidPos: number;
+  controllerId: number;
+  tempMos1: number;
+  tempMos2: number;
+  tempMos3: number;
+  gForce: number;
 }
 
 export interface SessionRecord {
@@ -58,16 +74,25 @@ class SessionLogger {
     this.recordingIntervalId = setInterval(() => {
       const storeState = useVescStore.getState();
       const activeId = storeState.activeEscId;
-      const values = storeState.values[activeId];
+      let values = storeState.values[activeId];
+
+      if (!values) {
+        const availableIds = Object.keys(storeState.values);
+        if (availableIds.length > 0) {
+          values = storeState.values[Number(availableIds[0])];
+        }
+      }
 
       if (!values) return; // Skip if no values populated yet
 
-      const speedKmh = Math.abs(
-        (values.rpm / storeState.settings.motor_poles) *
-          (60 / storeState.settings.gear_ratio) *
-          ((storeState.settings.wheel_diameter_mm * Math.PI) / 1000.0) /
-          1000.0
-      );
+      const speedKmh = storeState.settings.use_gps_speed
+        ? storeState.gpsSpeedKmh
+        : Math.abs(
+            (values.rpm / (storeState.settings.motor_poles / 2)) *
+              (60 / storeState.settings.gear_ratio) *
+              ((storeState.settings.wheel_diameter_mm * Math.PI) / 1000.0) /
+              1000.0
+          );
 
       const power = values.v_in * values.current_input;
       if (power > this.maxPowerRecorded) {
@@ -86,6 +111,22 @@ class SessionLogger {
         erpm: values.rpm,
         faultCode: values.fault_code,
         powerW: parseFloat(power.toFixed(1)),
+        ampHours: values.amp_hours,
+        ampHoursCharged: values.amp_hours_charged,
+        wattHours: values.watt_hours,
+        wattHoursCharged: values.watt_hours_charged,
+        tachometer: values.tachometer,
+        tachometerAbs: values.tachometer_abs,
+        idCurrent: values.id,
+        iqCurrent: values.iq,
+        vdVoltage: values.vd,
+        vqVoltage: values.vq,
+        pidPos: values.pid_pos_now,
+        controllerId: values.controller_id,
+        tempMos1: values.temp_mos1,
+        tempMos2: values.temp_mos2,
+        tempMos3: values.temp_mos3,
+        gForce: parseFloat(storeState.gForce.toFixed(2)),
       };
 
       this.currentLogs.push(row);
@@ -164,7 +205,23 @@ class SessionLogger {
       'Duty Cycle (%)',
       'ERPM',
       'Fault Code',
-      'Power (W)'
+      'Power (W)',
+      'Amp Hours (Ah)',
+      'Amp Hours Charged (Ah)',
+      'Watt Hours (Wh)',
+      'Watt Hours Charged (Wh)',
+      'Tachometer',
+      'Tachometer Abs',
+      'Id Current (A)',
+      'Iq Current (A)',
+      'Vd Voltage (V)',
+      'Vq Voltage (V)',
+      'PID Position',
+      'Controller ID',
+      'MOSFET 1 Temp (C)',
+      'MOSFET 2 Temp (C)',
+      'MOSFET 3 Temp (C)',
+      'G-Force'
     ];
 
     const csvRows = [headers.join(',')];
@@ -181,7 +238,23 @@ class SessionLogger {
         row.dutyCycle,
         row.erpm,
         row.faultCode,
-        row.powerW
+        row.powerW,
+        row.ampHours,
+        row.ampHoursCharged,
+        row.wattHours,
+        row.wattHoursCharged,
+        row.tachometer,
+        row.tachometerAbs,
+        row.idCurrent,
+        row.iqCurrent,
+        row.vdVoltage,
+        row.vqVoltage,
+        row.pidPos,
+        row.controllerId,
+        row.tempMos1,
+        row.tempMos2,
+        row.tempMos3,
+        row.gForce
       ];
       csvRows.push(line.join(','));
     });

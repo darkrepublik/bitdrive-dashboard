@@ -27,6 +27,8 @@ export const SettingsScreen = () => {
   const [keepScreenAwake, setKeepScreenAwake] = useState(settings.keep_screen_awake ?? true);
   const [useGpsSpeed, setUseGpsSpeed] = useState(settings.use_gps_speed ?? false);
   const [autoRecordLogs, setAutoRecordLogs] = useState(settings.auto_record_logs ?? false);
+  const [useGforce, setUseGforce] = useState(settings.use_gforce ?? true);
+  const [gforceOnlyConnected, setGforceOnlyConnected] = useState(settings.gforce_only_connected ?? true);
 
   const [tempFetWarning, setTempFetWarning] = useState(settings.temp_fet_warning.toString());
   const [tempFetDanger, setTempFetDanger] = useState(settings.temp_fet_danger.toString());
@@ -65,6 +67,8 @@ export const SettingsScreen = () => {
     setKeepScreenAwake(settings.keep_screen_awake ?? true);
     setUseGpsSpeed(settings.use_gps_speed ?? false);
     setAutoRecordLogs(settings.auto_record_logs ?? false);
+    setUseGforce(settings.use_gforce ?? true);
+    setGforceOnlyConnected(settings.gforce_only_connected ?? true);
     setTempFetWarning(settings.temp_fet_warning.toString());
     setTempFetDanger(settings.temp_fet_danger.toString());
     setVoltageWarningPerCell((settings.voltage_warning_per_cell ?? 3.4).toString());
@@ -126,6 +130,8 @@ export const SettingsScreen = () => {
         keep_screen_awake: keepScreenAwake,
         use_gps_speed: useGpsSpeed,
         auto_record_logs: autoRecordLogs,
+        use_gforce: useGforce,
+        gforce_only_connected: gforceOnlyConnected,
         temp_fet_warning: fetWarnNum,
         temp_fet_danger: fetDangerNum,
         voltage_warning_per_cell: voltWarnPerCellNum,
@@ -197,18 +203,20 @@ export const SettingsScreen = () => {
               <View style={[styles.segmentedContainer, { backgroundColor: isLight ? '#EAEAEA' : '#0A0A0F', borderColor: themeBorder }]}>
                 <Pressable
                   style={[styles.segmentBtn, language === 'en' && styles.segmentBtnActive]}
-                  onPress={() => {
+                  onPress={async () => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     setLanguage('en');
+                    await updateSettings({ language: 'en' });
                   }}
                 >
                   <Text style={[styles.segmentText, { color: isLight && language !== 'en' ? '#555566' : (language === 'en' ? '#F0F0FF' : '#444466') }, language === 'en' && styles.segmentTextActive]}>EN</Text>
                 </Pressable>
                 <Pressable
                   style={[styles.segmentBtn, language === 'es' && styles.segmentBtnActive]}
-                  onPress={() => {
+                  onPress={async () => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     setLanguage('es');
+                    await updateSettings({ language: 'es' });
                   }}
                 >
                   <Text style={[styles.segmentText, { color: isLight && language !== 'es' ? '#555566' : (language === 'es' ? '#F0F0FF' : '#444466') }, language === 'es' && styles.segmentTextActive]}>ES</Text>
@@ -227,18 +235,20 @@ export const SettingsScreen = () => {
               <View style={[styles.segmentedContainer, { backgroundColor: isLight ? '#EAEAEA' : '#0A0A0F', borderColor: themeBorder }]}>
                 <Pressable
                   style={[styles.segmentBtn, theme === 'dark' && styles.segmentBtnActive]}
-                  onPress={() => {
+                  onPress={async () => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     setTheme('dark');
+                    await updateSettings({ theme: 'dark' });
                   }}
                 >
                   <Text style={[styles.segmentText, { color: theme === 'dark' ? '#F0F0FF' : (isLight ? '#555566' : '#444466') }, theme === 'dark' && styles.segmentTextActive]}>{t.themeDark}</Text>
                 </Pressable>
                 <Pressable
                   style={[styles.segmentBtn, theme === 'light' && styles.segmentBtnActive]}
-                  onPress={() => {
+                  onPress={async () => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     setTheme('light');
+                    await updateSettings({ theme: 'light' });
                   }}
                 >
                   <Text style={[styles.segmentText, { color: theme === 'light' ? '#F0F0FF' : (isLight ? '#555566' : '#444466') }, theme === 'light' && styles.segmentTextActive]}>{t.themeLight}</Text>
@@ -256,9 +266,10 @@ export const SettingsScreen = () => {
               </View>
               <Switch
                 value={amoledMode}
-                onValueChange={(val) => {
+                onValueChange={async (val) => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   setAmoledMode(val);
+                  await updateSettings({ amoled_mode: val });
                 }}
                 trackColor={{ false: '#333344', true: '#6C63FF' }}
                 thumbColor={amoledMode ? '#FFFFFF' : '#888899'}
@@ -275,9 +286,10 @@ export const SettingsScreen = () => {
               </View>
               <Switch
                 value={keepScreenAwake}
-                onValueChange={(val) => {
+                onValueChange={async (val) => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   setKeepScreenAwake(val);
+                  await updateSettings({ keep_screen_awake: val });
                 }}
                 trackColor={{ false: '#333344', true: '#6C63FF' }}
                 thumbColor={keepScreenAwake ? '#FFFFFF' : '#888899'}
@@ -294,9 +306,10 @@ export const SettingsScreen = () => {
               </View>
               <Switch
                 value={useGpsSpeed}
-                onValueChange={(val) => {
+                onValueChange={async (val) => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   setUseGpsSpeed(val);
+                  await updateSettings({ use_gps_speed: val });
                 }}
                 trackColor={{ false: '#333344', true: '#6C63FF' }}
                 thumbColor={useGpsSpeed ? '#FFFFFF' : '#888899'}
@@ -313,14 +326,57 @@ export const SettingsScreen = () => {
               </View>
               <Switch
                 value={autoRecordLogs}
-                onValueChange={(val) => {
+                onValueChange={async (val) => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   setAutoRecordLogs(val);
+                  await updateSettings({ auto_record_logs: val });
                 }}
                 trackColor={{ false: '#333344', true: '#6C63FF' }}
                 thumbColor={autoRecordLogs ? '#FFFFFF' : '#888899'}
               />
             </View>
+
+            <View style={styles.divider} />
+
+            {/* Use G-Force Toggle */}
+            <View style={styles.settingRow}>
+              <View style={styles.labelCol}>
+                <Text style={[styles.settingLabel, { color: themeText }]}>{t.useGforce}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.useGforceDesc}</Text>
+              </View>
+              <Switch
+                value={useGforce}
+                onValueChange={async (val) => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setUseGforce(val);
+                  await updateSettings({ use_gforce: val });
+                }}
+                trackColor={{ false: '#333344', true: '#6C63FF' }}
+                thumbColor={useGforce ? '#FFFFFF' : '#888899'}
+              />
+            </View>
+
+            {useGforce && (
+              <>
+                <View style={styles.divider} />
+                <View style={styles.settingRow}>
+                  <View style={styles.labelCol}>
+                    <Text style={[styles.settingLabel, { color: themeText }]}>{t.gforceOnlyConnected}</Text>
+                    <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.gforceOnlyConnectedDesc}</Text>
+                  </View>
+                  <Switch
+                    value={gforceOnlyConnected}
+                    onValueChange={async (val) => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setGforceOnlyConnected(val);
+                      await updateSettings({ gforce_only_connected: val });
+                    }}
+                    trackColor={{ false: '#333344', true: '#6C63FF' }}
+                    thumbColor={gforceOnlyConnected ? '#FFFFFF' : '#888899'}
+                  />
+                </View>
+              </>
+            )}
 
           </View>
 
@@ -340,18 +396,20 @@ export const SettingsScreen = () => {
               <View style={[styles.segmentedContainer, { backgroundColor: isLight ? '#EAEAEA' : '#0A0A0F', borderColor: themeBorder }]}>
                 <Pressable
                   style={[styles.segmentBtn, speedUnit === 'kmh' && styles.segmentBtnActive]}
-                  onPress={() => {
+                  onPress={async () => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     setSpeedUnit('kmh');
+                    await updateSettings({ speed_unit: 'kmh' });
                   }}
                 >
                   <Text style={[styles.segmentText, { color: isLight && speedUnit !== 'kmh' ? '#555566' : (speedUnit === 'kmh' ? '#F0F0FF' : '#444466') }, speedUnit === 'kmh' && styles.segmentTextActive]}>KM/H</Text>
                 </Pressable>
                 <Pressable
                   style={[styles.segmentBtn, speedUnit === 'mph' && styles.segmentBtnActive]}
-                  onPress={() => {
+                  onPress={async () => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     setSpeedUnit('mph');
+                    await updateSettings({ speed_unit: 'mph' });
                   }}
                 >
                   <Text style={[styles.segmentText, { color: isLight && speedUnit !== 'mph' ? '#555566' : (speedUnit === 'mph' ? '#F0F0FF' : '#444466') }, speedUnit === 'mph' && styles.segmentTextActive]}>MPH</Text>
