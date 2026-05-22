@@ -517,7 +517,7 @@ export const DashboardScreen = () => {
               <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.topSpeed}</Text>
               <View style={styles.pixelValRow}>
                 <PixelText
-                  text={connectionState === 'connected' ? displayTopSpeed.toFixed(1) : '0.0'}
+                  text={connectionState === 'connected' ? displayTopSpeed.toFixed(0) : '0'}
                   pixelSize={4.4}
                   color={speedColor}
                   gap={0.4}
@@ -568,15 +568,15 @@ export const DashboardScreen = () => {
             </View>
 
             <View style={styles.lcdGridCell}>
-              <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.efficiency}</Text>
+              <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.motorAmps}</Text>
               <View style={styles.pixelValRow}>
                 <PixelText
-                  text={connectionState === 'connected' ? displayEnergy.toFixed(1) : '0.0'}
+                  text={connectionState === 'connected' ? (values?.current_motor || 0).toFixed(1) : '0.0'}
                   pixelSize={4.4}
                   color={valueTextColor}
                   gap={0.4}
                 />
-                <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>Wh/{isMph ? 'mi' : 'km'}</Text>
+                <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>A</Text>
               </View>
             </View>
           </View>
