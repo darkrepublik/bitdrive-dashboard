@@ -16,7 +16,7 @@ interface Gt3DashboardViewProps {
   currentInput: number;
   currentMotor: number;
   tempFet: number;
-  gForce: number;
+  displayEnergy: number;
   displayRemainingRange: number;
   displayTrip: number;
   connectionState: 'connected' | 'disconnected' | 'connecting' | 'error';
@@ -48,7 +48,7 @@ export const Gt3DashboardView = ({
   currentInput,
   currentMotor,
   tempFet,
-  gForce,
+  displayEnergy,
   displayRemainingRange,
   displayTrip,
   connectionState,
@@ -66,6 +66,8 @@ export const Gt3DashboardView = ({
   const themeSubText = isLight ? '#555566' : '#888899';
   const themeBorder = isLight ? '#E2E2EC' : '#161622';
   const themeCardBg = isLight ? '#F5F5FA' : '#09090E';
+
+  const lang = settings.language || 'en';
 
   // Dynamic Shift Lights (Symmetrical outside-to-inside)
   const currentRPM = connectionState === 'connected' ? Math.abs(erpm) : 0;
@@ -182,7 +184,7 @@ export const Gt3DashboardView = ({
     return path;
   }, [segments]);
 
-  // Static ticks and numeric labels
+  // Static ticks and numeric labels (Based on actual VESC ERPM values 10K-60K)
   const getStaticTicks = (width: number) => {
     const lengths: number[] = [];
     let totalLength = 0;
@@ -195,13 +197,12 @@ export const Gt3DashboardView = ({
     }
 
     const tickConfigs = [
-      { label: '1', p: 0.05 },
-      { label: '2', p: 0.20 },
-      { label: '3', p: 0.38 },
-      { label: '4', p: 0.54 },
-      { label: '5', p: 0.70 },
-      { label: '6', p: 0.86 },
-      { label: '7', p: 1.0, isRed: true },
+      { label: '10K', p: 10000 / MAX_ERPM },
+      { label: '20K', p: 20000 / MAX_ERPM },
+      { label: '30K', p: 30000 / MAX_ERPM },
+      { label: '40K', p: 40000 / MAX_ERPM },
+      { label: '50K', p: 50000 / MAX_ERPM },
+      { label: '60K', p: 1.0, isRed: true },
     ];
 
     return tickConfigs.map((config) => {
@@ -230,7 +231,7 @@ export const Gt3DashboardView = ({
 
       // Dynamic offsets based on normal angle to keep text properly separated from expanding ticks
       const tickLength = 50;
-      const lx = x + Math.cos(normalAngle) * (tickLength + 22);
+      const lx = x + Math.cos(normalAngle) * (tickLength + 35);
       const ly = y + Math.sin(normalAngle) * (tickLength + 22);
 
       return {
@@ -422,9 +423,6 @@ export const Gt3DashboardView = ({
             <Text style={[styles.centerBatteryValText, { color: themeText }]}>
               {batteryPct}%
             </Text>
-            <Text style={[styles.centerBatteryVoltsText, { color: themeSubText }]}>
-              {voltage.toFixed(1)}V
-            </Text>
           </View>
         </View>
         <View style={styles.centerBatteryBarRow}>
@@ -532,7 +530,7 @@ export const Gt3DashboardView = ({
             style={[
               styles.tickLabelText,
               {
-                left: tick.lx - 15, // Centered for width 30
+                left: tick.lx - 20, // Centered for width 40
                 top: tick.ly - 10,  // Centered vertically
                 color: tick.isRed ? '#FF1744' : (isLight ? '#555' : '#888'),
               },
@@ -546,6 +544,9 @@ export const Gt3DashboardView = ({
         <View style={styles.leftWidgets}>
           {/* Range/Battery remaining */}
           <View style={styles.widgetContainer}>
+            <Text style={[styles.widgetLabel, { color: themeSubText }]}>
+              {lang === 'es' ? 'RANGO' : 'RANGE'}
+            </Text>
             <View style={styles.widgetRow}>
               <MaterialCommunityIcons
                 name="gas-station"
@@ -565,6 +566,9 @@ export const Gt3DashboardView = ({
 
           {/* Temp */}
           <View style={styles.widgetContainer}>
+            <Text style={[styles.widgetLabel, { color: themeSubText }]}>
+              {lang === 'es' ? 'TEMP' : 'TEMP'}
+            </Text>
             <View style={styles.widgetRow}>
               <MaterialCommunityIcons
                 name="thermometer"
@@ -668,11 +672,14 @@ export const Gt3DashboardView = ({
             <Text style={[styles.rpmUnitLabelText, { color: isCritical ? '#FF1744' : themeSubText }]}>RPM</Text>
           </View>
           {/* Total Trip odometer */}
-          <View style={styles.odoContainer}>
+          <View style={[styles.odoContainer, { alignItems: 'flex-end' }]}>
+            <Text style={[styles.widgetLabel, { color: themeSubText, textAlign: 'right' }]}>
+              {lang === 'es' ? (speedUnit === 'mph' ? 'MI RECORRIDAS' : 'KM RECORRIDOS') : 'TRIP'}
+            </Text>
             <Text 
               numberOfLines={1} 
               adjustsFontSizeToFit 
-              style={[styles.odoValue, { color: themeText }]}>
+              style={[styles.odoValue, { color: themeText, textAlign: 'right' }]}>
               {displayTrip.toFixed(1)}
               <Text style={styles.widgetUnit}> {speedUnit === 'mph' ? 'mi' : 'km'}</Text>
             </Text>
@@ -750,18 +757,16 @@ export const Gt3DashboardView = ({
           </Text>
         </View>
 
-        {/* G-Force */}
+        {/* Efficiency */}
         <View style={[styles.gridCell, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
-          <Text style={[styles.gridLabel, { color: themeSubText }]}>{t.gForce}</Text>
+          <Text style={[styles.gridLabel, { color: themeSubText }]}>{t.efficiency}</Text>
           <Text 
             numberOfLines={1} 
             adjustsFontSizeToFit 
             style={[styles.gridValue, { color: themeText }]}
           >
-            {(settings.use_gforce && (!settings.gforce_only_connected || connectionState === 'connected'))
-              ? gForce.toFixed(2)
-              : '0.00'}
-            <Text style={styles.gridUnit}> G</Text>
+            {connectionState === 'connected' ? displayEnergy.toFixed(1) : '0.0'}
+            <Text style={styles.gridUnit}> Wh/{speedUnit === 'mph' ? 'mi' : 'km'}</Text>
           </Text>
         </View>
       </View>
@@ -864,9 +869,16 @@ const styles = StyleSheet.create({
     position: 'absolute',
     fontFamily: 'ChakraPetch-Bold',
     fontSize: 14,
-    width: 30,
+    width: 40,
     textAlign: 'center',
     zIndex: 3,
+  },
+  widgetLabel: {
+    fontFamily: 'ChakraPetch-Bold',
+    fontSize: 10,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+    marginBottom: 2,
   },  leftWidgets: {
     position: 'absolute',
     left: 110,

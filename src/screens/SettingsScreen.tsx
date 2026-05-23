@@ -41,6 +41,14 @@ export const SettingsScreen = () => {
   const [batteryParallel, setBatteryParallel] = useState((settings.battery_cells_parallel || 4).toString());
   const [cellCapacity, setCellCapacity] = useState((settings.cell_capacity_ah || 4.0).toString());
 
+  const [modeEcoKw, setModeEcoKw] = useState((settings.mode_eco_kw ?? 1.0).toString());
+  const [modeEcoAccel, setModeEcoAccel] = useState((settings.mode_eco_accel ?? 60).toString());
+  const [modeSportKw, setModeSportKw] = useState((settings.mode_sport_kw ?? 2.5).toString());
+  const [modeSportAccel, setModeSportAccel] = useState((settings.mode_sport_accel ?? 80).toString());
+  const [modeProKw, setModeProKw] = useState((settings.mode_pro_kw ?? 5.0).toString());
+  const [modeProAccel, setModeProAccel] = useState((settings.mode_pro_accel ?? 100).toString());
+  const [activeMode, setActiveMode] = useState<number>(settings.active_mode ?? 0);
+
   const [saveSuccess, setSaveSuccess] = useState(false);
 
   // Dynamic Theme Colors based on active local choice (reflects instantly in Settings UI)
@@ -79,6 +87,13 @@ export const SettingsScreen = () => {
     setBatteryCells((settings.battery_cells || 12).toString());
     setBatteryParallel((settings.battery_cells_parallel || 4).toString());
     setCellCapacity((settings.cell_capacity_ah || 4.0).toString());
+    setModeEcoKw((settings.mode_eco_kw ?? 1.0).toString());
+    setModeEcoAccel((settings.mode_eco_accel ?? 60).toString());
+    setModeSportKw((settings.mode_sport_kw ?? 2.5).toString());
+    setModeSportAccel((settings.mode_sport_accel ?? 80).toString());
+    setModeProKw((settings.mode_pro_kw ?? 5.0).toString());
+    setModeProAccel((settings.mode_pro_accel ?? 100).toString());
+    setActiveMode(settings.active_mode ?? 0);
   }, [settings]);
 
   // Stepper helper
@@ -104,6 +119,13 @@ export const SettingsScreen = () => {
     const parallelNum = parseInt(batteryParallel, 10);
     const capacityNum = parseFloat(cellCapacity);
 
+    const ecoKwNum = parseFloat(modeEcoKw);
+    const ecoAccelNum = parseInt(modeEcoAccel, 10);
+    const sportKwNum = parseFloat(modeSportKw);
+    const sportAccelNum = parseInt(modeSportAccel, 10);
+    const proKwNum = parseFloat(modeProKw);
+    const proAccelNum = parseInt(modeProAccel, 10);
+
     // Validate inputs
     if (
       isNaN(polesNum) || polesNum <= 0 ||
@@ -114,7 +136,13 @@ export const SettingsScreen = () => {
       isNaN(voltDangerPerCellNum) || voltDangerPerCellNum <= 0 ||
       isNaN(cellsNum) || cellsNum < 1 || cellsNum > 32 ||
       isNaN(parallelNum) || parallelNum < 1 || parallelNum > 32 ||
-      isNaN(capacityNum) || capacityNum <= 0 || capacityNum > 20
+      isNaN(capacityNum) || capacityNum <= 0 || capacityNum > 20 ||
+      isNaN(ecoKwNum) || ecoKwNum <= 0 ||
+      isNaN(ecoAccelNum) || ecoAccelNum <= 0 || ecoAccelNum > 100 ||
+      isNaN(sportKwNum) || sportKwNum <= 0 ||
+      isNaN(sportAccelNum) || sportAccelNum <= 0 || sportAccelNum > 100 ||
+      isNaN(proKwNum) || proKwNum <= 0 ||
+      isNaN(proAccelNum) || proAccelNum <= 0 || proAccelNum > 100
     ) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       Alert.alert(t.invalidSettings, t.invalidSettingsDesc);
@@ -143,6 +171,13 @@ export const SettingsScreen = () => {
         battery_cells: cellsNum,
         battery_cells_parallel: parallelNum,
         cell_capacity_ah: capacityNum,
+        mode_eco_kw: ecoKwNum,
+        mode_eco_accel: ecoAccelNum,
+        mode_sport_kw: sportKwNum,
+        mode_sport_accel: sportAccelNum,
+        mode_pro_kw: proKwNum,
+        mode_pro_accel: proAccelNum,
+        active_mode: activeMode,
       });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -736,6 +771,135 @@ export const SettingsScreen = () => {
             </View>
           </View>
 
+          {/* Section 4: Drive Mode Power Calibrations */}
+          <View style={styles.sectionHeaderContainer}>
+            <MaterialCommunityIcons name="shield-outline" size={16} color="#6C63FF" />
+            <Text style={[styles.sectionTitle, { color: themeSubText }]}>{t.driveModeSettings}</Text>
+          </View>
+
+          <View style={[styles.card, { backgroundColor: themeCardBg, borderColor: themeCardBorder }]}>
+            {/* Active Mode */}
+            <View style={styles.settingRow}>
+              <View style={styles.labelCol}>
+                <Text style={[styles.settingLabel, { color: themeText }]}>{t.driveModes}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{language === 'es' ? 'Seleccionar modo de manejo activo' : 'Select active drive mode'}</Text>
+              </View>
+              <View style={[styles.segmentedContainer, { backgroundColor: isLight ? '#EAEAEA' : '#0A0A0F', borderColor: themeBorder }]}>
+                <Pressable
+                  style={[styles.segmentBtn, activeMode === 0 && styles.segmentBtnActive]}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setActiveMode(0);
+                  }}
+                >
+                  <Text style={[styles.segmentText, { color: isLight && activeMode !== 0 ? '#555566' : (activeMode === 0 ? '#F0F0FF' : '#444466') }, activeMode === 0 && styles.segmentTextActive]}>ECO</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.segmentBtn, activeMode === 1 && styles.segmentBtnActive]}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setActiveMode(1);
+                  }}
+                >
+                  <Text style={[styles.segmentText, { color: isLight && activeMode !== 1 ? '#555566' : (activeMode === 1 ? '#F0F0FF' : '#444466') }, activeMode === 1 && styles.segmentTextActive]}>SPORT</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.segmentBtn, activeMode === 2 && styles.segmentBtnActive]}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setActiveMode(2);
+                  }}
+                >
+                  <Text style={[styles.segmentText, { color: isLight && activeMode !== 2 ? '#555566' : (activeMode === 2 ? '#F0F0FF' : '#444466') }, activeMode === 2 && styles.segmentTextActive]}>PRO</Text>
+                </Pressable>
+              </View>
+            </View>
+
+            <View style={styles.divider} />
+
+            {/* ECO Mode Config */}
+            <View style={styles.settingRow}>
+              <View style={styles.labelCol}>
+                <Text style={[styles.settingLabel, { color: themeText }]}>{t.modeEco} CONFIG</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.maxPowerLimit} / {t.throttleScaling}</Text>
+              </View>
+              <View style={styles.dualInputs}>
+                <TextInput
+                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: themeBorder }]}
+                  keyboardType="numeric"
+                  value={modeEcoKw}
+                  onChangeText={setModeEcoKw}
+                  placeholder="kW"
+                  placeholderTextColor="#888"
+                />
+                <TextInput
+                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: themeBorder }]}
+                  keyboardType="number-pad"
+                  value={modeEcoAccel}
+                  onChangeText={setModeEcoAccel}
+                  placeholder="%"
+                  placeholderTextColor="#888"
+                />
+              </View>
+            </View>
+
+            <View style={styles.divider} />
+
+            {/* SPORT Mode Config */}
+            <View style={styles.settingRow}>
+              <View style={styles.labelCol}>
+                <Text style={[styles.settingLabel, { color: themeText }]}>{t.modeSport} CONFIG</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.maxPowerLimit} / {t.throttleScaling}</Text>
+              </View>
+              <View style={styles.dualInputs}>
+                <TextInput
+                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: themeBorder }]}
+                  keyboardType="numeric"
+                  value={modeSportKw}
+                  onChangeText={setModeSportKw}
+                  placeholder="kW"
+                  placeholderTextColor="#888"
+                />
+                <TextInput
+                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: themeBorder }]}
+                  keyboardType="number-pad"
+                  value={modeSportAccel}
+                  onChangeText={setModeSportAccel}
+                  placeholder="%"
+                  placeholderTextColor="#888"
+                />
+              </View>
+            </View>
+
+            <View style={styles.divider} />
+
+            {/* PRO Mode Config */}
+            <View style={styles.settingRow}>
+              <View style={styles.labelCol}>
+                <Text style={[styles.settingLabel, { color: themeText }]}>{t.modePro} CONFIG</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.maxPowerLimit} / {t.throttleScaling}</Text>
+              </View>
+              <View style={styles.dualInputs}>
+                <TextInput
+                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: themeBorder }]}
+                  keyboardType="numeric"
+                  value={modeProKw}
+                  onChangeText={setModeProKw}
+                  placeholder="kW"
+                  placeholderTextColor="#888"
+                />
+                <TextInput
+                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: themeBorder }]}
+                  keyboardType="number-pad"
+                  value={modeProAccel}
+                  onChangeText={setModeProAccel}
+                  placeholder="%"
+                  placeholderTextColor="#888"
+                />
+              </View>
+            </View>
+          </View>
+
           {/* Action Buttons */}
           <View style={styles.buttonContainer}>
             <Pressable style={styles.saveBtn} onPress={handleSave}>
@@ -994,16 +1158,16 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 6,
     borderWidth: 0.5,
-    height: 36,
+    height: 40,
   },
   dropdownHeaderText: {
     fontFamily: 'Inter',
-    fontSize: 11,
+    fontSize: 14,
     fontWeight: '700',
   },
   dropdownList: {
     position: 'absolute',
-    top: 40,
+    top: 44,
     left: 0,
     right: 0,
     borderRadius: 6,
@@ -1026,7 +1190,7 @@ const styles = StyleSheet.create({
   },
   dropdownItemText: {
     fontFamily: 'Inter',
-    fontSize: 11,
+    fontSize: 14,
     fontWeight: '700',
   },
 });

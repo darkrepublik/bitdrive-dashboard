@@ -425,6 +425,10 @@ export const DashboardScreen = () => {
   const valueTextColor = isLight ? '#000000' : '#FFFFFF';
   const peakPowerColor = isLight ? '#008B00' : '#00E676'; // Dark green vs neon green
 
+  const activeModeVal = settings.active_mode ?? 0;
+  const activeModeLabel = activeModeVal === 0 ? 'ECO' : (activeModeVal === 1 ? 'SPORT' : 'PRO');
+  const modeButtonLabel = lang === 'es' ? `MODO: ${activeModeLabel}` : `MODE: ${activeModeLabel}`;
+
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: themeBg }]} edges={['top']}>
       {/* Top Header: Logo + Connection Status */}
@@ -491,6 +495,20 @@ export const DashboardScreen = () => {
           <MaterialCommunityIcons name="speedometer" size={14} color={isLight ? '#555566' : '#A0A0C0'} />
           <Text style={[styles.toolbarButtonText, { color: isLight ? '#333344' : '#A0A0C0' }]}>{isMph ? 'MPH' : 'KM/H'}</Text>
         </Pressable>
+
+        {/* Drive Mode cycler button */}
+        <Pressable 
+          style={({ pressed }) => [styles.toolbarButton, { backgroundColor: isLight ? '#FFFFFF' : '#11111E', borderColor: isLight ? '#E2E2EC' : '#26263A' }, pressed && styles.toolbarButtonPressed]}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            const currentMode = settings.active_mode ?? 0;
+            const nextMode = (currentMode + 1) % 3;
+            useVescStore.getState().updateSettings({ active_mode: nextMode });
+          }}
+        >
+          <MaterialCommunityIcons name="flash" size={14} color="#6C63FF" />
+          <Text style={[styles.toolbarButtonText, { color: '#6C63FF' }]}>{modeButtonLabel}</Text>
+        </Pressable>
       </View>
 
       {/* Full-Screen Dashboard Layout based on Theme selection */}
@@ -506,7 +524,7 @@ export const DashboardScreen = () => {
           currentInput={values?.current_input || 0}
           currentMotor={values?.current_motor || 0}
           tempFet={values?.temp_fet || 0}
-          gForce={gForce}
+          displayEnergy={displayEnergy}
           displayRemainingRange={displayRemainingRange}
           displayTrip={displayTrip}
           connectionState={connectionState}
@@ -651,19 +669,15 @@ export const DashboardScreen = () => {
               </View>
 
               <View style={styles.lcdGridCell}>
-                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.gForce}</Text>
+                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.efficiency}</Text>
                 <View style={styles.pixelValRow}>
                   <PixelText
-                    text={
-                      (settings.use_gforce && (!settings.gforce_only_connected || connectionState === 'connected'))
-                        ? gForce.toFixed(2)
-                        : '-.--'
-                    }
+                    text={connectionState === 'connected' ? displayEnergy.toFixed(1) : '0.0'}
                     pixelSize={4.4}
                     color={valueTextColor}
                     gap={0.4}
                   />
-                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>G</Text>
+                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>Wh/{isMph ? 'mi' : 'km'}</Text>
                 </View>
               </View>
             </View>

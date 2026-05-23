@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    height: 52,
+    height: 62,
     width: '100%',
   },
   statBox: {
@@ -87,12 +87,12 @@ const styles = StyleSheet.create({
   },
   separator: {
     width: 0.5,
-    height: 24,
+    height: 30,
     backgroundColor: '#2A2A3A',
   },
   label: {
     fontFamily: 'Inter',
-    fontSize: 8,
+    fontSize: 10.5,
     fontWeight: '700',
     color: '#8888AA',
     letterSpacing: 0.8,
@@ -100,13 +100,13 @@ const styles = StyleSheet.create({
   },
   value: {
     fontFamily: 'JetBrains Mono',
-    fontSize: 12,
+    fontSize: 15,
     fontWeight: '500',
     color: '#F0F0FF',
   },
   unit: {
     fontFamily: 'Inter',
-    fontSize: 8,
+    fontSize: 10.5,
     color: '#8888AA',
     marginLeft: 1,
     fontWeight: '600',

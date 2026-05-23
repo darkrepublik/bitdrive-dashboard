@@ -2,7 +2,9 @@
 // Header pill indicator for BLE connection status with looping pulse animations.
 
 import React from 'react';
-import { View, Text, StyleSheet, Animated } from 'react-native';
+import { Text, StyleSheet, Animated, Pressable } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import * as Haptics from 'expo-haptics';
 import { useVescStore } from '../store/useVescStore';
 
 const PulsingDot = ({ color }: { color: string }) => {
@@ -51,6 +53,7 @@ const PulsingDot = ({ color }: { color: string }) => {
 
 export const ConnectionStatusPill = () => {
   const connectionState = useVescStore((state) => state.connectionState);
+  const navigation = useNavigation<any>();
 
   const getStatusDetails = () => {
     switch (connectionState) {
@@ -85,14 +88,24 @@ export const ConnectionStatusPill = () => {
   const details = getStatusDetails();
 
   return (
-    <View style={[styles.container, { backgroundColor: details.bg, borderColor: `${details.color}22` }]}>
+    <Pressable
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        navigation.navigate('Devices');
+      }}
+      style={({ pressed }) => [
+        styles.container,
+        { backgroundColor: details.bg, borderColor: `${details.color}22` },
+        pressed && { opacity: 0.7 }
+      ]}
+    >
       {connectionState === 'connected' || connectionState === 'connecting' ? (
         <PulsingDot color={details.color} />
       ) : (
-        <View style={[styles.dot, { backgroundColor: details.color }]} />
+        <Animated.View style={[styles.dot, { backgroundColor: details.color }]} />
       )}
       <Text style={[styles.text, { color: details.color }]}>{details.text}</Text>
-    </View>
+    </Pressable>
   );
 };
 
