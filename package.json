@@ -1,6 +1,6 @@
 {
   "name": "bitdrive-dashboard",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",

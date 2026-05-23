@@ -27,6 +27,7 @@ interface Gt3DashboardViewProps {
   t: any;
   isLight: boolean;
   isAmoled: boolean;
+  isKwExceeded?: boolean;
 }
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -59,6 +60,7 @@ export const Gt3DashboardView = ({
   t,
   isLight,
   isAmoled,
+  isKwExceeded = false,
 }: Gt3DashboardViewProps) => {
   // Theme styling overrides
   const themeBg = isLight ? '#FFFFFF' : '#000000';
@@ -74,6 +76,21 @@ export const Gt3DashboardView = ({
   const rpmProgress = Math.min(1.0, currentRPM / MAX_ERPM);
   const dutyCyclePct = rpmProgress * 100;
   const [flashOn, setFlashOn] = useState(false);
+  const [flashRed, setFlashRed] = useState(false);
+
+  useEffect(() => {
+    let interval: any = null;
+    if (isKwExceeded && connectionState === 'connected') {
+      interval = setInterval(() => {
+        setFlashRed(f => !f);
+      }, 250);
+    } else {
+      setFlashRed(false);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isKwExceeded, connectionState]);
 
   useEffect(() => {
     let interval: any = null;
@@ -152,7 +169,7 @@ export const Gt3DashboardView = ({
 
       const angle = Math.atan2(dy, dx);
       const normalAngle = angle + Math.PI / 2;
-      const tickLength = 50; // Constant tick width
+      const tickLength = 20; // Constant tick width
       const x1 = x;
       const y1 = y;
       const x2 = x + Math.cos(normalAngle) * tickLength;
@@ -230,8 +247,8 @@ export const Gt3DashboardView = ({
       }
 
       // Dynamic offsets based on normal angle to keep text properly separated from expanding ticks
-      const tickLength = 50;
-      const lx = x + Math.cos(normalAngle) * (tickLength + 35);
+      const tickLength = 20;
+      const lx = x + Math.cos(normalAngle) * (tickLength + 15);
       const ly = y + Math.sin(normalAngle) * (tickLength + 22);
 
       return {
@@ -290,7 +307,7 @@ export const Gt3DashboardView = ({
       accumulated += lengths[i];
     }
 
-    const currentTickLength = 50;
+    const currentTickLength = 20;
 
     return {
       transform: [
@@ -530,7 +547,7 @@ export const Gt3DashboardView = ({
             style={[
               styles.tickLabelText,
               {
-                left: tick.lx - 20, // Centered for width 40
+                left: tick.lx - 15, // Centered for width 30
                 top: tick.ly - 10,  // Centered vertically
                 color: tick.isRed ? '#FF1744' : (isLight ? '#555' : '#888'),
               },
@@ -737,7 +754,7 @@ export const Gt3DashboardView = ({
           <Text 
             numberOfLines={1} 
             adjustsFontSizeToFit 
-            style={[styles.gridValue, { color: topKw > 0 ? (isLight ? '#008B00' : '#00E676') : themeText }]}
+            style={[styles.gridValue, { color: flashRed ? '#FF3D5A' : (topKw > 0 ? (isLight ? '#008B00' : '#00E676') : themeText) }]}
           >
             {topKw.toFixed(2)}
             <Text style={styles.gridUnit}> kW</Text>
@@ -814,7 +831,7 @@ const styles = StyleSheet.create({
   hudDottedLine: {
     position: 'absolute',
     top: 175,
-    left: 110,
+    left: 80,
     right: 15,
     height: 1,
     borderWidth: 0.8,
@@ -824,7 +841,7 @@ const styles = StyleSheet.create({
   hudDottedAnchorLeft: {
     position: 'absolute',
     top: 173,
-    left: 105,
+    left: 75,
     width: 5,
     height: 5,
     borderRadius: 2.5,
@@ -869,9 +886,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     fontFamily: 'ChakraPetch-Bold',
     fontSize: 14,
-    width: 40,
+    width: 30,
     textAlign: 'center',
-    zIndex: 3,
+    zIndex: 30, // Brought above widgets
   },
   widgetLabel: {
     fontFamily: 'ChakraPetch-Bold',
@@ -881,7 +898,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },  leftWidgets: {
     position: 'absolute',
-    left: 110,
+    left: 80,
     top: 185,
     width: 85,
     alignItems: 'flex-start',

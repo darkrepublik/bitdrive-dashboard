@@ -285,8 +285,55 @@ export const DashboardScreen = () => {
   const whPerKm = sessionDistance > 0.02 ? (wattHours / sessionDistance) : 0;
   const displayEnergy = isMph ? whPerKm * 1.60934 : whPerKm;
 
+  const activeModeVal = settings.active_mode ?? 0;
+  const activeModeLabel = activeModeVal === 0 ? 'ECO' : (activeModeVal === 1 ? 'SPORT' : 'PRO');
+  const modeButtonLabel = lang === 'es' ? `MODO: ${activeModeLabel}` : `MODE: ${activeModeLabel}`;
+
   // Peak Kilowatts calculation
   const topKw = sessionMaxPower / 1000.0;
+
+  // Active Drive Mode kW Limit (PRO mode with 0.0 or undefined means unlimited)
+  const activeKwLimit = activeModeVal === 0 
+    ? (settings.mode_eco_kw ?? 1.0) 
+    : (activeModeVal === 1 ? (settings.mode_sport_kw ?? 2.5) : (settings.mode_pro_kw ?? 0.0));
+
+  // Current power in kW
+  const currentKw = connectionState === 'connected' ? (voltage * (values?.current_input || 0)) / 1000.0 : 0;
+  const isKwExceeded = connectionState === 'connected' && activeKwLimit > 0 && currentKw > activeKwLimit;
+
+  // Flashing red alert state when limit is exceeded
+  const [flashRed, setFlashRed] = useState(false);
+  useEffect(() => {
+    let interval: any = null;
+    if (isKwExceeded) {
+      interval = setInterval(() => {
+        setFlashRed(f => !f);
+      }, 250);
+    } else {
+      setFlashRed(false);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isKwExceeded]);
+
+  // Trigger haptic alert every 2 seconds if limit is exceeded in real telemetry
+  useEffect(() => {
+    let interval: any = null;
+    if (isKwExceeded) {
+      try {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+      } catch (e) {}
+      interval = setInterval(() => {
+        try {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        } catch (e) {}
+      }, 2000);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isKwExceeded]);
 
   // Unit-adapted session values
   const displayTrip = sessionDistance * (isMph ? 0.621371 : 1.0);
@@ -425,9 +472,7 @@ export const DashboardScreen = () => {
   const valueTextColor = isLight ? '#000000' : '#FFFFFF';
   const peakPowerColor = isLight ? '#008B00' : '#00E676'; // Dark green vs neon green
 
-  const activeModeVal = settings.active_mode ?? 0;
-  const activeModeLabel = activeModeVal === 0 ? 'ECO' : (activeModeVal === 1 ? 'SPORT' : 'PRO');
-  const modeButtonLabel = lang === 'es' ? `MODO: ${activeModeLabel}` : `MODE: ${activeModeLabel}`;
+
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: themeBg }]} edges={['top']}>
@@ -535,6 +580,7 @@ export const DashboardScreen = () => {
           t={t}
           isLight={isLight}
           isAmoled={isAmoled}
+          isKwExceeded={isKwExceeded}
         />
       ) : (
         <View style={[styles.lcdDashboard, { backgroundColor: themeBg }]}>
@@ -591,7 +637,7 @@ export const DashboardScreen = () => {
                   <PixelText
                     text={connectionState === 'connected' ? topKw.toFixed(2) : '0.00'}
                     pixelSize={4.4}
-                    color={peakPowerColor}
+                    color={flashRed ? '#FF3D5A' : peakPowerColor}
                     gap={0.4}
                   />
                   <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>kW</Text>

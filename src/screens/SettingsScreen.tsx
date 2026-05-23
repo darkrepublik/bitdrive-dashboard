@@ -123,7 +123,7 @@ export const SettingsScreen = () => {
     const ecoAccelNum = parseInt(modeEcoAccel, 10);
     const sportKwNum = parseFloat(modeSportKw);
     const sportAccelNum = parseInt(modeSportAccel, 10);
-    const proKwNum = parseFloat(modeProKw);
+    const proKwNum = (modeProKw.trim() === '' || parseFloat(modeProKw) === 0) ? 0 : parseFloat(modeProKw);
     const proAccelNum = parseInt(modeProAccel, 10);
 
     // Validate inputs
@@ -141,7 +141,7 @@ export const SettingsScreen = () => {
       isNaN(ecoAccelNum) || ecoAccelNum <= 0 || ecoAccelNum > 100 ||
       isNaN(sportKwNum) || sportKwNum <= 0 ||
       isNaN(sportAccelNum) || sportAccelNum <= 0 || sportAccelNum > 100 ||
-      isNaN(proKwNum) || proKwNum <= 0 ||
+      (proKwNum !== 0 && (isNaN(proKwNum) || proKwNum < 0)) ||
       isNaN(proAccelNum) || proAccelNum <= 0 || proAccelNum > 100
     ) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -883,9 +883,9 @@ export const SettingsScreen = () => {
                 <TextInput
                   style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: themeBorder }]}
                   keyboardType="numeric"
-                  value={modeProKw}
+                  value={modeProKw === '0' ? '' : modeProKw}
                   onChangeText={setModeProKw}
-                  placeholder="kW"
+                  placeholder={language === 'es' ? 'Sin límite' : 'Unlimited'}
                   placeholderTextColor="#888"
                 />
                 <TextInput
