@@ -650,23 +650,6 @@ class VescBLEManager {
       this.mockTime += intervalMs / 1000.0;
       const t = this.mockTime;
 
-      // Read active mode settings dynamically on each interval tick
-      const currentSettings = useVescStore.getState().settings;
-      const activeMode = currentSettings.active_mode ?? 0;
-      let maxKwLimit = 5.0;
-      let accelScale = 1.0;
-
-      if (activeMode === 0) {
-        maxKwLimit = currentSettings.mode_eco_kw ?? 1.0;
-        accelScale = (currentSettings.mode_eco_accel ?? 60) / 100.0;
-      } else if (activeMode === 1) {
-        maxKwLimit = currentSettings.mode_sport_kw ?? 2.5;
-        accelScale = (currentSettings.mode_sport_accel ?? 80) / 100.0;
-      } else {
-        maxKwLimit = currentSettings.mode_pro_kw ?? 5.0;
-        accelScale = (currentSettings.mode_pro_accel ?? 100) / 100.0;
-      }
-
       // Simulate a riding pattern (acceleration, cruising, coasting, braking)
       // 0s-5s: stationary
       // 5s-15s: strong acceleration up to 45kmh
@@ -687,39 +670,31 @@ class VescBLEManager {
       } else if (phaseTime < 15) {
         // Accelerating
         const progress = (phaseTime - 5) / 10;
-        targetSpeedKmh = progress * 48 * accelScale; // Max speed scaled by acceleration mode scale
-        motorCurrent = (25 + Math.sin(t * 10) * 3 + progress * 20) * accelScale; // motor current scaled by acceleration mode scale
+        targetSpeedKmh = progress * 48;
+        motorCurrent = 25 + Math.sin(t * 10) * 3 + progress * 20;
         batteryCurrent = motorCurrent * 0.7; // battery current is lower depending on duty
       } else if (phaseTime < 25) {
         // Cruising
-        targetSpeedKmh = (45 + Math.sin(t * 2) * 1.5) * accelScale;
-        motorCurrent = (8 + Math.sin(t * 5) * 2) * accelScale;
+        targetSpeedKmh = 45 + Math.sin(t * 2) * 1.5;
+        motorCurrent = 8 + Math.sin(t * 5) * 2;
         batteryCurrent = motorCurrent * 0.8;
       } else if (phaseTime < 28) {
         // Braking
         const progress = (phaseTime - 25) / 3;
-        targetSpeedKmh = (45 - progress * 25) * accelScale;
+        targetSpeedKmh = 45 - progress * 25;
         motorCurrent = -15 - Math.random() * 5; // Regenerative braking motor current
         batteryCurrent = motorCurrent * 0.5; // Negative battery current charging
       } else if (phaseTime < 35) {
         // Slow cruise
-        targetSpeedKmh = (20 + Math.sin(t) * 1) * accelScale;
-        motorCurrent = (4 + Math.sin(t * 3) * 1) * accelScale;
+        targetSpeedKmh = 20 + Math.sin(t) * 1;
+        motorCurrent = 4 + Math.sin(t * 3) * 1;
         batteryCurrent = motorCurrent * 0.6;
       } else {
         // Hard braking
         const progress = (phaseTime - 35) / 5;
-        targetSpeedKmh = (21 - progress * 21) * accelScale;
+        targetSpeedKmh = 21 - progress * 21;
         motorCurrent = -22;
         batteryCurrent = motorCurrent * 0.4;
-      }
-
-      // Enforce power limit: batteryCurrent * batteryVoltage cannot exceed maxKwLimit * 1000
-      const currentPowerW = batteryCurrent * this.mockBatteryVoltage;
-      const maxPowerW = maxKwLimit * 1000;
-      if (currentPowerW > maxPowerW && batteryCurrent > 0) {
-        batteryCurrent = maxPowerW / this.mockBatteryVoltage;
-        motorCurrent = batteryCurrent / 0.7; // approximate back-conversion
       }
 
       // Convert speed to RPM (poles=14, ratio=4.2, wheel=107mm)

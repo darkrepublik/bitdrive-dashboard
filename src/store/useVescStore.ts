@@ -33,13 +33,6 @@ export interface VescSettings {
   use_gforce?: boolean;
   gforce_only_connected?: boolean;
   dashboard_theme?: 'pixelated' | 'gt3';
-  active_mode?: number;
-  mode_eco_kw?: number;
-  mode_eco_accel?: number;
-  mode_sport_kw?: number;
-  mode_sport_accel?: number;
-  mode_pro_kw?: number;
-  mode_pro_accel?: number;
 }
 
 export interface HistorySnapshot {
@@ -114,13 +107,6 @@ const DEFAULT_SETTINGS: VescSettings = {
   use_gforce: true,
   gforce_only_connected: true,
   dashboard_theme: 'pixelated',
-  active_mode: 0,
-  mode_eco_kw: 1.0,
-  mode_eco_accel: 60,
-  mode_sport_kw: 2.5,
-  mode_sport_accel: 80,
-  mode_pro_kw: 5.0,
-  mode_pro_accel: 100,
 };
 
 const MAX_HISTORY_SAMPLES = 1200; // 60 seconds at 20Hz

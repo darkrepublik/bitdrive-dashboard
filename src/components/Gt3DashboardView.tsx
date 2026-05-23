@@ -27,7 +27,6 @@ interface Gt3DashboardViewProps {
   t: any;
   isLight: boolean;
   isAmoled: boolean;
-  isKwExceeded?: boolean;
 }
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -60,7 +59,6 @@ export const Gt3DashboardView = ({
   t,
   isLight,
   isAmoled,
-  isKwExceeded = false,
 }: Gt3DashboardViewProps) => {
   // Theme styling overrides
   const themeBg = isLight ? '#FFFFFF' : '#000000';
@@ -76,21 +74,6 @@ export const Gt3DashboardView = ({
   const rpmProgress = Math.min(1.0, currentRPM / MAX_ERPM);
   const dutyCyclePct = rpmProgress * 100;
   const [flashOn, setFlashOn] = useState(false);
-  const [flashRed, setFlashRed] = useState(false);
-
-  useEffect(() => {
-    let interval: any = null;
-    if (isKwExceeded && connectionState === 'connected') {
-      interval = setInterval(() => {
-        setFlashRed(f => !f);
-      }, 250);
-    } else {
-      setFlashRed(false);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [isKwExceeded, connectionState]);
 
   useEffect(() => {
     let interval: any = null;
@@ -126,8 +109,8 @@ export const Gt3DashboardView = ({
 
   // Skia Tachometer Path Geometry (Straight Vertical Left Bar)
   const pts = useMemo(() => [
-    { x: 20, y: 280 },
-    { x: 20, y: 10 },
+    { x: 70, y: 280 },
+    { x: 70, y: 10 },
   ], []);
 
   // Precompute 60 segment ticks along the tachometer curve
@@ -169,7 +152,7 @@ export const Gt3DashboardView = ({
 
       const angle = Math.atan2(dy, dx);
       const normalAngle = angle + Math.PI / 2;
-      const tickLength = 20; // Constant tick width
+      const tickLength = 50; // Constant tick width
       const x1 = x;
       const y1 = y;
       const x2 = x + Math.cos(normalAngle) * tickLength;
@@ -247,9 +230,8 @@ export const Gt3DashboardView = ({
       }
 
       // Dynamic offsets based on normal angle to keep text properly separated from expanding ticks
-      const tickLength = 20;
-      const lx = x + Math.cos(normalAngle) * (tickLength + 15);
-      const ly = y + Math.sin(normalAngle) * (tickLength + 22);
+      const lx = x - Math.cos(normalAngle) * 35;
+      const ly = y + Math.sin(normalAngle) * 22;
 
       return {
         label: config.label,
@@ -277,8 +259,8 @@ export const Gt3DashboardView = ({
     const lengths: number[] = [];
     let totalLength = 0;
     const pathPoints = [
-      { x: 20, y: 280 },
-      { x: 20, y: 10 },
+      { x: 70, y: 280 },
+      { x: 70, y: 10 },
     ];
 
     for (let i = 0; i < pathPoints.length - 1; i++) {
@@ -307,7 +289,7 @@ export const Gt3DashboardView = ({
       accumulated += lengths[i];
     }
 
-    const currentTickLength = 20;
+    const currentTickLength = 50;
 
     return {
       transform: [
@@ -754,7 +736,7 @@ export const Gt3DashboardView = ({
           <Text 
             numberOfLines={1} 
             adjustsFontSizeToFit 
-            style={[styles.gridValue, { color: flashRed ? '#FF3D5A' : (topKw > 0 ? (isLight ? '#008B00' : '#00E676') : themeText) }]}
+            style={[styles.gridValue, { color: topKw > 0 ? (isLight ? '#008B00' : '#00E676') : themeText }]}
           >
             {topKw.toFixed(2)}
             <Text style={styles.gridUnit}> kW</Text>
@@ -831,7 +813,7 @@ const styles = StyleSheet.create({
   hudDottedLine: {
     position: 'absolute',
     top: 175,
-    left: 80,
+    left: 140,
     right: 15,
     height: 1,
     borderWidth: 0.8,
@@ -841,7 +823,7 @@ const styles = StyleSheet.create({
   hudDottedAnchorLeft: {
     position: 'absolute',
     top: 173,
-    left: 75,
+    left: 135,
     width: 5,
     height: 5,
     borderRadius: 2.5,
@@ -898,7 +880,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },  leftWidgets: {
     position: 'absolute',
-    left: 80,
+    left: 140,
     top: 185,
     width: 85,
     alignItems: 'flex-start',

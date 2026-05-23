@@ -76,15 +76,6 @@ export const TRANSLATIONS = {
     bluetoothRequiredDesc: "Please turn on Bluetooth to scan for and connect to VESC controllers.",
     connectionFailed: "Connection Failed",
     connectionFailedDesc: "Could not establish connection to VESC. Please check device power and range.",
-    
-    // Drive Modes
-    driveModes: "DRIVE MODES",
-    modeEco: "ECO",
-    modeSport: "SPORT",
-    modePro: "PRO",
-    maxPowerLimit: "MAX POWER LIMIT (kW)",
-    throttleScaling: "THROTTLE ACCEL SCALING (%)",
-    driveModeSettings: "DRIVE MODE POWER CALIBRATIONS",
 
     // Dashboard Screen
     batteryV: "BATTERY V",
@@ -197,15 +188,6 @@ export const TRANSLATIONS = {
     bluetoothRequiredDesc: "Por favor activa el Bluetooth para buscar y conectarse a controladores VESC.",
     connectionFailed: "Conexión Fallida",
     connectionFailedDesc: "No se pudo establecer la conexión con el VESC. Por favor verifica el encendido y alcance.",
-
-    // Drive Modes
-    driveModes: "MODOS DE MANEJO",
-    modeEco: "ECO",
-    modeSport: "SPORT",
-    modePro: "PRO",
-    maxPowerLimit: "LÍMITE POTENCIA MÁX (kW)",
-    throttleScaling: "ESCALADO ACELERACIÓN (%)",
-    driveModeSettings: "CALIBRACIÓN DE MODOS DE MANEJO",
 
     // Dashboard Screen
     batteryV: "VOLTAJE BAT",
