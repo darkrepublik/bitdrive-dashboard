@@ -219,7 +219,7 @@ export const DashboardScreen = () => {
   const sessionMaxPower = useVescStore((state) => state.sessionMaxPower);
   const sessionTopSpeed = useVescStore((state) => state.sessionTopSpeed);
   const polledEscIds = useVescStore((state) => state.polledEscIds);
-  const rollingHistory3Min = useVescStore((state) => state.rollingHistory3Min);
+  const rollingHistory5Min = useVescStore((state) => state.rollingHistory5Min);
   const gpsSpeedKmh = useVescStore((state) => state.gpsSpeedKmh);
   const gpsError = useVescStore((state) => state.gpsError);
   const gForce = useVescStore((state) => state.gForce);
@@ -333,13 +333,28 @@ export const DashboardScreen = () => {
 
   const batteryPct = getBatteryPercentage(voltage);
 
-  // Remaining range: based on actual session energy consumption rate
+  // Remaining range: based on actual 5-minute rolling energy consumption rate
   const totalPackWh = (settings.battery_cells || 12) * (settings.battery_cells_parallel || 4) * (settings.cell_capacity_ah || 4.0) * 3.6;
   const remainingWh = totalPackWh * (batteryPct / 100.0);
-  // Use real session Wh/km if we have enough distance, otherwise default to 15 Wh/km
-  const consumptionRate = (sessionDistance > 0.1 && wattHours > 0.5)
-    ? Math.min(100.0, Math.max(5.0, wattHours / sessionDistance))
-    : 15.0;
+  
+  // Calculate average consumption rate of the last 5 minutes from rollingHistory5Min
+  let consumptionRate = 15.0; // Default fallback Wh/km
+  if (rollingHistory5Min && rollingHistory5Min.length >= 2) {
+    const first = rollingHistory5Min[0];
+    const last = rollingHistory5Min[rollingHistory5Min.length - 1];
+    const deltaWh = last.wattHours - first.wattHours;
+    const deltaDist = last.distance - first.distance;
+    
+    if (deltaDist > 0.05) {
+      const rollingRate = deltaWh / deltaDist;
+      consumptionRate = Math.min(100.0, Math.max(5.0, rollingRate));
+    } else if (sessionDistance > 0.1 && wattHours > 0.5) {
+      consumptionRate = Math.min(100.0, Math.max(5.0, wattHours / sessionDistance));
+    }
+  } else if (sessionDistance > 0.1 && wattHours > 0.5) {
+    consumptionRate = Math.min(100.0, Math.max(5.0, wattHours / sessionDistance));
+  }
+
   const remainingKm = remainingWh / consumptionRate;
   const displayRemainingRange = remainingKm * (isMph ? 0.621371 : 1.0);
 

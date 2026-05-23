@@ -811,13 +811,13 @@ const styles = StyleSheet.create({
   sectionHeaderContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 18,
+    marginTop: 22,
     marginBottom: 8,
     gap: 6,
   },
   sectionTitle: {
     fontFamily: 'Inter',
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '700',
     color: '#8888AA',
     letterSpacing: 0.8,
@@ -827,13 +827,13 @@ const styles = StyleSheet.create({
     borderColor: '#2A2A3A',
     borderWidth: 0.5,
     borderRadius: 10,
-    padding: 14,
+    padding: 16,
   },
   settingRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 4,
+    paddingVertical: 6,
   },
   labelCol: {
     flex: 1,
@@ -841,21 +841,21 @@ const styles = StyleSheet.create({
   },
   settingLabel: {
     fontFamily: 'Inter',
-    fontSize: 11,
+    fontSize: 14.5,
     fontWeight: '700',
     color: '#F0F0FF',
     letterSpacing: 0.5,
   },
   settingDesc: {
     fontFamily: 'Inter',
-    fontSize: 8.5,
+    fontSize: 11,
     color: '#555577',
     marginTop: 2,
   },
   divider: {
     height: 0.5,
     backgroundColor: '#2A2A3A',
-    marginVertical: 10,
+    marginVertical: 12,
   },
   stepperContainer: {
     flexDirection: 'row',
@@ -867,25 +867,25 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   stepperBtn: {
-    width: 32,
-    height: 32,
+    width: 36,
+    height: 36,
     backgroundColor: '#1C1C27',
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepperBtnText: {
     fontFamily: 'Inter',
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: 'bold',
     color: '#8888AA',
   },
   textInput: {
-    width: 50,
-    height: 32,
+    width: 65,
+    height: 36,
     textAlign: 'center',
     color: '#F0F0FF',
     fontFamily: 'JetBrains Mono',
-    fontSize: 11.5,
+    fontSize: 14,
   },
   segmentedContainer: {
     flexDirection: 'row',
@@ -896,8 +896,8 @@ const styles = StyleSheet.create({
     padding: 2,
   },
   segmentBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 4,
   },
   segmentBtnActive: {
@@ -905,7 +905,7 @@ const styles = StyleSheet.create({
   },
   segmentText: {
     fontFamily: 'Inter',
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '700',
     color: '#444466',
   },
@@ -917,14 +917,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   smallTextInput: {
-    width: 55,
-    height: 32,
+    width: 70,
+    height: 36,
     backgroundColor: '#0A0A0F',
     borderWidth: 0.5,
     borderRadius: 6,
     color: '#F0F0FF',
     fontFamily: 'JetBrains Mono',
-    fontSize: 11.5,
+    fontSize: 14,
     textAlign: 'center',
   },
   buttonContainer: {
@@ -947,7 +947,7 @@ const styles = StyleSheet.create({
   },
   saveBtnText: {
     fontFamily: 'Inter',
-    fontSize: 11.5,
+    fontSize: 14,
     fontWeight: '800',
     color: '#0A0A0F',
     letterSpacing: 0.8,
@@ -965,7 +965,7 @@ const styles = StyleSheet.create({
   },
   resetBtnText: {
     fontFamily: 'Inter',
-    fontSize: 11,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#FF3D5A',
     letterSpacing: 0.8,
@@ -977,13 +977,13 @@ const styles = StyleSheet.create({
   },
   statusFooterText: {
     fontFamily: 'Inter',
-    fontSize: 8.5,
+    fontSize: 11,
     color: '#444466',
     textAlign: 'center',
   },
   dropdownWrapper: {
     position: 'relative',
-    width: 120,
+    width: 140,
     zIndex: 1000,
   },
   dropdownHeader: {
@@ -994,16 +994,16 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 6,
     borderWidth: 0.5,
-    height: 32,
+    height: 36,
   },
   dropdownHeaderText: {
     fontFamily: 'Inter',
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '700',
   },
   dropdownList: {
     position: 'absolute',
-    top: 36,
+    top: 40,
     left: 0,
     right: 0,
     borderRadius: 6,
@@ -1026,7 +1026,7 @@ const styles = StyleSheet.create({
   },
   dropdownItemText: {
     fontFamily: 'Inter',
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '700',
   },
 });

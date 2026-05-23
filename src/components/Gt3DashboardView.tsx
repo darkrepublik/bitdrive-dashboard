@@ -34,7 +34,7 @@ const DASH_WIDTH = SCREEN_WIDTH - 40;
 
 const HEADINGS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const ALL_HEADINGS = [...HEADINGS, ...HEADINGS, ...HEADINGS];
-const ITEM_HEIGHT = 22;
+const ITEM_HEIGHT = 28;
 const MAX_ERPM = 60000;
 
 export const Gt3DashboardView = ({
@@ -105,15 +105,11 @@ export const Gt3DashboardView = ({
     { id: 10, color: '#00E676', pair: 1 },
   ];
 
-  // Skia Tachometer Path Geometry (Ford GT style)
+  // Skia Tachometer Path Geometry (Straight Vertical Left Bar)
   const pts = useMemo(() => [
-    { x: 15, y: 130 },
-    { x: 25, y: 95 },
-    { x: 45, y: 60 },
-    { x: 75, y: 35 },
-    { x: 110, y: 20 },
-    { x: DASH_WIDTH - 20, y: 20 },
-  ], [DASH_WIDTH]);
+    { x: 20, y: 280 },
+    { x: 20, y: 10 },
+  ], []);
 
   // Precompute 60 segment ticks along the tachometer curve
   const segments = useMemo(() => {
@@ -154,7 +150,7 @@ export const Gt3DashboardView = ({
 
       const angle = Math.atan2(dy, dx);
       const normalAngle = angle + Math.PI / 2;
-      const tickLength = 12;
+      const tickLength = 50; // Constant tick width
       const x1 = x;
       const y1 = y;
       const x2 = x + Math.cos(normalAngle) * tickLength;
@@ -214,6 +210,7 @@ export const Gt3DashboardView = ({
       let x = pts[0].x;
       let y = pts[0].y;
       let rotateDeg = 90;
+      let normalAngle = 0;
 
       for (let i = 0; i < lengths.length; i++) {
         if (accumulated + lengths[i] >= targetLen || i === lengths.length - 1) {
@@ -225,23 +222,16 @@ export const Gt3DashboardView = ({
           const dy = pts[i + 1].y - pts[i].y;
           const angleRad = Math.atan2(dy, dx);
           rotateDeg = (angleRad * 180) / Math.PI + 90;
+          normalAngle = angleRad + Math.PI / 2;
           break;
         }
         accumulated += lengths[i];
       }
 
-      let lx = x;
-      let ly = y + 17;
-      if (config.label === '1') {
-        lx = x + 14;
-        ly = y;
-      } else if (config.label === '2') {
-        lx = x + 14;
-        ly = y + 2;
-      } else if (config.label === '3') {
-        lx = x + 14;
-        ly = y + 6;
-      }
+      // Dynamic offsets based on normal angle to keep text properly separated from expanding ticks
+      const tickLength = 50;
+      const lx = x + Math.cos(normalAngle) * (tickLength + 22);
+      const ly = y + Math.sin(normalAngle) * (tickLength + 22);
 
       return {
         label: config.label,
@@ -269,12 +259,8 @@ export const Gt3DashboardView = ({
     const lengths: number[] = [];
     let totalLength = 0;
     const pathPoints = [
-      { x: 15, y: 130 },
-      { x: 25, y: 95 },
-      { x: 45, y: 60 },
-      { x: 75, y: 35 },
-      { x: 110, y: 20 },
-      { x: DASH_WIDTH - 20, y: 20 },
+      { x: 20, y: 280 },
+      { x: 20, y: 10 },
     ];
 
     for (let i = 0; i < pathPoints.length - 1; i++) {
@@ -289,7 +275,7 @@ export const Gt3DashboardView = ({
     let accumulated = 0;
     let x = pathPoints[0].x;
     let y = pathPoints[0].y;
-    let rotateDeg = 90;
+    let rotateDeg = -90;
 
     for (let i = 0; i < lengths.length; i++) {
       if (accumulated + lengths[i] >= targetLen || i === lengths.length - 1) {
@@ -298,16 +284,12 @@ export const Gt3DashboardView = ({
 
         x = pathPoints[i].x + ratio * (pathPoints[i + 1].x - pathPoints[i].x);
         y = pathPoints[i].y + ratio * (pathPoints[i + 1].y - pathPoints[i].y);
-
-        const dx = pathPoints[i + 1].x - pathPoints[i].x;
-        const dy = pathPoints[i + 1].y - pathPoints[i].y;
-
-        const angleRad = Math.atan2(dy, dx);
-        rotateDeg = (angleRad * 180) / Math.PI + 90;
         break;
       }
       accumulated += lengths[i];
     }
+
+    const currentTickLength = 50;
 
     return {
       transform: [
@@ -315,6 +297,8 @@ export const Gt3DashboardView = ({
         { translateY: y },
         { rotate: `${rotateDeg}deg` },
       ],
+      height: currentTickLength,
+      transformOrigin: 'top center',
     };
   });
 
@@ -390,6 +374,66 @@ export const Gt3DashboardView = ({
     );
   };
 
+  const renderCenterBatteryBar = () => {
+    const numBlocks = 20;
+    const activeBlocks = Math.ceil((batteryPct / 100) * numBlocks);
+    const blocks = [];
+    
+    for (let i = 0; i < numBlocks; i++) {
+      const isLit = i < activeBlocks && connectionState === 'connected';
+      
+      const ratio = i / numBlocks;
+      let blockColor = '#00E676'; // Green
+      if (ratio > 0.8) {
+        blockColor = '#FF1744'; // Red
+      } else if (ratio > 0.6) {
+        blockColor = '#FF9100'; // Orange
+      } else if (ratio > 0.4) {
+        blockColor = '#FFD600'; // Yellow
+      }
+      
+      const isLow = batteryPct <= 20;
+      const litColor = isLow ? '#FF1744' : blockColor;
+
+      const color = isLit ? litColor : (isLight ? '#E5E5ED' : '#141420');
+      const borderColor = isLit ? litColor : (isLight ? '#CFCFD6' : '#222230');
+
+      blocks.push(
+        <View
+          key={`center-bat-${i}`}
+          style={{
+            flex: 1,
+            height: 10,
+            backgroundColor: color,
+            borderColor: borderColor,
+            borderWidth: 0.5,
+            marginHorizontal: 1.5,
+            borderRadius: 1,
+          }}
+        />
+      );
+    }
+
+    return (
+      <View style={styles.centerBatteryContainer}>
+        <View style={styles.centerBatteryHeader}>
+          <Text style={[styles.centerBatteryLabel, { color: themeSubText }]}>BATTERY STATE</Text>
+          <View style={styles.centerBatteryValueRow}>
+            <Text style={[styles.centerBatteryValText, { color: themeText }]}>
+              {batteryPct}%
+            </Text>
+            <Text style={[styles.centerBatteryVoltsText, { color: themeSubText }]}>
+              {voltage.toFixed(1)}V
+            </Text>
+          </View>
+        </View>
+        <View style={styles.centerBatteryBarRow}>
+          {blocks}
+        </View>
+      </View>
+    );
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: themeBg }]}>
       {/* 1. Symmetrical Top LED Shift Light Bar */}
@@ -437,7 +481,7 @@ export const Gt3DashboardView = ({
         <View style={[styles.hudDottedAnchorLeft, { backgroundColor: isLight ? '#555' : '#6C63FF' }]} />
         <View style={[styles.hudDottedAnchorRight, { backgroundColor: isLight ? '#555' : '#6C63FF' }]} />
 
-        <Canvas style={[styles.canvas, { width: DASH_WIDTH, height: 160 }]}>
+        <Canvas style={[styles.canvas, { width: DASH_WIDTH, height: 290 }]}>
           {/* Top curve boundary line */}
           <Path
             path={topPath}
@@ -461,13 +505,16 @@ export const Gt3DashboardView = ({
               ? (seg.p >= 0.86 ? '#FF1744' : '#6C63FF')
               : (isLight ? '#E5E5ED' : '#161622');
 
+            // Uniform thickness/strokeWidth
+            const strokeWidth = 6;
+
             return (
               <Line
                 key={`seg-${idx}`}
                 p1={{ x: seg.x1, y: seg.y1 }}
                 p2={{ x: seg.x2, y: seg.y2 }}
                 color={color}
-                strokeWidth={2.5}
+                strokeWidth={strokeWidth}
                 style="stroke"
               />
             );
@@ -479,30 +526,14 @@ export const Gt3DashboardView = ({
           <Animated.View style={[styles.pointerIndicator, pointerStyle]} />
         )}
 
-        {/* Static ticks and numeric labels */}
-        {ticksList.map((tick) => (
-          <View
-            key={`tick-${tick.label}`}
-            style={[
-              styles.tickMarker,
-              {
-                left: tick.x - 1,
-                top: tick.y - 4,
-                backgroundColor: tick.isRed ? '#FF1744' : (isLight ? '#888' : '#555'),
-                transform: [{ rotate: `${tick.rotateDeg}deg` }],
-              },
-            ]}
-          />
-        ))}
-
         {ticksList.map((tick) => (
           <Text
             key={`label-${tick.label}`}
             style={[
               styles.tickLabelText,
               {
-                left: tick.lx - 10,
-                top: tick.ly - 6,
+                left: tick.lx - 15, // Centered for width 30
+                top: tick.ly - 10,  // Centered vertically
                 color: tick.isRed ? '#FF1744' : (isLight ? '#555' : '#888'),
               },
             ]}
@@ -518,15 +549,18 @@ export const Gt3DashboardView = ({
             <View style={styles.widgetRow}>
               <MaterialCommunityIcons
                 name="gas-station"
-                size={13}
+                size={22}
                 color={isBatteryLow ? '#FF3D5A' : (isLight ? '#555' : '#A0A0C0')}
               />
-              <Text style={[styles.widgetValue, { color: isBatteryLow ? '#FF3D5A' : themeText }]}>
+              <Text 
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[styles.widgetValue, { color: isBatteryLow ? '#FF3D5A' : themeText }]}
+              >
                 {displayRemainingRange.toFixed(0)}
                 <Text style={styles.widgetUnit}> {speedUnit === 'mph' ? 'mi' : 'km'}</Text>
               </Text>
             </View>
-            {renderSegmentedProgressBar(activeBatteryBlocks, 10, false)}
           </View>
 
           {/* Temp */}
@@ -534,10 +568,12 @@ export const Gt3DashboardView = ({
             <View style={styles.widgetRow}>
               <MaterialCommunityIcons
                 name="thermometer"
-                size={13}
+                size={22}
                 color={tempFet >= settings.temp_fet_warning ? '#FFD600' : (isLight ? '#555' : '#A0A0C0')}
               />
               <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
                 style={[
                   styles.widgetValue,
                   {
@@ -556,68 +592,65 @@ export const Gt3DashboardView = ({
             </View>
             {renderSegmentedProgressBar(activeTempBlocks, 10, true)}
           </View>
+        </View>
 
-          {/* Vertical scroll Compass Widget */}
-          <View style={styles.compassWrapper}>
-            <View style={[styles.compassCylinder, { borderColor: themeBorder }]}>
-              <View 
-                style={[
-                  styles.compassListContainer, 
-                  { 
-                    transform: [{ translateY: 15 - scrollY }] 
-                  }
-                ]}
-              >
-                {ALL_HEADINGS.map((h, i) => {
-                  const centerItemIndex = Math.round(heading / 45) + 8;
-                  const isCurrent = i === centerItemIndex;
-                  const isAdjacent = Math.abs(i - centerItemIndex) === 1;
+        {/* Vertical scroll Compass Widget */}
+        <View style={styles.compassWrapper}>
+          <View style={[styles.compassCylinder, { borderColor: themeBorder }]}>
+            <View 
+              style={[
+                styles.compassListContainer, 
+                { 
+                  transform: [{ translateY: 26 - scrollY }] 
+                }
+              ]}
+            >
+              {ALL_HEADINGS.map((h, i) => {
+                const centerItemIndex = Math.round(heading / 45) + 8;
+                const isCurrent = i === centerItemIndex;
+                const isAdjacent = Math.abs(i - centerItemIndex) === 1;
 
-                  let itemColor = 'transparent';
-                  let itemFont = 'ChakraPetch-Regular';
-                  let itemSize = 9;
-                  
-                  if (isCurrent) {
-                    itemColor = '#00D4FF';
-                    itemFont = 'ChakraPetch-Bold';
-                    itemSize = 11;
-                  } else if (isAdjacent) {
-                    itemColor = isLight ? '#888899' : '#444455';
-                    itemSize = 8.5;
-                  }
+                let itemColor = 'transparent';
+                let itemFont = 'ChakraPetch-Regular';
+                let itemSize = 14;
+                
+                if (isCurrent) {
+                  itemColor = '#00D4FF';
+                  itemFont = 'ChakraPetch-Bold';
+                  itemSize = 20;
+                } else if (isAdjacent) {
+                  itemColor = isLight ? '#888899' : '#444455';
+                  itemSize = 14;
+                }
 
-                  return (
-                    <View key={`comp-${i}`} style={styles.compassItem}>
-                      <Text style={{
-                        color: itemColor,
-                        fontFamily: itemFont,
-                        fontSize: itemSize,
-                        textAlign: 'center',
-                      }}>
-                        {h}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
-              {/* Highlight window frame */}
-              <View style={[styles.compassHighlightFrame, { borderColor: '#00D4FF' }]} />
+                return (
+                  <View key={`comp-${i}`} style={styles.compassItem}>
+                    <Text style={{
+                      color: itemColor,
+                      fontFamily: itemFont,
+                      fontSize: itemSize,
+                      textAlign: 'center',
+                    }}>
+                      {h}
+                    </Text>
+                  </View>
+                );
+              })}
             </View>
-          </View>
-
-          {/* Shift selector PRNDM */}
-          <View style={[styles.shifterRow, { borderColor: themeBorder }]}>
-            <Text style={[styles.shifterText, activeGear === 'P' ? { color: themeText } : { color: isLight ? '#CFCFD6' : '#2A2A38' }]}>P</Text>
-            <Text style={[styles.shifterText, { color: isLight ? '#CFCFD6' : '#2A2A38' }]}>R</Text>
-            <Text style={[styles.shifterText, { color: isLight ? '#CFCFD6' : '#2A2A38' }]}>N</Text>
-            <Text style={[styles.shifterText, activeGear !== 'P' ? { color: themeText } : { color: isLight ? '#CFCFD6' : '#2A2A38' }]}>D</Text>
-            <Text style={[styles.shifterText, { color: isLight ? '#CFCFD6' : '#2A2A38' }]}>M</Text>
+            {/* Highlight window frame */}
+            <View style={[styles.compassHighlightFrame, { borderColor: '#00D4FF' }]} />
           </View>
         </View>
 
         {/* Center Speed Display */}
         <View style={styles.centerSpeedContainer}>
-          <Text style={[styles.speedText, { color: themeText }]}>{speedStr}</Text>
+          <Text 
+            numberOfLines={1} 
+            adjustsFontSizeToFit 
+            style={[styles.speedText, { color: themeText }]}
+          >
+            {speedStr}
+          </Text>
           <Text style={[styles.speedUnitText, { color: themeSubText }]}>{speedUnit.toUpperCase()}</Text>
         </View>
 
@@ -625,23 +658,21 @@ export const Gt3DashboardView = ({
         <View style={styles.rightWidgets}>
           {/* Numeric RPM display box */}
           <View style={[styles.rpmBox, { borderColor: isCritical ? '#FF1744' : themeBorder }]}>
-            <Text style={[styles.rpmValueText, { color: isCritical ? '#FF1744' : themeText }]}>
+            <Text 
+              numberOfLines={1} 
+              adjustsFontSizeToFit 
+              style={[styles.rpmValueText, { color: isCritical ? '#FF1744' : themeText }]}
+            >
               {currentRPM.toFixed(0)}
             </Text>
             <Text style={[styles.rpmUnitLabelText, { color: isCritical ? '#FF1744' : themeSubText }]}>RPM</Text>
           </View>
-
-          {/* Gear Widget */}
-          <View style={styles.gearContainer}>
-            <Text style={[styles.gearLabelText, { color: themeSubText }]}>GEAR</Text>
-            <Text style={[styles.gearValueText, { color: activeGear === 'P' ? '#444455' : '#6C63FF' }]}>
-              {activeGear}
-            </Text>
-          </View>
-
           {/* Total Trip odometer */}
           <View style={styles.odoContainer}>
-            <Text style={[styles.odoValue, { color: themeText }]}>
+            <Text 
+              numberOfLines={1} 
+              adjustsFontSizeToFit 
+              style={[styles.odoValue, { color: themeText }]}>
               {displayTrip.toFixed(1)}
               <Text style={styles.widgetUnit}> {speedUnit === 'mph' ? 'mi' : 'km'}</Text>
             </Text>
@@ -649,12 +680,19 @@ export const Gt3DashboardView = ({
         </View>
       </View>
 
+      {/* Central battery indicator bar, centered above bottom grid */}
+      {renderCenterBatteryBar()}
+
       {/* 4. Bottom Grid Telemetry Cards (Expanded 2x3 layout) */}
       <View style={styles.bottomGrid}>
         {/* Battery Voltage */}
         <View style={[styles.gridCell, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
           <Text style={[styles.gridLabel, { color: themeSubText }]}>{t.batteryV}</Text>
-          <Text style={[styles.gridValue, { color: themeText }]}>
+          <Text 
+            numberOfLines={1} 
+            adjustsFontSizeToFit 
+            style={[styles.gridValue, { color: themeText }]}
+          >
             {voltage.toFixed(1)}
             <Text style={styles.gridUnit}> V</Text>
           </Text>
@@ -663,7 +701,11 @@ export const Gt3DashboardView = ({
         {/* Battery Current */}
         <View style={[styles.gridCell, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
           <Text style={[styles.gridLabel, { color: themeSubText }]}>{t.batteryAmps}</Text>
-          <Text style={[styles.gridValue, { color: themeText }]}>
+          <Text 
+            numberOfLines={1} 
+            adjustsFontSizeToFit 
+            style={[styles.gridValue, { color: themeText }]}
+          >
             {currentInput.toFixed(1)}
             <Text style={styles.gridUnit}> A</Text>
           </Text>
@@ -672,7 +714,11 @@ export const Gt3DashboardView = ({
         {/* Motor Current */}
         <View style={[styles.gridCell, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
           <Text style={[styles.gridLabel, { color: themeSubText }]}>{t.motorAmps}</Text>
-          <Text style={[styles.gridValue, { color: themeText }]}>
+          <Text 
+            numberOfLines={1} 
+            adjustsFontSizeToFit 
+            style={[styles.gridValue, { color: themeText }]}
+          >
             {currentMotor.toFixed(1)}
             <Text style={styles.gridUnit}> A</Text>
           </Text>
@@ -681,7 +727,11 @@ export const Gt3DashboardView = ({
         {/* Peak Power */}
         <View style={[styles.gridCell, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
           <Text style={[styles.gridLabel, { color: themeSubText }]}>{t.peakPower}</Text>
-          <Text style={[styles.gridValue, { color: topKw > 0 ? (isLight ? '#008B00' : '#00E676') : themeText }]}>
+          <Text 
+            numberOfLines={1} 
+            adjustsFontSizeToFit 
+            style={[styles.gridValue, { color: topKw > 0 ? (isLight ? '#008B00' : '#00E676') : themeText }]}
+          >
             {topKw.toFixed(2)}
             <Text style={styles.gridUnit}> kW</Text>
           </Text>
@@ -690,7 +740,11 @@ export const Gt3DashboardView = ({
         {/* Top Speed */}
         <View style={[styles.gridCell, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
           <Text style={[styles.gridLabel, { color: themeSubText }]}>{t.topSpeed}</Text>
-          <Text style={[styles.gridValue, { color: themeText }]}>
+          <Text 
+            numberOfLines={1} 
+            adjustsFontSizeToFit 
+            style={[styles.gridValue, { color: themeText }]}
+          >
             {topSpeed.toFixed(0)}
             <Text style={styles.gridUnit}> {speedUnit === 'mph' ? 'mph' : 'kph'}</Text>
           </Text>
@@ -699,7 +753,11 @@ export const Gt3DashboardView = ({
         {/* G-Force */}
         <View style={[styles.gridCell, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
           <Text style={[styles.gridLabel, { color: themeSubText }]}>{t.gForce}</Text>
-          <Text style={[styles.gridValue, { color: themeText }]}>
+          <Text 
+            numberOfLines={1} 
+            adjustsFontSizeToFit 
+            style={[styles.gridValue, { color: themeText }]}
+          >
             {(settings.use_gforce && (!settings.gforce_only_connected || connectionState === 'connected'))
               ? gForce.toFixed(2)
               : '0.00'}
@@ -741,7 +799,7 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
   },
   gaugeContainer: {
-    height: 160,
+    height: 290, // Taller for vertical rise
     position: 'relative',
     justifyContent: 'center',
     alignItems: 'center',
@@ -750,9 +808,9 @@ const styles = StyleSheet.create({
   },
   hudDottedLine: {
     position: 'absolute',
-    top: 86,
-    left: 45,
-    right: 45,
+    top: 175,
+    left: 110,
+    right: 15,
     height: 1,
     borderWidth: 0.8,
     borderStyle: 'dashed',
@@ -760,8 +818,8 @@ const styles = StyleSheet.create({
   },
   hudDottedAnchorLeft: {
     position: 'absolute',
-    top: 84,
-    left: 40,
+    top: 173,
+    left: 105,
     width: 5,
     height: 5,
     borderRadius: 2.5,
@@ -769,8 +827,8 @@ const styles = StyleSheet.create({
   },
   hudDottedAnchorRight: {
     position: 'absolute',
-    top: 84,
-    right: 40,
+    top: 173,
+    right: 10,
     width: 5,
     height: 5,
     borderRadius: 2.5,
@@ -784,10 +842,9 @@ const styles = StyleSheet.create({
   },
   pointerIndicator: {
     position: 'absolute',
-    top: -2,
-    left: -1.5,
+    top: 0,
+    left: -1.75, // Centered
     width: 3.5,
-    height: 16,
     backgroundColor: '#FFFFFF',
     borderRadius: 0.5,
     zIndex: 10,
@@ -806,57 +863,62 @@ const styles = StyleSheet.create({
   tickLabelText: {
     position: 'absolute',
     fontFamily: 'ChakraPetch-Bold',
-    fontSize: 9,
-    width: 20,
+    fontSize: 14,
+    width: 30,
     textAlign: 'center',
     zIndex: 3,
-  },
-  leftWidgets: {
+  },  leftWidgets: {
     position: 'absolute',
-    left: 10,
-    top: 24,
+    left: 110,
+    top: 185,
+    width: 85,
     alignItems: 'flex-start',
+    gap: 8,
     zIndex: 20,
   },
   rightWidgets: {
     position: 'absolute',
-    right: 10,
-    top: 22,
+    right: 15,
+    top: 185,
+    width: 85,
     alignItems: 'flex-end',
-    gap: 6,
+    gap: 8,
     zIndex: 20,
   },
   widgetContainer: {
     alignItems: 'flex-start',
-    marginBottom: 2,
   },
   widgetRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 8,
   },
   widgetValue: {
     fontFamily: 'ChakraPetch-Bold',
-    fontSize: 12,
+    fontSize: 22,
   },
   widgetUnit: {
     fontFamily: 'ChakraPetch-Regular',
-    fontSize: 8,
+    fontSize: 14,
     color: '#888899',
   },
   segmentedBarRow: {
     flexDirection: 'row',
-    marginTop: 2,
-    marginBottom: 4,
+    marginTop: 4,
+    marginBottom: 6,
   },
   // Compass Cylinder
   compassWrapper: {
-    marginTop: 2,
+    position: 'absolute',
+    left: 205,
+    top: 185,
+    width: 60,
     alignItems: 'center',
+    zIndex: 20,
   },
   compassCylinder: {
-    width: 32,
-    height: 52, // compact vertical cylinder
+    width: 60,
+    height: 80,
     borderWidth: 0.8,
     borderRadius: 6,
     overflow: 'hidden',
@@ -877,81 +939,58 @@ const styles = StyleSheet.create({
   },
   compassHighlightFrame: {
     position: 'absolute',
-    width: 26,
-    height: 18,
+    width: 50,
+    height: 28,
     borderWidth: 1.2,
     borderRadius: 4,
     zIndex: 5,
   },
-  shifterRow: {
-    flexDirection: 'row',
-    gap: 4,
-    borderWidth: 0.5,
-    borderRadius: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    marginTop: 4,
-  },
-  shifterText: {
-    fontFamily: 'ChakraPetch-Bold',
-    fontSize: 8.5,
-  },
   centerSpeedContainer: {
+    position: 'absolute',
+    left: 110,
+    right: 15,
+    top: 15,
+    height: 150,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 22,
     zIndex: 2,
   },
   speedText: {
     fontFamily: 'ChakraPetch-Bold',
-    fontSize: 54,
-    lineHeight: 56,
+    fontSize: 130,
+    lineHeight: 135,
   },
   speedUnitText: {
     fontFamily: 'ChakraPetch-Bold',
-    fontSize: 10,
+    fontSize: 16,
     letterSpacing: 1.5,
-    marginTop: -2,
+    marginTop: -4,
   },
   rpmBox: {
     borderWidth: 0.8,
     borderStyle: 'dashed',
-    paddingHorizontal: 6,
-    paddingVertical: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: 4,
     alignItems: 'center',
-    width: 82,
+    width: 85,
   },
   rpmValueText: {
     fontFamily: 'ChakraPetch-Bold',
-    fontSize: 11,
+    fontSize: 18,
   },
   rpmUnitLabelText: {
     fontFamily: 'ChakraPetch-Bold',
-    fontSize: 7.5,
+    fontSize: 10,
     marginTop: -1,
-  },
-  gearContainer: {
-    alignItems: 'center',
-    marginRight: 10,
-    marginTop: 2,
-  },
-  gearLabelText: {
-    fontFamily: 'ChakraPetch-Bold',
-    fontSize: 8,
-  },
-  gearValueText: {
-    fontFamily: 'ChakraPetch-Bold',
-    fontSize: 28,
-    lineHeight: 30,
   },
   odoContainer: {
     marginRight: 6,
-    marginTop: -2,
+    marginTop: 2,
   },
   odoValue: {
     fontFamily: 'ChakraPetch-Bold',
-    fontSize: 11,
+    fontSize: 18,
   },
   bottomGrid: {
     flexDirection: 'row',
@@ -971,18 +1010,56 @@ const styles = StyleSheet.create({
   },
   gridLabel: {
     fontFamily: 'ChakraPetch-Bold',
-    fontSize: 7.5,
+    fontSize: 16.5,
     letterSpacing: 0.3,
     textTransform: 'uppercase',
     marginBottom: 2,
   },
   gridValue: {
     fontFamily: 'ChakraPetch-Bold',
-    fontSize: 13,
+    fontSize: 33,
   },
   gridUnit: {
     fontFamily: 'ChakraPetch-Regular',
-    fontSize: 8.5,
+    fontSize: 21,
     color: '#888899',
   },
+  // Centered Battery indicator
+  centerBatteryContainer: {
+    width: '100%',
+    paddingHorizontal: 4,
+    marginVertical: 10,
+    alignItems: 'center',
+  },
+  centerBatteryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    width: '100%',
+    marginBottom: 4,
+    paddingHorizontal: 2,
+  },
+  centerBatteryLabel: {
+    fontFamily: 'ChakraPetch-Bold',
+    fontSize: 15,
+    letterSpacing: 1,
+  },
+  centerBatteryValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+  },
+  centerBatteryValText: {
+    fontFamily: 'ChakraPetch-Bold',
+    fontSize: 21,
+  },
+  centerBatteryVoltsText: {
+    fontFamily: 'ChakraPetch-Medium',
+    fontSize: 16.5,
+  },
+  centerBatteryBarRow: {
+    flexDirection: 'row',
+    width: '100%',
+    justifyContent: 'space-between',
+  },
 });
+

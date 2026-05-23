@@ -55,7 +55,7 @@ interface VescState {
   polledEscIds: number[];
   values: Record<number, VescValues>;
   history: Record<number, VescHistory>;
-  rollingHistory3Min: HistorySnapshot[];
+  rollingHistory5Min: HistorySnapshot[];
   sessionDistance: number; // km
   sessionDuration: number; // seconds
   lastUpdateTime: number | null;
@@ -215,7 +215,7 @@ export const useVescStore = create<VescState>((set, get) => ({
   history: {
     0: createEmptyHistory(),
   },
-  rollingHistory3Min: [],
+  rollingHistory5Min: [],
   sessionDistance: 0,
   sessionDuration: 0,
   lastUpdateTime: null,
@@ -340,19 +340,19 @@ export const useVescStore = create<VescState>((set, get) => ({
       ? Math.max(state.sessionTopSpeed, speedKmh)
       : state.sessionTopSpeed;
 
-    // Record rolling history snapshot for 3-minute average range calculations (only on active ESC)
-    let updatedRollingHistory = state.rollingHistory3Min;
+    // Record rolling history snapshot for 5-minute average range calculations (only on active ESC)
+    let updatedRollingHistory = state.rollingHistory5Min;
     if (escId === state.activeEscId) {
-      const lastSnapshot = state.rollingHistory3Min[state.rollingHistory3Min.length - 1];
+      const lastSnapshot = state.rollingHistory5Min[state.rollingHistory5Min.length - 1];
       if (!lastSnapshot || now - lastSnapshot.timestamp >= 1000) {
         const newSnapshot = {
           timestamp: now,
           wattHours: incomingValues.watt_hours,
           distance: state.sessionDistance + addedDistance,
         };
-        const threeMinutesAgo = now - 180 * 1000;
-        updatedRollingHistory = [...state.rollingHistory3Min, newSnapshot].filter(
-          s => s.timestamp >= threeMinutesAgo
+        const fiveMinutesAgo = now - 300 * 1000;
+        updatedRollingHistory = [...state.rollingHistory5Min, newSnapshot].filter(
+          s => s.timestamp >= fiveMinutesAgo
         );
       }
     }
@@ -364,7 +364,7 @@ export const useVescStore = create<VescState>((set, get) => ({
       set({
         values: currentValues,
         history: updatedHistory,
-        rollingHistory3Min: updatedRollingHistory,
+        rollingHistory5Min: updatedRollingHistory,
         sessionDistance: state.sessionDistance + addedDistance,
         sessionDuration: state.sessionDuration + addedDuration,
         lastUpdateTime: newLastUpdateTime,
@@ -377,7 +377,7 @@ export const useVescStore = create<VescState>((set, get) => ({
       set({
         values: currentValues,
         history: updatedHistory,
-        rollingHistory3Min: updatedRollingHistory,
+        rollingHistory5Min: updatedRollingHistory,
         sessionDistance: state.sessionDistance + addedDistance,
         sessionDuration: state.sessionDuration + addedDuration,
         lastUpdateTime: newLastUpdateTime,
@@ -455,7 +455,7 @@ export const useVescStore = create<VescState>((set, get) => ({
       sessionMaxPower: 0,
       sessionTopSpeed: 0,
       history,
-      rollingHistory3Min: [],
+      rollingHistory5Min: [],
     });
   },
 

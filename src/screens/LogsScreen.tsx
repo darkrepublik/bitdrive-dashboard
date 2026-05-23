@@ -2,14 +2,12 @@
 // Two-tab panel displaying real-time victory charts of the active session and history of saved CSV logs.
 
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, Dimensions, FlatList } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { FlashList } from '@shopify/flash-list';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { CartesianChart, Line } from 'victory-native';
 import * as Haptics from 'expo-haptics';
 
-const FlashListCast = FlashList as any;
 import { useVescStore } from '../store/useVescStore';
 import SessionLogger, { SessionRecord } from '../utils/SessionLogger';
 import { TRANSLATIONS } from '../utils/translations';
@@ -246,10 +244,9 @@ export const LogsScreen = () => {
               </Text>
             </View>
           ) : (
-            <FlashListCast
+              <FlatList
               data={historyList}
               keyExtractor={(item: SessionRecord) => item.id}
-              estimatedItemSize={90}
               contentContainerStyle={{ padding: 15 }}
               renderItem={({ item }: { item: SessionRecord }) => (
                 <View style={styles.historyCard}>
