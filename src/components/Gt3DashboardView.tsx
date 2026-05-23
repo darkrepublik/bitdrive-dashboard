@@ -197,6 +197,7 @@ export const Gt3DashboardView = ({
     }
 
     const tickConfigs = [
+      { label: '0', p: 0.0 },
       { label: '10K', p: 10000 / MAX_ERPM },
       { label: '20K', p: 20000 / MAX_ERPM },
       { label: '30K', p: 30000 / MAX_ERPM },
