@@ -17,6 +17,7 @@ interface DualCardProps {
 
 export const DualCard: React.FC<DualCardProps> = ({ label, value, unit, icon, type }) => {
   const connectionState = useVescStore((state) => state.connectionState);
+  const settings = useVescStore((state) => state.settings);
 
   // Shared value for horizontal bar width percentage
   const fillProgress = useSharedValue(0);
@@ -28,17 +29,21 @@ export const DualCard: React.FC<DualCardProps> = ({ label, value, unit, icon, ty
     }
 
     if (type === 'voltage') {
-      // Assuming a 12S battery configuration for display thresholds
-      // 12S range: 36V (empty) to 50.4V (full)
-      const minV = 36.0;
-      const maxV = 50.4;
+      // Dynamic voltage range based on configured battery cells
+      const cells = settings.battery_cells || 12;
+      const minV = cells * 3.0;
+      const maxV = cells * 4.2;
       const progress = Math.min(1.0, Math.max(0.0, (value - minV) / (maxV - minV)));
       
-      let color = '#00E676'; // Safe Green (> 43V)
-      if (value < 39.0) {
-        color = '#FF3D5A'; // Danger Red (< 39V)
-      } else if (value < 43.0) {
-        color = '#FFB300'; // Warning Amber (39V - 43V)
+      // Warning thresholds as percentages of the range
+      const warnThreshold = minV + (maxV - minV) * 0.15; // ~15% above empty
+      const dangerThreshold = minV + (maxV - minV) * 0.08; // ~8% above empty
+      
+      let color = '#00E676'; // Safe Green
+      if (value < dangerThreshold) {
+        color = '#FF3D5A'; // Danger Red
+      } else if (value < warnThreshold) {
+        color = '#FFB300'; // Warning Amber
       }
 
       return { progress, color };

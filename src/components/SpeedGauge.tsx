@@ -6,6 +6,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Canvas, Path, Skia, LinearGradient, vec } from '@shopify/react-native-skia';
 import { useSharedValue, withSpring } from 'react-native-reanimated';
 import { useVescStore } from '../store/useVescStore';
+import { erpmToKmh, getMaxSpeedDisplay, getSpeedTicks } from '../utils/speedCalculator';
 
 export const SpeedGauge = () => {
   const activeEscId = useVescStore((state) => state.activeEscId);
@@ -15,11 +16,11 @@ export const SpeedGauge = () => {
 
   // Calculate speed
   const erpm = values?.rpm || 0;
-  const rawSpeedKmh = Math.abs(
-    (erpm / (settings.motor_poles / 2)) *
-      (60 / settings.gear_ratio) *
-      ((settings.wheel_diameter_mm * Math.PI) / 1000.0) /
-      1000.0
+  const rawSpeedKmh = erpmToKmh(
+    erpm,
+    settings.motor_poles,
+    settings.gear_ratio,
+    settings.wheel_diameter_mm
   );
   
   const isMph = settings.speed_unit === 'mph';
@@ -27,8 +28,8 @@ export const SpeedGauge = () => {
   const speed = connectionState === 'connected' ? parseFloat(displaySpeed.toFixed(1)) : 0;
   const displayErpm = connectionState === 'connected' ? Math.round(erpm) : 0;
 
-  const maxSpeedValue = isMph ? 40 : 60;
-  const ticks = isMph ? [0, 10, 20, 30, 40] : [0, 10, 20, 30, 40, 50, 60];
+  const maxSpeedValue = getMaxSpeedDisplay(isMph ? 'mph' : 'kmh');
+  const ticks = getSpeedTicks(isMph ? 'mph' : 'kmh');
   const unitLabel = isMph ? 'MPH' : 'KM/H';
 
   // Reanimated shared value for Skia arc progress (0 to 1)

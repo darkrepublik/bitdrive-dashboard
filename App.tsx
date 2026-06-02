@@ -1,8 +1,8 @@
 // App.tsx
 // Main entrypoint loading custom Google Fonts, initializing settings, and rendering bottom tab navigation.
 
-import React, { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, View, LogBox } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View, LogBox, Text, Pressable } from 'react-native';
 
 LogBox.ignoreLogs(['SafeAreaView has been deprecated']);
 import { StatusBar } from 'expo-status-bar';
@@ -39,6 +39,7 @@ import { DevicesScreen } from './src/screens/DevicesScreen';
 import { LogsScreen } from './src/screens/LogsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { useVescStore } from './src/store/useVescStore';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 import * as keepAwake from 'expo-keep-awake';
 import SessionLogger from './src/utils/SessionLogger';
 
@@ -103,6 +104,17 @@ export default function App() {
     'ChakraPetch-Bold': ChakraPetch_700Bold,
   });
 
+  // Font-loading timeout: after 10s, proceed with fallback fonts
+  const [fontTimedOut, setFontTimedOut] = useState(false);
+  useEffect(() => {
+    if (fontsLoaded) return;
+    const timer = setTimeout(() => {
+      console.warn('[APP] Font loading timed out after 10s — proceeding with system fonts.');
+      setFontTimedOut(true);
+    }, 10000);
+    return () => clearTimeout(timer);
+  }, [fontsLoaded]);
+
   // Load persistent configurations from AsyncStorage on mount
   useEffect(() => {
     useVescStore.getState().loadSettings();
@@ -140,55 +152,58 @@ export default function App() {
 
 
 
-  if (!fontsLoaded) {
+  if (!fontsLoaded && !fontTimedOut) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F' }]}>
         <ActivityIndicator size="large" color="#6C63FF" />
+        <Text style={styles.loadingText}>Loading fonts...</Text>
       </View>
     );
   }
 
   return (
-    <SafeAreaProvider>
-      <StatusBar style={isLight ? 'dark' : 'light'} />
-      <NavigationContainer theme={activeTheme}>
-        <Tab.Navigator
-          screenOptions={({ route }) => ({
-            headerShown: false,
-            tabBarIcon: ({ focused, color, size }) => {
-              let iconName: any = '';
+    <ErrorBoundary>
+      <SafeAreaProvider>
+        <StatusBar style={isLight ? 'dark' : 'light'} />
+        <NavigationContainer theme={activeTheme}>
+          <Tab.Navigator
+            screenOptions={({ route }) => ({
+              headerShown: false,
+              tabBarIcon: ({ focused, color, size }) => {
+                let iconName: any = '';
 
-              if (route.name === 'Dashboard') {
-                iconName = focused ? 'view-dashboard' : 'view-dashboard-outline';
-              } else if (route.name === 'Devices') {
-                iconName = focused ? 'bluetooth' : 'bluetooth-audio';
-              } else if (route.name === 'Logs') {
-                iconName = focused ? 'chart-timeline-variant' : 'chart-timeline-variant-shimmer';
-              } else if (route.name === 'Settings') {
-                iconName = focused ? 'cog' : 'cog-outline';
-              }
+                if (route.name === 'Dashboard') {
+                  iconName = focused ? 'view-dashboard' : 'view-dashboard-outline';
+                } else if (route.name === 'Devices') {
+                  iconName = focused ? 'bluetooth' : 'bluetooth-audio';
+                } else if (route.name === 'Logs') {
+                  iconName = focused ? 'chart-timeline-variant' : 'chart-timeline-variant-shimmer';
+                } else if (route.name === 'Settings') {
+                  iconName = focused ? 'cog' : 'cog-outline';
+                }
 
-              return <MaterialCommunityIcons name={iconName as any} size={size - 2} color={color} />;
-            },
-            tabBarActiveTintColor: '#6C63FF',
-            tabBarInactiveTintColor: isLight ? '#8888AA' : '#444466',
-            tabBarStyle: [
-              styles.tabBar,
-              {
-                backgroundColor: isLight ? '#F5F5FA' : (isAmoled ? '#000000' : '#0D0D14'),
-                borderColor: isLight ? '#E2E2EC' : (isAmoled ? '#111116' : '#1C1C27'),
-              }
-            ],
-            tabBarLabelStyle: styles.tabBarLabel,
-          })}
-        >
-          <Tab.Screen name="Dashboard" component={DashboardScreen} />
-          <Tab.Screen name="Devices" component={DevicesScreen} />
-          <Tab.Screen name="Logs" component={LogsScreen} />
-          <Tab.Screen name="Settings" component={SettingsScreen} />
-        </Tab.Navigator>
-      </NavigationContainer>
-    </SafeAreaProvider>
+                return <MaterialCommunityIcons name={iconName as any} size={size - 2} color={color} />;
+              },
+              tabBarActiveTintColor: '#6C63FF',
+              tabBarInactiveTintColor: isLight ? '#8888AA' : '#444466',
+              tabBarStyle: [
+                styles.tabBar,
+                {
+                  backgroundColor: isLight ? '#F5F5FA' : (isAmoled ? '#000000' : '#0D0D14'),
+                  borderColor: isLight ? '#E2E2EC' : (isAmoled ? '#111116' : '#1C1C27'),
+                }
+              ],
+              tabBarLabelStyle: styles.tabBarLabel,
+            })}
+          >
+            <Tab.Screen name="Dashboard" component={DashboardScreen} />
+            <Tab.Screen name="Devices" component={DevicesScreen} />
+            <Tab.Screen name="Logs" component={LogsScreen} />
+            <Tab.Screen name="Settings" component={SettingsScreen} />
+          </Tab.Navigator>
+        </NavigationContainer>
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }
 
@@ -198,6 +213,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#0A0A0F',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  loadingText: {
+    fontFamily: 'Inter',
+    fontSize: 12,
+    color: '#8888AA',
+    marginTop: 16,
+    letterSpacing: 0.5,
   },
   tabBar: {
     backgroundColor: '#0D0D14',

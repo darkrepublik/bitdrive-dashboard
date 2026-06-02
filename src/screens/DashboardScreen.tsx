@@ -18,6 +18,8 @@ import { SessionBar } from '../components/SessionBar';
 import { BitDriveLogo } from '../components/BitDriveLogo';
 import { Gt3DashboardView } from '../components/Gt3DashboardView';
 import { TRANSLATIONS } from '../utils/translations';
+import { erpmToKmh } from '../utils/speedCalculator';
+import { calculateBatteryPercentage, calculatePackEnergyWh, CELL_MIN_VOLTAGE, CELL_MAX_VOLTAGE } from '../utils/constants';
 import * as Location from 'expo-location';
 import appJson from '../../app.json';
 
@@ -270,11 +272,11 @@ export const DashboardScreen = () => {
 
   // Speed math calculation calibrated to settings parameters
   const erpm = values?.rpm || 0;
-  const rawSpeedKmh = Math.abs(
-    (erpm / (settings.motor_poles / 2)) *
-      (60 / settings.gear_ratio) *
-      ((settings.wheel_diameter_mm * Math.PI) / 1000.0) /
-      1000.0
+  const rawSpeedKmh = erpmToKmh(
+    erpm,
+    settings.motor_poles,
+    settings.gear_ratio,
+    settings.wheel_diameter_mm
   );
   const isMph = settings.speed_unit === 'mph';
   const speedVal = settings.use_gps_speed
@@ -303,16 +305,6 @@ export const DashboardScreen = () => {
     return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
   };
 
-  // Battery percentage scaling
-  const getBatteryPercentage = (v: number) => {
-    if (v === 0) return 0;
-    const cells = settings.battery_cells || 12;
-    const minV = cells * 3.0; // 3.0V per cell min
-    const maxV = cells * 4.2; // 4.2V per cell max
-    const pct = (v - minV) / (maxV - minV);
-    return Math.min(100, Math.max(0, Math.round(pct * 100)));
-  };
-
   // ERPM & Duty Cycle Color Logic
   const dutyCyclePct = connectionState === 'connected' && values ? Math.min(100, Math.max(0, Math.abs(values.duty_now) * 100)) : 0;
   const getLoadColor = (pct: number, isLightMode: boolean) => {
@@ -331,10 +323,14 @@ export const DashboardScreen = () => {
   const erpmColor = getLoadColor(dutyCyclePct, isLight);
   const erpmStr = connectionState === 'connected' ? erpm.toFixed(0) : '0';
 
-  const batteryPct = getBatteryPercentage(voltage);
+  const batteryPct = calculateBatteryPercentage(voltage, settings.battery_cells || 12);
 
   // Remaining range: based on actual 5-minute rolling energy consumption rate
-  const totalPackWh = (settings.battery_cells || 12) * (settings.battery_cells_parallel || 4) * (settings.cell_capacity_ah || 4.0) * 3.6;
+  const totalPackWh = calculatePackEnergyWh(
+    settings.battery_cells || 12,
+    settings.battery_cells_parallel || 4,
+    settings.cell_capacity_ah || 4.0
+  );
   const remainingWh = totalPackWh * (batteryPct / 100.0);
   
   // Calculate average consumption rate of the last 5 minutes from rollingHistory5Min

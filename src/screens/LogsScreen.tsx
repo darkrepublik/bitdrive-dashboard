@@ -1,11 +1,12 @@
 // LogsScreen.tsx
 // Two-tab panel displaying real-time victory charts of the active session and history of saved CSV logs.
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, Dimensions, FlatList } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { CartesianChart, Line } from 'victory-native';
+import { useFocusEffect } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 
 import { useVescStore } from '../store/useVescStore';
@@ -26,18 +27,37 @@ export const LogsScreen = () => {
 
   const t = TRANSLATIONS[settings.language || 'en'];
 
-  // Load CSV histories
-  const loadHistory = async () => {
-    const list = await SessionLogger.getHistory();
-    setHistoryList(list);
-  };
+  // Load CSV histories — reloads every time the Logs tab is focused
+  const loadHistory = useCallback(async () => {
+    try {
+      const list = await SessionLogger.getHistory();
+      console.log('[LOGS SCREEN] Loaded history:', list.length, 'sessions');
+      setHistoryList(list);
+    } catch (e) {
+      console.error('[LOGS SCREEN] loadHistory failed:', e);
+    }
+  }, []);
 
+  // Reload history whenever this screen gains focus (user navigates to Logs tab)
+  useFocusEffect(
+    useCallback(() => {
+      loadHistory();
+    }, [loadHistory])
+  );
+
+  // Reload history when recording stops (manual or auto-stop)
+  const prevRecordingRef = React.useRef(isRecording);
   useEffect(() => {
-    loadHistory();
     SessionLogger.onRecordingStateChange = (recordingState) => {
       setIsRecording(recordingState);
+      // When recording stops, refresh the history list
+      if (!recordingState && prevRecordingRef.current) {
+        console.log('[LOGS SCREEN] Recording stopped, refreshing history...');
+        loadHistory();
+      }
+      prevRecordingRef.current = recordingState;
     };
-  }, []);
+  }, [loadHistory]);
 
   const handleRecordToggle = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);

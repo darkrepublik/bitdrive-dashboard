@@ -2,10 +2,10 @@
 // Handles recording, storing, listing, and exporting VESC riding sessions as CSV.
 
 import * as FileSystem from 'expo-file-system';
-const { documentDirectory, writeAsStringAsync, deleteAsync, getInfoAsync } = FileSystem as any;
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useVescStore } from '../store/useVescStore';
+import { erpmToKmh } from './speedCalculator';
 
 export interface TelemetryRow {
   timestamp: number;
@@ -55,6 +55,30 @@ class SessionLogger {
 
   public onRecordingStateChange: (isRecording: boolean) => void = () => {};
 
+  /**
+   * Returns the logs directory URI: Downloads/bitdrive-logs/
+   * Falls back to app internal storage if external is not accessible.
+   */
+  private async getLogsDir(): Promise<string> {
+    const externalDir = 'file:///storage/emulated/0/Download/bitdrive-logs/';
+    try {
+      const dirInfo = await FileSystem.getInfoAsync(externalDir);
+      if (!dirInfo.exists) {
+        await FileSystem.makeDirectoryAsync(externalDir, { intermediates: true });
+        console.log('[LOGGER] Created logs directory:', externalDir);
+      }
+      return externalDir;
+    } catch (e) {
+      console.warn('[LOGGER] Cannot access external Downloads, falling back to internal storage:', e);
+      const internalDir = `${FileSystem.documentDirectory}bitdrive-logs/`;
+      const intInfo = await FileSystem.getInfoAsync(internalDir);
+      if (!intInfo.exists) {
+        await FileSystem.makeDirectoryAsync(internalDir, { intermediates: true });
+      }
+      return internalDir;
+    }
+  }
+
   public isRecording(): boolean {
     return this.isRecordingSession;
   }
@@ -87,11 +111,11 @@ class SessionLogger {
 
       const speedKmh = storeState.settings.use_gps_speed
         ? storeState.gpsSpeedKmh
-        : Math.abs(
-            (values.rpm / (storeState.settings.motor_poles / 2)) *
-              (60 / storeState.settings.gear_ratio) *
-              ((storeState.settings.wheel_diameter_mm * Math.PI) / 1000.0) /
-              1000.0
+        : erpmToKmh(
+            values.rpm,
+            storeState.settings.motor_poles,
+            storeState.settings.gear_ratio,
+            storeState.settings.wheel_diameter_mm
           );
 
       const power = values.v_in * values.current_input;
@@ -158,15 +182,24 @@ class SessionLogger {
 
     const sessionId = `session_${Date.now()}`;
     const filename = `${sessionId}.csv`;
-    const fileUri = `${documentDirectory}${filename}`;
+    const logsDir = await this.getLogsDir();
+    const fileUri = `${logsDir}${filename}`;
 
     // Convert logs to CSV string
     const csvContent = this.compileToCSV();
 
     try {
       // Write file
-      await writeAsStringAsync(fileUri, csvContent);
+      await FileSystem.writeAsStringAsync(fileUri, csvContent);
       console.log(`[LOGGER] Session file written to: ${fileUri}`);
+
+      // Verify the file was actually written
+      const fileInfo = await FileSystem.getInfoAsync(fileUri);
+      if (!fileInfo.exists) {
+        console.error(`[LOGGER] File verification failed: ${fileUri} does not exist after write.`);
+        return null;
+      }
+      console.log(`[LOGGER] Verified file exists: ${fileUri} (${fileInfo.size} bytes)`);
 
       // Save session record to history list
       const record: SessionRecord = {
@@ -279,10 +312,11 @@ class SessionLogger {
    * Share/Export a specific session using OS sharing sheet
    */
   public async exportCSV(record: SessionRecord): Promise<void> {
-    const fileUri = `${documentDirectory}${record.filename}`;
+    const logsDir = await this.getLogsDir();
+    const fileUri = `${logsDir}${record.filename}`;
     try {
       // Check if file exists
-      const fileInfo = await getInfoAsync(fileUri);
+      const fileInfo = await FileSystem.getInfoAsync(fileUri);
       if (!fileInfo.exists) {
         throw new Error('CSV Session log file does not exist on disk.');
       }
@@ -313,10 +347,11 @@ class SessionLogger {
 
     if (index !== -1) {
       const record = history[index];
-      const fileUri = `${documentDirectory}${record.filename}`;
+      const logsDir = await this.getLogsDir();
+      const fileUri = `${logsDir}${record.filename}`;
       
       try {
-        await deleteAsync(fileUri, { idempotent: true });
+        await FileSystem.deleteAsync(fileUri, { idempotent: true });
         console.log(`[LOGGER] Session file deleted: ${fileUri}`);
 
         history.splice(index, 1);

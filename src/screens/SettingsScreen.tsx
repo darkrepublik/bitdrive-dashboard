@@ -34,6 +34,11 @@ export const SettingsScreen = () => {
 
   const [tempFetWarning, setTempFetWarning] = useState(settings.temp_fet_warning.toString());
   const [tempFetDanger, setTempFetDanger] = useState(settings.temp_fet_danger.toString());
+  const [tempMotorWarning, setTempMotorWarning] = useState(settings.temp_motor_warning.toString());
+  const [tempMotorDanger, setTempMotorDanger] = useState(settings.temp_motor_danger.toString());
+
+  const [currentWarning, setCurrentWarning] = useState((settings.current_warning || 50).toString());
+  const [currentDanger, setCurrentDanger] = useState((settings.current_danger || 70).toString());
 
   const [voltageWarningPerCell, setVoltageWarningPerCell] = useState((settings.voltage_warning_per_cell ?? 3.4).toString());
   const [voltageDangerPerCell, setVoltageDangerPerCell] = useState((settings.voltage_danger_per_cell ?? 3.1).toString());
@@ -74,6 +79,10 @@ export const SettingsScreen = () => {
     setDashboardTheme(settings.dashboard_theme || 'pixelated');
     setTempFetWarning(settings.temp_fet_warning.toString());
     setTempFetDanger(settings.temp_fet_danger.toString());
+    setTempMotorWarning(settings.temp_motor_warning.toString());
+    setTempMotorDanger(settings.temp_motor_danger.toString());
+    setCurrentWarning((settings.current_warning || 50).toString());
+    setCurrentDanger((settings.current_danger || 70).toString());
     setVoltageWarningPerCell((settings.voltage_warning_per_cell ?? 3.4).toString());
     setVoltageDangerPerCell((settings.voltage_danger_per_cell ?? 3.1).toString());
     setBatteryCells((settings.battery_cells || 12).toString());
@@ -97,26 +106,45 @@ export const SettingsScreen = () => {
 
     const fetWarnNum = parseFloat(tempFetWarning);
     const fetDangerNum = parseFloat(tempFetDanger);
+    const motorWarnNum = parseFloat(tempMotorWarning);
+    const motorDangerNum = parseFloat(tempMotorDanger);
+
+    const currentWarnNum = parseFloat(currentWarning);
+    const currentDangerNum = parseFloat(currentDanger);
 
     const voltWarnPerCellNum = parseFloat(voltageWarningPerCell);
     const voltDangerPerCellNum = parseFloat(voltageDangerPerCell);
     const cellsNum = parseInt(batteryCells, 10);
     const parallelNum = parseInt(batteryParallel, 10);
     const capacityNum = parseFloat(cellCapacity);
-    // Validate inputs
-    if (
-      isNaN(polesNum) || polesNum <= 0 ||
-      isNaN(ratioNum) || ratioNum <= 0 ||
-      isNaN(diameterNum) || diameterNum <= 0 ||
-      isNaN(fetWarnNum) || isNaN(fetDangerNum) ||
-      isNaN(voltWarnPerCellNum) || voltWarnPerCellNum <= 0 ||
-      isNaN(voltDangerPerCellNum) || voltDangerPerCellNum <= 0 ||
-      isNaN(cellsNum) || cellsNum < 1 || cellsNum > 32 ||
-      isNaN(parallelNum) || parallelNum < 1 || parallelNum > 32 ||
-      isNaN(capacityNum) || capacityNum <= 0 || capacityNum > 20
-    ) {
+
+    // Build a list of field-level validation errors
+    const errors: string[] = [];
+    if (isNaN(polesNum) || polesNum <= 0) errors.push(`Motor Poles: ${motorPoles || '(empty)'}`);
+    if (isNaN(ratioNum) || ratioNum <= 0) errors.push(`Gear Ratio: ${gearRatio || '(empty)'}`);
+    if (isNaN(diameterNum) || diameterNum <= 0) errors.push(`Wheel Diameter: ${wheelDiameter || '(empty)'}`);
+    if (isNaN(fetWarnNum) || fetWarnNum <= 0) errors.push(`FET Temp Warning: ${tempFetWarning || '(empty)'}`);
+    if (isNaN(fetDangerNum) || fetDangerNum <= 0) errors.push(`FET Temp Danger: ${tempFetDanger || '(empty)'}`);
+    if (isNaN(motorWarnNum) || motorWarnNum <= 0) errors.push(`Motor Temp Warning: ${tempMotorWarning || '(empty)'}`);
+    if (isNaN(motorDangerNum) || motorDangerNum <= 0) errors.push(`Motor Temp Danger: ${tempMotorDanger || '(empty)'}`);
+    if (isNaN(currentWarnNum) || currentWarnNum <= 0) errors.push(`Current Warning: ${currentWarning || '(empty)'}`);
+    if (isNaN(currentDangerNum) || currentDangerNum <= 0) errors.push(`Current Danger: ${currentDanger || '(empty)'}`);
+    if (isNaN(voltWarnPerCellNum) || voltWarnPerCellNum <= 0) errors.push(`Voltage Warning/Cell: ${voltageWarningPerCell || '(empty)'}`);
+    if (isNaN(voltDangerPerCellNum) || voltDangerPerCellNum <= 0) errors.push(`Voltage Danger/Cell: ${voltageDangerPerCell || '(empty)'}`);
+    if (isNaN(cellsNum) || cellsNum < 1 || cellsNum > 32) errors.push(`Battery Cells: ${batteryCells || '(empty)'}`);
+    if (isNaN(parallelNum) || parallelNum < 1 || parallelNum > 32) errors.push(`Parallel Cells: ${batteryParallel || '(empty)'}`);
+    if (isNaN(capacityNum) || capacityNum <= 0 || capacityNum > 20) errors.push(`Cell Capacity: ${cellCapacity || '(empty)'}`);
+
+    if (errors.length > 0) {
+      console.warn('[SETTINGS] Validation failed:', errors);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(t.invalidSettings, t.invalidSettingsDesc);
+      Alert.alert(
+        t.invalidSettings,
+        (lang === 'es'
+          ? 'Los siguientes campos deben ser números mayores a 0:\n\n'
+          : 'The following fields must be numbers greater than 0:\n\n'
+        ) + errors.join('\n')
+      );
       return;
     }
 
@@ -137,6 +165,10 @@ export const SettingsScreen = () => {
         dashboard_theme: dashboardTheme,
         temp_fet_warning: fetWarnNum,
         temp_fet_danger: fetDangerNum,
+        temp_motor_warning: motorWarnNum,
+        temp_motor_danger: motorDangerNum,
+        current_warning: currentWarnNum,
+        current_danger: currentDangerNum,
         voltage_warning_per_cell: voltWarnPerCellNum,
         voltage_danger_per_cell: voltDangerPerCellNum,
         battery_cells: cellsNum,
@@ -599,6 +631,66 @@ export const SettingsScreen = () => {
                   keyboardType="number-pad"
                   value={tempFetDanger}
                   onChangeText={setTempFetDanger}
+                  placeholder="Danger"
+                  placeholderTextColor="#888"
+                />
+              </View>
+            </View>
+
+            <View style={styles.divider} />
+
+            {/* Motor Temp Warnings */}
+            <View style={styles.settingRow}>
+              <View style={styles.labelCol}>
+                <Text style={[styles.settingLabel, { color: themeText }]}>{t.motorTemp}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.motorTempDesc}</Text>
+              </View>
+              <View style={styles.dualInputs}>
+                <TextInput
+                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: '#FFB300' }]}
+                  keyboardType="number-pad"
+                  value={tempMotorWarning}
+                  onChangeText={setTempMotorWarning}
+                  placeholder="Warn"
+                  placeholderTextColor="#888"
+                />
+                <TextInput
+                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: '#FF3D5A' }]}
+                  keyboardType="number-pad"
+                  value={tempMotorDanger}
+                  onChangeText={setTempMotorDanger}
+                  placeholder="Danger"
+                  placeholderTextColor="#888"
+                />
+              </View>
+            </View>
+
+            <View style={styles.divider} />
+
+            {/* Current Limits */}
+            <View style={styles.settingRow}>
+              <View style={styles.labelCol}>
+                <Text style={[styles.settingLabel, { color: themeText }]}>
+                  {language === 'es' ? 'LÍMITE DE CORRIENTE (A)' : 'CURRENT LIMIT (A)'}
+                </Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {language === 'es' ? 'Corriente de motor (Alerta / Peligro)' : 'Motor current thresholds (Warn / Danger)'}
+                </Text>
+              </View>
+              <View style={styles.dualInputs}>
+                <TextInput
+                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: '#FFB300' }]}
+                  keyboardType="number-pad"
+                  value={currentWarning}
+                  onChangeText={setCurrentWarning}
+                  placeholder="Warn"
+                  placeholderTextColor="#888"
+                />
+                <TextInput
+                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: '#FF3D5A' }]}
+                  keyboardType="number-pad"
+                  value={currentDanger}
+                  onChangeText={setCurrentDanger}
                   placeholder="Danger"
                   placeholderTextColor="#888"
                 />

@@ -1,10 +1,11 @@
 // DevicesScreen.tsx
 // BLE scanning radar screen, listing nearby devices using FlashList, and providing multi-ESC link status.
 
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, Switch, Dimensions, Platform, PermissionsAndroid, Alert, FlatList, Animated } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, Pressable, Dimensions, Platform, PermissionsAndroid, Alert, FlatList, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { useVescStore } from '../store/useVescStore';
 import { TRANSLATIONS } from '../utils/translations';
@@ -117,6 +118,21 @@ export const DevicesScreen = () => {
   // local lists
   const [deviceList, setDeviceList] = useState<BleDevice[]>([]);
   const [isMockSwitch, setIsMockSwitch] = useState(VescBLE.isMockMode);
+  const [lastDeviceName, setLastDeviceName] = useState<string | null>(null);
+  const [lastDeviceId, setLastDeviceId] = useState<string | null>(null);
+
+  // Load last connected device from storage on mount
+  useEffect(() => {
+    AsyncStorage.getItem('vesc_last_device').then((raw) => {
+      if (raw) {
+        try {
+          const { id, name } = JSON.parse(raw);
+          setLastDeviceId(id);
+          setLastDeviceName(name);
+        } catch {}
+      }
+    });
+  }, []);
 
   // Subscribe to VescBLE connection transitions
   useEffect(() => {
@@ -128,6 +144,16 @@ export const DevicesScreen = () => {
       if (state === 'connected') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         
+        // Persist the connected device for future quick-connect
+        const deviceId = VescBLE.getConnectedDeviceId();
+        const deviceName = VescBLE.getConnectedDeviceName();
+        if (deviceId && deviceName && !deviceId.startsWith('MOCK-')) {
+          const record = JSON.stringify({ id: deviceId, name: deviceName });
+          AsyncStorage.setItem('vesc_last_device', record).catch(() => {});
+          setLastDeviceId(deviceId);
+          setLastDeviceName(deviceName);
+        }
+
         try {
           const canIds = await VescBLE.scanCanDevices();
           const activeEscs = [0];
@@ -289,6 +315,27 @@ export const DevicesScreen = () => {
         <Text style={styles.title}>CONTROLLERS & BLE</Text>
       </View>
 
+      {/* Last connected device — Quick Connect strip */}
+      {lastDeviceId && !lastDeviceId.startsWith('MOCK-') && connectionState !== 'connected' && (
+        <Pressable
+          style={[styles.quickConnectBar, { borderColor: themeBorder, backgroundColor: isLight ? '#F5F5FA' : '#0D0D1A' }]}
+          onPress={() => handleConnect({ id: lastDeviceId, name: lastDeviceName || 'VESC' })}
+        >
+          <MaterialCommunityIcons name="history" size={14} color="#6C63FF" />
+          <Text style={[styles.quickConnectText, { color: isLight ? '#333344' : '#A0A0C0' }]}>
+            Quick connect: <Text style={{ color: '#6C63FF', fontWeight: '800' }}>{lastDeviceName || lastDeviceId}</Text>
+          </Text>
+          <MaterialCommunityIcons name="chevron-right" size={16} color="#6C63FF" />
+        </Pressable>
+      )}
+
+      {/* Reconnecting indicator */}
+      {connectionState === 'disconnected' && !VescBLE.isMockMode && lastDeviceId && (
+        <View style={styles.reconnectingBar}>
+          <MaterialCommunityIcons name="bluetooth-connect" size={12} color="#FFB300" />
+          <Text style={styles.reconnectingText}>Auto-reconnect active...</Text>
+        </View>
+      )}
       {/* Connection Panel */}
       {connectionState === 'connected' ? (
         <View style={styles.connectedCard}>
@@ -436,6 +483,36 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#F0F0FF',
     letterSpacing: 0.8,
+  },
+  quickConnectBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 0.5,
+    gap: 8,
+  },
+  quickConnectText: {
+    flex: 1,
+    fontFamily: 'Inter',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  reconnectingBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(255, 179, 0, 0.08)',
+    borderBottomWidth: 0.5,
+    borderColor: 'rgba(255, 179, 0, 0.3)',
+    gap: 6,
+  },
+  reconnectingText: {
+    fontFamily: 'Inter',
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#FFB300',
   },
   mockToggleContainer: {
     flexDirection: 'row',

@@ -96,6 +96,14 @@ class VescBLEManager {
   private keepAliveIntervalId: NodeJS.Timeout | null = null;
   private mockIntervalId: NodeJS.Timeout | null = null;
 
+  // Auto-reconnect state
+  private reconnectAttempts = 0;
+  private maxReconnectAttempts = 5;
+  private reconnectTimeoutId: NodeJS.Timeout | null = null;
+  private lastPolledEscIds: number[] = [0];
+  private lastPollingHz = 10;
+  private isIntentionalDisconnect = false;
+
   // Active settings
   public isMockMode = false;
   private connectedDeviceId: string | null = null;
@@ -414,10 +422,13 @@ class VescBLEManager {
   }
 
   /**
-   * Disconnect current active device
+   * Disconnect current active device (intentional)
    */
   public disconnect(): void {
-    console.log('[BLE] Disconnecting...');
+    console.log('[BLE] Intentional disconnect...');
+    this.isIntentionalDisconnect = true;
+    this.reconnectAttempts = 0;
+    this.cancelReconnect();
     this.stopPolling();
     this.handleDisconnect();
   }
@@ -431,10 +442,52 @@ class VescBLEManager {
       this.connectedDevice.cancelConnection().catch(() => {});
       this.connectedDevice = null;
     }
-    this.connectedDeviceId = null;
     this.accumulatedBuffer = new Uint8Array(0);
     this.onConnectionChange('disconnected');
-    console.log('[BLE] Disconnected successfully.');
+    console.log('[BLE] Disconnected.');
+
+    // Attempt auto-reconnect if it was not intentional and we have a last device
+    if (!this.isIntentionalDisconnect && this.connectedDeviceId && !this.isMockMode) {
+      this.scheduleReconnect(this.connectedDeviceId);
+    } else {
+      this.connectedDeviceId = null;
+    }
+  }
+
+  /**
+   * Schedules an exponential-backoff auto-reconnect attempt.
+   */
+  private scheduleReconnect(deviceId: string): void {
+    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+      console.warn('[BLE] Max reconnect attempts reached. Giving up.');
+      this.reconnectAttempts = 0;
+      this.connectedDeviceId = null;
+      return;
+    }
+
+    const delayMs = Math.min(500 * Math.pow(2, this.reconnectAttempts), 15000); // 0.5s, 1s, 2s, 4s, 8s
+    this.reconnectAttempts++;
+    console.log(`[BLE] Auto-reconnect attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts} in ${delayMs}ms...`);
+
+    this.reconnectTimeoutId = setTimeout(async () => {
+      try {
+        console.log(`[BLE] Reconnecting to ${deviceId}...`);
+        await this.connect(deviceId);
+        this.reconnectAttempts = 0; // Reset on success
+        // Re-start polling with last known ESC IDs
+        this.startPolling(this.lastPolledEscIds, this.lastPollingHz);
+      } catch (e) {
+        console.warn('[BLE] Reconnect attempt failed:', e);
+        this.scheduleReconnect(deviceId);
+      }
+    }, delayMs);
+  }
+
+  private cancelReconnect(): void {
+    if (this.reconnectTimeoutId) {
+      clearTimeout(this.reconnectTimeoutId);
+      this.reconnectTimeoutId = null;
+    }
   }
 
   /**
@@ -568,6 +621,10 @@ class VescBLEManager {
    */
   public startPolling(escIds: number[], hz: number): void {
     this.stopPolling();
+    // Remember last polling config for auto-reconnect restoration
+    this.lastPolledEscIds = escIds;
+    this.lastPollingHz = hz;
+    this.isIntentionalDisconnect = false;
     const intervalMs = Math.round(1000 / hz);
     console.log(`[BLE] Starting Polling for ESC IDs [${escIds.join(', ')}] at ${hz}Hz (${intervalMs}ms)...`);
 
@@ -618,6 +675,7 @@ class VescBLEManager {
       clearTimeout(this.faultTriggerTimer);
       this.faultTriggerTimer = null;
     }
+    this.cancelReconnect();
   }
 
   /**
@@ -697,12 +755,12 @@ class VescBLEManager {
         batteryCurrent = motorCurrent * 0.4;
       }
 
-      // Convert speed to RPM (poles=14, ratio=4.2, wheel=107mm)
+      // Convert speed to RPM using the ACTUAL user-configured settings
       // speed_kmh = (erpm / poles) * (60 / ratio) * (wheel * PI / 1000) / 1000
       // erpm = speed_kmh * poles * ratio * 1000 * 1000 / (60 * wheel * PI)
-      const wheelDiameterMm = 107;
-      const motorPoles = 14;
-      const gearRatio = 4.2;
+      const wheelDiameterMm = storeSettings.wheel_diameter_mm || 107;
+      const motorPoles = storeSettings.motor_poles || 14;
+      const gearRatio = storeSettings.gear_ratio || 4.2;
       const erpm = Math.round((targetSpeedKmh * motorPoles * gearRatio * 1000000) / (60 * wheelDiameterMm * Math.PI));
       
       // Calculate voltage discharge based on battery integration

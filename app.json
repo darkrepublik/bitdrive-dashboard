@@ -2,7 +2,7 @@
   "expo": {
     "name": "BitDrive Dashboard",
     "slug": "bitdrive-dashboard",
-    "version": "1.0.12",
+    "version": "1.0.14",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -15,23 +15,44 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.bitdrive.dashboard"
+      "bundleIdentifier": "com.bitdrive.dashboard",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "BitDrive uses GPS to display accurate speed on the dashboard.",
+        "NSBluetoothAlwaysUsageDescription": "BitDrive uses Bluetooth to connect to VESC motor controllers.",
+        "NSBluetoothPeripheralUsageDescription": "BitDrive uses Bluetooth to connect to VESC motor controllers."
+      }
     },
     "android": {
       "package": "com.bitdrive.dashboard",
-      "versionCode": 13,
+      "versionCode": 15,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundImage": "./assets/adaptive-icon-background.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_ADVERTISE",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "react-native-ble-plx",
+      [
+        "react-native-ble-plx",
+        {
+          "isBackgroundEnabled": false,
+          "modes": ["peripheral", "central"],
+          "bluetoothAlwaysPermission": "Allow BitDrive to connect to VESC controllers via Bluetooth"
+        }
+      ],
       "expo-font"
     ]
   }

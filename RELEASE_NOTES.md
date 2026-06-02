@@ -4,7 +4,45 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.8 (code 9) - [Current]
+## 📱 Version 1.0.14 (code 15) - [Current]
+**Release Date:** June 2, 2026  
+**Type:** Code Quality, Bug Fixes & Log Storage
+
+### 🛠️ Changes Implemented:
+- **Shared Speed Calculator:** Extracted duplicated ERPM→km/h formula into `src/utils/speedCalculator.ts`. All 4 files (`DashboardScreen`, `SpeedGauge`, `SessionLogger`, `useVescStore`) now use the same utility.
+- **Shared Constants:** Extracted battery/voltage defaults into `src/utils/constants.ts` — `calculateBatteryPercentage()`, `calculatePackEnergyWh()`, cell voltage limits.
+- **Error Boundary:** Added `ErrorBoundary` component wrapping the entire navigation tree — catches render crashes and shows recovery screen instead of white screen.
+- **Font Loading Timeout:** If custom fonts fail to load within 10 seconds, the app proceeds with system fonts instead of hanging on the loading screen.
+- **Dynamic Voltage Range:** `DualCard` now uses battery cell configuration instead of hardcoded 36V–50.4V range.
+- **Release Keystore:** Generated proper release keystore (`bitdrive-release.keystore`). Release builds now signed with app-specific key instead of debug certificate.
+- **Settings Validation:** Error dialog now shows exactly which fields are invalid with their current values, instead of a generic message.
+- **Log History Refresh:** History tab now auto-refreshes when Logs screen gains focus and when recording stops (manual or auto-stop).
+- **CSV File Verification:** SessionLogger now verifies the CSV file was actually written to disk before saving the history record.
+- **CSV Storage Location:** Changed from internal app storage to `Downloads/bitdrive-logs/` folder for easy access via file manager. Falls back to internal storage if external is not accessible.
+- **Version Bump:** Bumped to `1.0.14` (versionCode: `15`).
+
+---
+
+## 📱 Version 1.0.13 (code 14)
+**Release Date:** May 28, 2026  
+**Type:** Critical Fixes & Stability Release
+
+### 🛠️ Changes Implemented:
+- **Android BLE Permissions Fix:** Added explicit `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE`, `ACCESS_FINE_LOCATION` and legacy `BLUETOOTH`/`BLUETOOTH_ADMIN` permissions to `app.json` and iOS `infoPlist` strings for BLE and GPS. Fixes broken BLE on Android 12+ release builds.
+- **BLE Plugin Config:** Upgraded `react-native-ble-plx` from simple string to plugin array config with proper peripheral/central modes declaration.
+- **Motor Temp Warning Fields:** Added missing `temp_motor_warning` and `temp_motor_danger` input fields to the Settings screen. These were defined in the store but never exposed in the UI since v1.0.2.
+- **Current Limit Fields:** Added `current_warning` and `current_danger` editable fields to the Settings screen. These values are used for haptic safety alerts but were previously fixed to hardcoded defaults and never persisted.
+- **Auto-Reconnect BLE:** Implemented exponential-backoff auto-reconnect logic (5 attempts: 0.5s → 1s → 2s → 4s → 8s) that triggers automatically on unexpected disconnections (not on intentional user disconnect).
+- **Last Device Persistence:** Saves last connected BLE device (ID + name) to AsyncStorage. A "Quick Connect" button now appears on the Devices screen for one-tap reconnection to the last known VESC.
+- **Reconnecting Banner:** Shows a status banner on the Devices screen when auto-reconnect is in progress.
+- **Mock Telemetry Fix:** Mock ERPM calculations now use the actual user-configured motor poles, gear ratio, and wheel diameter from Settings instead of hardcoded values (14p, 4.2, 107mm).
+- **Dead Dependency Removal:** Removed `moti` from `package.json` — the library was fully replaced by native `Animated` API in v1.0.6 but the dependency was never cleaned up.
+- **FileSystem Type Safety:** Removed unsafe `as any` cast on expo-file-system imports in `SessionLogger.ts`. Now uses `FileSystem.X()` direct access pattern.
+- **Version Bump:** Bumped to `1.0.13` (versionCode: `14`).
+
+---
+
+## 📱 Version 1.0.8 (code 9)
 **Release Date:** May 22, 2026  
 **Type:** G-Force Smoothing & Telemetry Expansion
 

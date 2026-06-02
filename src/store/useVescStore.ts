@@ -4,6 +4,8 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { VescValues } from '../ble/VescPacket';
+import { erpmToKmh, erpmToSpeed } from '../utils/speedCalculator';
+import { MAX_HISTORY_SAMPLES, ROLLING_WINDOW_MS, ROLLING_SNAPSHOT_INTERVAL_MS } from '../utils/constants';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { Accelerometer } from 'expo-sensors';
@@ -108,8 +110,6 @@ const DEFAULT_SETTINGS: VescSettings = {
   gforce_only_connected: true,
   dashboard_theme: 'pixelated',
 };
-
-const MAX_HISTORY_SAMPLES = 1200; // 60 seconds at 20Hz
 
 const createEmptyHistory = (): VescHistory => ({
   speed: Array(MAX_HISTORY_SAMPLES).fill(0),
@@ -269,11 +269,11 @@ export const useVescStore = create<VescState>((set, get) => ({
     // Calculate speed in kmh using configured settings or GPS speed
     const speedKmh = state.settings.use_gps_speed
       ? state.gpsSpeedKmh
-      : Math.abs(
-          (incomingValues.rpm / (state.settings.motor_poles / 2)) *
-            (60 / state.settings.gear_ratio) *
-            ((state.settings.wheel_diameter_mm * Math.PI) / 1000.0) /
-            1000.0
+      : erpmToKmh(
+          incomingValues.rpm,
+          state.settings.motor_poles,
+          state.settings.gear_ratio,
+          state.settings.wheel_diameter_mm
         );
 
     // Update circular history buffer for this ESC
