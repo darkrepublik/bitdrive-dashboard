@@ -4,6 +4,7 @@
 import { BleManager, Device, Subscription } from 'react-native-ble-plx';
 import { decode, encode, buildGetValues, buildForwardCan, buildAlive, buildPingCan, parseGetValues, VescValues } from './VescPacket';
 import { useVescStore } from '../store/useVescStore';
+import BitDriveNative from '../native/BitDriveNative';
 
 export interface BleDevice {
   id: string;
@@ -354,6 +355,8 @@ class VescBLEManager {
       );
 
       this.onConnectionChange('connected');
+      // Start foreground service for background BLE
+      try { BitDriveNative.startBackgroundService(); } catch (e) { console.log('[BLE] Foreground service start skipped:', e); }
     } catch (e) {
       console.error('[BLE] Connection failed:', e);
       this.onConnectionChange('error');
@@ -444,6 +447,8 @@ class VescBLEManager {
     }
     this.accumulatedBuffer = new Uint8Array(0);
     this.onConnectionChange('disconnected');
+    // Stop foreground service
+    try { BitDriveNative.stopBackgroundService(); } catch (e) {}
     console.log('[BLE] Disconnected.');
 
     // Attempt auto-reconnect if it was not intentional and we have a last device
@@ -761,12 +766,11 @@ class VescBLEManager {
       const wheelDiameterMm = storeSettings.wheel_diameter_mm || 107;
       const motorPoles = storeSettings.motor_poles || 14;
       const gearRatio = storeSettings.gear_ratio || 4.2;
-      const erpm = Math.round((targetSpeedKmh * motorPoles * gearRatio * 1000000) / (60 * wheelDiameterMm * Math.PI));
+      const erpm = Math.round((targetSpeedKmh * motorPoles * gearRatio * 1000000) / (120 * wheelDiameterMm * Math.PI));
       
       // Calculate voltage discharge based on battery integration
       // Drain battery at rate of battery current
-      const storeSettings = useVescStore.getState().settings;
-      const cells = storeSettings.battery_cells || 12;
+      const cells = useVescStore.getState().settings.battery_cells || 12;
       const minMockV = cells * 3.0;
       const maxMockV = cells * 4.2;
       this.mockBatteryVoltage -= (batteryCurrent * (intervalMs / 1000)) / 10000; // very slow drain

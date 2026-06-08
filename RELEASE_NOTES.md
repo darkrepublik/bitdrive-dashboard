@@ -4,7 +4,34 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.14 (code 15) - [Current]
+## 📱 Version 1.0.15 (code 16) - [Current]
+**Release Date:** June 5, 2026  
+**Type:** Critical Fix — Session Logging, Expo SDK 54 Compatibility & Play Store Preparation
+
+### 🐛 Bugs Fixed:
+- **Session Logging Completely Broken on Android:** Fixed a critical regression introduced in Expo SDK 54 where `expo-file-system` v19 deprecated all legacy functions (`getInfoAsync`, `writeAsStringAsync`, `makeDirectoryAsync`, `deleteAsync`) and replaced them with a class-based API (`File`, `Directory`, `Paths`). Every call to save a CSV session was silently throwing at runtime, resulting in **zero CSV files written** and **zero history records saved**. Solution: imported from `expo-file-system/legacy` to restore backward compatibility.
+- **CSV Files Not Appearing in History:** The `AsyncStorage` write that persisted session records was inside the same `try/catch` block as the `FileSystem.writeAsStringAsync` call. When the file write failed (see above), the exception was caught and the history record was never saved. Fixed by decoupling — history is now persisted **first**, independently of the CSV file write.
+- **Scoped Storage Incompatibility:** Android 10+ enforces scoped storage, making direct writes to `file:///storage/emulated/0/Download/` unreliable or impossible. Changed the primary CSV storage to `FileSystem.documentDirectory` (app-internal storage, guaranteed writable on all Android versions). Users can still export via the OS Share Sheet.
+- **Settings Screen Developer Credit Missing:** Added developer name ("desarrollado por Ronny R") to the Settings footer below the connection state and above the app version.
+
+### 🛠️ Changes Implemented:
+- **expo-file-system Legacy Import:** Changed `import * as FileSystem from 'expo-file-system'` to `import * as FileSystem from 'expo-file-system/legacy'` in `SessionLogger.ts` to restore the legacy API that was removed in Expo SDK 54.
+- **Session History Persistence Decoupled:** `stopRecording()` now saves the `SessionRecord` to `AsyncStorage` in its own `try/catch` block before attempting the CSV file write. Even if the disk write fails, the history entry is preserved.
+- **Internal Storage as Primary:** CSV files are now stored at `{FileSystem.documentDirectory}bitdrive-logs/` (app-private, always accessible) instead of the external Downloads folder. The Share Sheet export still works for user-initiated sharing.
+- **Directory Creation Caching:** Added `_logsDirPromise` cache to avoid redundant `makeDirectoryAsync` calls on every recording stop.
+- **Play Store Texts Generated:** Created `PLAYSTORE_LISTING.md` with short description, full descriptions (EN/ES), What's New, tags, Data Safety section answers, Content Rating questionnaire, and publishing checklist.
+- **Privacy Policy Updated:** All 4 privacy policy files (EN/ES × MD/HTML) updated to reflect that CSV files are now stored in internal app storage rather than Downloads. Updated "Last updated" date to June 5, 2026.
+- **Developer Credit Added:** Added `developedBy` translation key ("developed by Ronny R" / "desarrollado por Ronny R") to translations and displayed it in the Settings screen footer.
+- **Build Script Updated:** `build-release.bat` updated to generate AAB (App Bundle) via `gradlew bundleRelease` (required by Google Play) instead of APK. Added keystore restoration from backup after `expo prebuild`.
+- **Version Bump:** Bumped to `1.0.15` (versionCode: `16`) in `app.json` and `package.json`.
+- **AAB Generated:** Successfully compiled signed App Bundle at `android/app/build/outputs/bundle/release/app-release.aab` (92.6 MB).
+
+### ⚠️ Breaking Changes (Internal):
+- `expo-file-system` v19 API is completely different. All functions (`getInfoAsync`, `writeAsStringAsync`, `makeDirectoryAsync`, `deleteAsync`, `documentDirectory`) are now in the `expo-file-system/legacy` export or require the new `File`/`Directory`/`Paths` class API. This affects `SessionLogger.ts` only — no other files use `expo-file-system`.
+
+---
+
+## 📱 Version 1.0.14 (code 15)
 **Release Date:** June 2, 2026  
 **Type:** Code Quality, Bug Fixes & Log Storage
 

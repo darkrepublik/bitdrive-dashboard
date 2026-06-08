@@ -62,8 +62,12 @@ export const SettingsScreen = () => {
   // Translate helpers
   const t = TRANSLATIONS[language];
 
-  // Sync state if settings change outside
+  // Sync local state from settings ONLY on first mount (not on every settings change)
+  const initialSyncDone = React.useRef(false);
   useEffect(() => {
+    if (initialSyncDone.current) return;
+    initialSyncDone.current = true;
+    
     setMotorPoles(settings.motor_poles.toString());
     setGearRatio(settings.gear_ratio.toString());
     setWheelDiameter(settings.wheel_diameter_mm.toString());
@@ -88,7 +92,7 @@ export const SettingsScreen = () => {
     setBatteryCells((settings.battery_cells || 12).toString());
     setBatteryParallel((settings.battery_cells_parallel || 4).toString());
     setCellCapacity((settings.cell_capacity_ah || 4.0).toString());
-  }, [settings]);
+  }, []); // Only run on mount
 
   // Stepper helper
   const adjustValue = (setter: React.Dispatch<React.SetStateAction<string>>, current: string, step: number, isFloat = false) => {
@@ -100,83 +104,76 @@ export const SettingsScreen = () => {
   };
 
   const handleSave = async () => {
-    const polesNum = parseInt(motorPoles, 10);
+    // Parse ALL values from local state
+    const polesNum = parseFloat(motorPoles);
     const ratioNum = parseFloat(gearRatio);
     const diameterNum = parseFloat(wheelDiameter);
-
     const fetWarnNum = parseFloat(tempFetWarning);
     const fetDangerNum = parseFloat(tempFetDanger);
     const motorWarnNum = parseFloat(tempMotorWarning);
     const motorDangerNum = parseFloat(tempMotorDanger);
-
     const currentWarnNum = parseFloat(currentWarning);
     const currentDangerNum = parseFloat(currentDanger);
-
     const voltWarnPerCellNum = parseFloat(voltageWarningPerCell);
     const voltDangerPerCellNum = parseFloat(voltageDangerPerCell);
-    const cellsNum = parseInt(batteryCells, 10);
-    const parallelNum = parseInt(batteryParallel, 10);
+    const cellsNum = parseFloat(batteryCells);
+    const parallelNum = parseFloat(batteryParallel);
     const capacityNum = parseFloat(cellCapacity);
 
-    // Build a list of field-level validation errors
+    // Validate each field with specific messages
     const errors: string[] = [];
-    if (isNaN(polesNum) || polesNum <= 0) errors.push(`Motor Poles: ${motorPoles || '(empty)'}`);
-    if (isNaN(ratioNum) || ratioNum <= 0) errors.push(`Gear Ratio: ${gearRatio || '(empty)'}`);
-    if (isNaN(diameterNum) || diameterNum <= 0) errors.push(`Wheel Diameter: ${wheelDiameter || '(empty)'}`);
-    if (isNaN(fetWarnNum) || fetWarnNum <= 0) errors.push(`FET Temp Warning: ${tempFetWarning || '(empty)'}`);
-    if (isNaN(fetDangerNum) || fetDangerNum <= 0) errors.push(`FET Temp Danger: ${tempFetDanger || '(empty)'}`);
-    if (isNaN(motorWarnNum) || motorWarnNum <= 0) errors.push(`Motor Temp Warning: ${tempMotorWarning || '(empty)'}`);
-    if (isNaN(motorDangerNum) || motorDangerNum <= 0) errors.push(`Motor Temp Danger: ${tempMotorDanger || '(empty)'}`);
-    if (isNaN(currentWarnNum) || currentWarnNum <= 0) errors.push(`Current Warning: ${currentWarning || '(empty)'}`);
-    if (isNaN(currentDangerNum) || currentDangerNum <= 0) errors.push(`Current Danger: ${currentDanger || '(empty)'}`);
-    if (isNaN(voltWarnPerCellNum) || voltWarnPerCellNum <= 0) errors.push(`Voltage Warning/Cell: ${voltageWarningPerCell || '(empty)'}`);
-    if (isNaN(voltDangerPerCellNum) || voltDangerPerCellNum <= 0) errors.push(`Voltage Danger/Cell: ${voltageDangerPerCell || '(empty)'}`);
-    if (isNaN(cellsNum) || cellsNum < 1 || cellsNum > 32) errors.push(`Battery Cells: ${batteryCells || '(empty)'}`);
-    if (isNaN(parallelNum) || parallelNum < 1 || parallelNum > 32) errors.push(`Parallel Cells: ${batteryParallel || '(empty)'}`);
-    if (isNaN(capacityNum) || capacityNum <= 0 || capacityNum > 20) errors.push(`Cell Capacity: ${cellCapacity || '(empty)'}`);
+    if (isNaN(polesNum) || polesNum <= 0) errors.push(`Motor Poles: ${motorPoles || 'empty'}`);
+    if (isNaN(ratioNum) || ratioNum <= 0) errors.push(`Gear Ratio: ${gearRatio || 'empty'}`);
+    if (isNaN(diameterNum) || diameterNum <= 0) errors.push(`Wheel Diameter: ${wheelDiameter || 'empty'}`);
+    if (isNaN(fetWarnNum) || fetWarnNum <= 0) errors.push(`FET Temp Warning: ${tempFetWarning || 'empty'}`);
+    if (isNaN(fetDangerNum) || fetDangerNum <= 0) errors.push(`FET Temp Danger: ${tempFetDanger || 'empty'}`);
+    if (isNaN(motorWarnNum) || motorWarnNum <= 0) errors.push(`Motor Temp Warning: ${tempMotorWarning || 'empty'}`);
+    if (isNaN(motorDangerNum) || motorDangerNum <= 0) errors.push(`Motor Temp Danger: ${tempMotorDanger || 'empty'}`);
+    if (isNaN(currentWarnNum) || currentWarnNum <= 0) errors.push(`Current Warning: ${currentWarning || 'empty'}`);
+    if (isNaN(currentDangerNum) || currentDangerNum <= 0) errors.push(`Current Danger: ${currentDanger || 'empty'}`);
+    if (isNaN(voltWarnPerCellNum) || voltWarnPerCellNum <= 0) errors.push(`Voltage Warning/Cell: ${voltageWarningPerCell || 'empty'}`);
+    if (isNaN(voltDangerPerCellNum) || voltDangerPerCellNum <= 0) errors.push(`Voltage Danger/Cell: ${voltageDangerPerCell || 'empty'}`);
+    if (isNaN(cellsNum) || cellsNum < 1 || cellsNum > 32) errors.push(`Battery Cells (S): ${batteryCells || 'empty'}`);
+    if (isNaN(parallelNum) || parallelNum < 1 || parallelNum > 32) errors.push(`Parallel Cells (P): ${batteryParallel || 'empty'}`);
+    if (isNaN(capacityNum) || capacityNum <= 0 || capacityNum > 20) errors.push(`Cell Capacity (Ah): ${cellCapacity || 'empty'}`);
 
     if (errors.length > 0) {
-      console.warn('[SETTINGS] Validation failed:', errors);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert(
-        t.invalidSettings,
-        (lang === 'es'
-          ? 'Los siguientes campos deben ser números mayores a 0:\n\n'
-          : 'The following fields must be numbers greater than 0:\n\n'
-        ) + errors.join('\n')
-      );
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error); } catch (e) {}
+      Alert.alert(t.invalidSettings, errors.join('\n'));
       return;
     }
 
-    try {
-      await updateSettings({
-        motor_poles: polesNum,
-        gear_ratio: ratioNum,
-        wheel_diameter_mm: diameterNum,
-        speed_unit: speedUnit,
-        language: language,
-        theme: theme,
-        amoled_mode: amoledMode,
-        keep_screen_awake: keepScreenAwake,
-        use_gps_speed: useGpsSpeed,
-        auto_record_logs: autoRecordLogs,
-        use_gforce: useGforce,
-        gforce_only_connected: gforceOnlyConnected,
-        dashboard_theme: dashboardTheme,
-        temp_fet_warning: fetWarnNum,
-        temp_fet_danger: fetDangerNum,
-        temp_motor_warning: motorWarnNum,
-        temp_motor_danger: motorDangerNum,
-        current_warning: currentWarnNum,
-        current_danger: currentDangerNum,
-        voltage_warning_per_cell: voltWarnPerCellNum,
-        voltage_danger_per_cell: voltDangerPerCellNum,
-        battery_cells: cellsNum,
-        battery_cells_parallel: parallelNum,
-        cell_capacity_ah: capacityNum,
-      });
+    // Build the FULL settings object (not partial)
+    const fullSettings: VescSettings = {
+      motor_poles: polesNum,
+      gear_ratio: ratioNum,
+      wheel_diameter_mm: diameterNum,
+      speed_unit: speedUnit,
+      temp_fet_warning: fetWarnNum,
+      temp_fet_danger: fetDangerNum,
+      temp_motor_warning: motorWarnNum,
+      temp_motor_danger: motorDangerNum,
+      voltage_warning_per_cell: voltWarnPerCellNum,
+      voltage_danger_per_cell: voltDangerPerCellNum,
+      current_warning: currentWarnNum,
+      current_danger: currentDangerNum,
+      battery_cells: cellsNum,
+      battery_cells_parallel: parallelNum,
+      cell_capacity_ah: capacityNum,
+      theme: theme,
+      language: language,
+      amoled_mode: amoledMode,
+      keep_screen_awake: keepScreenAwake,
+      use_gps_speed: useGpsSpeed,
+      auto_record_logs: autoRecordLogs,
+      use_gforce: useGforce,
+      gforce_only_connected: gforceOnlyConnected,
+      dashboard_theme: dashboardTheme,
+    };
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    try {
+      await updateSettings(fullSettings);
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch (e) {}
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2000);
     } catch (err) {
@@ -843,6 +840,9 @@ export const SettingsScreen = () => {
           <View style={styles.statusFooter}>
             <Text style={[styles.statusFooterText, { color: themeSubText }]}>
               {t.linkState}: <Text style={{ color: connectionState === 'connected' ? '#00E676' : '#FF3D5A', fontWeight: 'bold' }}>{connectionState.toUpperCase()}</Text>
+            </Text>
+            <Text style={[styles.statusFooterText, { color: themeDescColor, fontSize: 11 }]}>
+              {t.developedBy}
             </Text>
             <Text style={[styles.statusFooterText, { color: themeSubText }]}>
               {t.appVersionFooter.replace('v1.1.0', `v${appJson?.expo?.version || '1.0.1'}`)}

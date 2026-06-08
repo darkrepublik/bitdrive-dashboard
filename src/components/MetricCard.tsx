@@ -25,7 +25,7 @@ interface MetricCardProps {
   dangerThreshold?: number;
 }
 
-export const MetricCard: React.FC<MetricCardProps> = ({
+const MetricCardComponent: React.FC<MetricCardProps> = ({
   label,
   value,
   rawVal,
@@ -193,6 +193,9 @@ export const MetricCard: React.FC<MetricCardProps> = ({
     </>
   );
 };
+
+export const MetricCard = React.memo(MetricCardComponent);
+MetricCard.displayName = 'MetricCard';
 
 const styles = StyleSheet.create({
   pressable: {

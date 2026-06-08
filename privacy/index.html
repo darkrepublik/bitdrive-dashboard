@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Política de Privacidad — BitDrive Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, sans-serif;
+      background: #0a0a0f;
+      color: #e0e0e0;
+      line-height: 1.7;
+      padding: 40px 20px;
+    }
+    .container { max-width: 800px; margin: 0 auto; }
+    h1 {
+      font-size: 2rem;
+      color: #ffffff;
+      border-bottom: 2px solid #1db954;
+      padding-bottom: 12px;
+      margin-bottom: 8px;
+    }
+    .updated {
+      color: #888;
+      font-size: 0.9rem;
+      margin-bottom: 40px;
+    }
+    h2 {
+      color: #1db954;
+      font-size: 1.25rem;
+      margin-top: 36px;
+      margin-bottom: 12px;
+    }
+    h3 {
+      color: #cccccc;
+      font-size: 1.05rem;
+      margin-top: 20px;
+      margin-bottom: 8px;
+    }
+    p { margin-bottom: 14px; color: #c0c0c0; }
+    ul { margin: 10px 0 16px 24px; }
+    li { margin-bottom: 6px; color: #b0b0b0; }
+    strong { color: #ffffff; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0;
+      font-size: 0.9rem;
+    }
+    th, td {
+      border: 1px solid #2a2a35;
+      padding: 10px 14px;
+      text-align: left;
+    }
+    th { background: #1a1a25; color: #1db954; font-weight: 600; }
+    td { background: #12121a; }
+    .badge {
+      display: inline-block;
+      background: #1db954;
+      color: #0a0a0f;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-right: 6px;
+    }
+    .badge.off { background: #444; color: #999; }
+    hr { border: none; border-top: 1px solid #2a2a35; margin: 40px 0; }
+    .footer { text-align: center; color: #666; font-size: 0.85rem; margin-top: 60px; }
+    @media (prefers-color-scheme: light) {
+      body { background: #f8f8fa; color: #222; }
+      h1 { color: #111; }
+      h2 { color: #1a7a3a; }
+      p, li { color: #444; }
+      strong { color: #000; }
+      th { background: #e8e8ee; color: #1a7a3a; }
+      td { background: #ffffff; }
+      .updated { color: #888; }
+      h3 { color: #333; }
+      table { border-color: #ccc; }
+      th, td { border-color: #ccc; }
+      hr { border-color: #ccc; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Política de Privacidad</h1>
+    <p class="updated"><strong>BitDrive Dashboard</strong> — Última actualización: 5 de junio de 2026</p>
+
+    <div style="background:#1a1a25;border-left:4px solid #1db954;padding:16px 20px;margin-bottom:30px;border-radius:0 8px 8px 0;">
+      <strong>Resumen:</strong> BitDrive Dashboard <strong>no recopila, almacena ni transmite</strong> ningún dato personal a servidores externos. Toda la información procesada permanece exclusivamente en tu dispositivo.
+    </div>
+
+    <h2>1. Información que recopilamos</h2>
+
+    <h3>1.1 Datos de telemetría VESC (Bluetooth LE)</h3>
+    <p>La aplicación se conecta mediante Bluetooth Low Energy a controladores de motor VESC para leer datos de telemetría en modo de solo lectura: velocidad, RPM, temperatura, voltaje, corriente, ciclo de trabajo, consumo energético y códigos de falla. Estos datos se muestran en tiempo real en el dashboard y <strong>nunca se envían a ningún servidor</strong>.</p>
+
+    <h3>1.2 Ubicación (GPS)</h3>
+    <p><strong>Propósito exclusivo:</strong> Calcular velocidad como alternativa al cálculo basado en RPM del VESC. Solo se usa mientras la app está visible (primer plano). Precisión <em>BestForNavigation</em> a 400ms de intervalo. Los datos de ubicación <strong>no se almacenan ni transmiten</strong>.</p>
+
+    <h3>1.3 Acelerómetro</h3>
+    <p><strong>Propósito:</strong> Medir fuerzas G durante la conducción a 10Hz con filtro de media móvil. Los datos <strong>no se almacenan ni transmiten</strong>.</p>
+
+    <h3>1.4 Archivos CSV de sesión</h3>
+    <p>La app permite grabar sesiones en CSV en el almacenamiento interno de la aplicación. El usuario controla cuándo iniciar/detener. La exportación usa el sistema de compartición nativo. Los archivos <strong>no se envían automáticamente a ningún servidor</strong>.</p>
+
+    <h3>1.5 Preferencias de usuario</h3>
+    <p>Configuraciones mecánicas, umbrales de alerta y odómetro se almacenan localmente con <code>AsyncStorage</code>. <strong>No se sincronizan ni respaldan en la nube</strong>.</p>
+
+    <h2>2. Permisos</h2>
+    <table>
+      <tr><th>Permiso</th><th>Propósito</th></tr>
+      <tr><td><code>BLUETOOTH_SCAN</code></td><td>Detectar y conectar controladores VESC</td></tr>
+      <tr><td><code>BLUETOOTH_CONNECT</code></td><td>Mantener conexión BLE</td></tr>
+      <tr><td><code>ACCESS_FINE_LOCATION</code></td><td>Velocidad GPS alternativa</td></tr>
+      <tr><td><code>ACCESS_COARSE_LOCATION</code></td><td>Requerido para BLE en Android 12+</td></tr>
+      <tr><td><code>POST_NOTIFICATIONS</code></td><td>Servicio en primer plano para BLE</td></tr>
+    </table>
+
+    <h2>3. No recopilamos</h2>
+    <ul>
+      <li><span class="badge off">NO</span> Cuentas de usuario</li>
+      <li><span class="badge off">NO</span> Correo electrónico ni datos personales</li>
+      <li><span class="badge off">NO</span> SDKs de análisis o publicidad</li>
+      <li><span class="badge off">NO</span> Datos compartidos con terceros</li>
+      <li><span class="badge off">NO</span> Transmisión a servidores externos</li>
+      <li><span class="badge off">NO</span> Ubicación GPS persistente</li>
+      <li><span class="badge off">NO</span> Audio o video</li>
+    </ul>
+
+    <h2>4. Almacenamiento y seguridad</h2>
+    <p>Todos los datos residen exclusivamente en el almacenamiento local del dispositivo. No existe infraestructura en la nube, backend ni API externa. No se aplica cifrado adicional porque los datos nunca salen del dispositivo.</p>
+
+    <h2>5. Servicios de terceros</h2>
+    <table>
+      <tr><th>SDK / Librería</th><th>Propósito</th></tr>
+      <tr><td><code>react-native-ble-plx</code></td><td>Comunicación BLE con VESC</td></tr>
+      <tr><td><code>expo-location</code></td><td>Velocidad GPS</td></tr>
+      <tr><td><code>expo-sensors</code></td><td>Medición de fuerzas G</td></tr>
+      <tr><td><code>expo-file-system</code></td><td>Almacenamiento de logs CSV</td></tr>
+      <tr><td><code>expo-sharing</code></td><td>Exportación vía Share Sheet</td></tr>
+      <tr><td><code>@react-native-async-storage/async-storage</code></td><td>Preferencias locales</td></tr>
+    </table>
+    <p>Ninguno recopila datos en nuestro nombre. Todos operan localmente en el dispositivo.</p>
+
+    <h2>6. Retención y eliminación</h2>
+    <p>Los archivos CSV pueden eliminarse desde la app (Logs &gt; History) o desde el administrador de archivos. Las preferencias se eliminan al desinstalar la app o borrar sus datos en Ajustes del sistema. No existe retención en servidores porque no almacenamos datos externamente.</p>
+
+    <h2>7. Cambios en esta política</h2>
+    <p>Se notificarán cambios sustanciales a través de la descripción de la app en Google Play Store. La fecha de "Última actualización" refleja el cambio más reciente.</p>
+
+    <h2>8. Contacto</h2>
+    <p>
+      <strong>Desarrollador:</strong> Ronny R<br />
+      <strong>Correo:</strong> darkrepublik@gmail.com<br />
+      <strong>Aplicación:</strong> BitDrive Dashboard para Android
+    </p>
+
+    <h2>9. Cumplimiento legal</h2>
+    <p>Esta política cumple con <strong>GDPR</strong>, <strong>CCPA</strong> y <strong>Google Play Data Safety</strong>. Dado que no recopilamos datos personales, no aplica consentimiento para tratamiento de datos ni venta de información personal.</p>
+
+    <hr />
+    <div class="footer">BitDrive Dashboard &copy; 2026 Ronny R</div>
+  </div>
+</body>
+</html>

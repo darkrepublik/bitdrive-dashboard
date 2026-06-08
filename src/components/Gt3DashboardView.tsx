@@ -17,7 +17,7 @@ interface Gt3DashboardViewProps {
   currentMotor: number;
   tempFet: number;
   displayEnergy: number;
-  displayRemainingRange: number;
+  displayRemainingRange: number | null;
   displayTrip: number;
   connectionState: 'connected' | 'disconnected' | 'connecting' | 'error';
   activeEscId: number;
@@ -37,7 +37,7 @@ const ALL_HEADINGS = [...HEADINGS, ...HEADINGS, ...HEADINGS];
 const ITEM_HEIGHT = 28;
 const MAX_ERPM = 60000;
 
-export const Gt3DashboardView = ({
+export const Gt3DashboardView = React.memo(({
   voltage,
   batteryPct,
   speedStr,
@@ -558,8 +558,8 @@ export const Gt3DashboardView = ({
                 adjustsFontSizeToFit
                 style={[styles.widgetValue, { color: isBatteryLow ? '#FF3D5A' : themeText }]}
               >
-                {displayRemainingRange.toFixed(0)}
-                <Text style={styles.widgetUnit}> {speedUnit === 'mph' ? 'mi' : 'km'}</Text>
+                {displayRemainingRange !== null ? `${displayRemainingRange.toFixed(0)}` : '---'}
+                <Text style={styles.widgetUnit}> {displayRemainingRange !== null ? (speedUnit === 'mph' ? 'mi' : 'km') : ''}</Text>
               </Text>
             </View>
           </View>
@@ -772,7 +772,9 @@ export const Gt3DashboardView = ({
       </View>
     </View>
   );
-};
+});
+
+Gt3DashboardView.displayName = 'Gt3DashboardView';
 
 const styles = StyleSheet.create({
   container: {

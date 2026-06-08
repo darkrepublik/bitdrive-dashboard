@@ -1,7 +1,7 @@
 // SessionLogger.ts
 // Handles recording, storing, listing, and exporting VESC riding sessions as CSV.
 
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useVescStore } from '../store/useVescStore';
@@ -52,31 +52,32 @@ class SessionLogger {
   private isRecordingSession = false;
   private maxPowerRecorded = 0;
   private sessionStartTime = 0;
+  private _logsDirPromise: Promise<string> | null = null;
 
   public onRecordingStateChange: (isRecording: boolean) => void = () => {};
 
   /**
-   * Returns the logs directory URI: Downloads/bitdrive-logs/
-   * Falls back to app internal storage if external is not accessible.
+   * Returns the logs directory URI.
+   * Uses app internal document directory for guaranteed write access on all Android versions.
+   * External Downloads access requires SAF on Android 10+ and is handled via sharing.
    */
-  private async getLogsDir(): Promise<string> {
-    const externalDir = 'file:///storage/emulated/0/Download/bitdrive-logs/';
-    try {
-      const dirInfo = await FileSystem.getInfoAsync(externalDir);
-      if (!dirInfo.exists) {
-        await FileSystem.makeDirectoryAsync(externalDir, { intermediates: true });
-        console.log('[LOGGER] Created logs directory:', externalDir);
+  private getLogsDir(): Promise<string> {
+    if (this._logsDirPromise) return this._logsDirPromise;
+    this._logsDirPromise = (async () => {
+      const dir = `${FileSystem.documentDirectory}bitdrive-logs/`;
+      try {
+        const dirInfo = await FileSystem.getInfoAsync(dir);
+        if (!dirInfo.exists) {
+          await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+          console.log('[LOGGER] Created logs directory:', dir);
+        }
+        return dir;
+      } catch (e) {
+        console.error('[LOGGER] Failed to create logs directory:', e);
+        throw e;
       }
-      return externalDir;
-    } catch (e) {
-      console.warn('[LOGGER] Cannot access external Downloads, falling back to internal storage:', e);
-      const internalDir = `${FileSystem.documentDirectory}bitdrive-logs/`;
-      const intInfo = await FileSystem.getInfoAsync(internalDir);
-      if (!intInfo.exists) {
-        await FileSystem.makeDirectoryAsync(internalDir, { intermediates: true });
-      }
-      return internalDir;
-    }
+    })();
+    return this._logsDirPromise;
   }
 
   public isRecording(): boolean {
@@ -158,7 +159,7 @@ class SessionLogger {
   }
 
   /**
-   * Stop current recording, save to filesystem, and return the session ID
+   * Stop current recording, persist history + file, and return the session ID
    */
   public async stopRecording(): Promise<string | null> {
     if (!this.isRecordingSession) return null;
@@ -171,56 +172,56 @@ class SessionLogger {
       this.recordingIntervalId = null;
     }
 
-    if (this.currentLogs.length === 0) {
-      console.log('[LOGGER] No logs recorded, cancelling save.');
-      return null;
-    }
-
     const duration = (Date.now() - this.sessionStartTime) / 1000.0;
     const storeState = useVescStore.getState();
     const distance = storeState.sessionDistance;
 
     const sessionId = `session_${Date.now()}`;
     const filename = `${sessionId}.csv`;
-    const logsDir = await this.getLogsDir();
-    const fileUri = `${logsDir}${filename}`;
 
-    // Convert logs to CSV string
-    const csvContent = this.compileToCSV();
+    // Build the session record
+    const record: SessionRecord = {
+      id: sessionId,
+      filename: filename,
+      date: new Date().toLocaleString(),
+      duration: Math.round(duration),
+      distance: parseFloat(distance.toFixed(3)),
+      maxPower: parseFloat(this.maxPowerRecorded.toFixed(1)),
+    };
 
+    // 1. Save history FIRST — always, even if file write fails
     try {
-      // Write file
-      await FileSystem.writeAsStringAsync(fileUri, csvContent);
-      console.log(`[LOGGER] Session file written to: ${fileUri}`);
-
-      // Verify the file was actually written
-      const fileInfo = await FileSystem.getInfoAsync(fileUri);
-      if (!fileInfo.exists) {
-        console.error(`[LOGGER] File verification failed: ${fileUri} does not exist after write.`);
-        return null;
-      }
-      console.log(`[LOGGER] Verified file exists: ${fileUri} (${fileInfo.size} bytes)`);
-
-      // Save session record to history list
-      const record: SessionRecord = {
-        id: sessionId,
-        filename: filename,
-        date: new Date().toLocaleString(),
-        duration: Math.round(duration),
-        distance: parseFloat(distance.toFixed(3)),
-        maxPower: parseFloat(this.maxPowerRecorded.toFixed(1)),
-      };
-
       const history = await this.getHistory();
       history.unshift(record);
       await AsyncStorage.setItem('vesc_session_history', JSON.stringify(history));
-
-      this.currentLogs = [];
-      return sessionId;
+      console.log('[LOGGER] Session record saved to history:', sessionId);
     } catch (e) {
-      console.error('[LOGGER] Error writing session log to storage:', e);
-      return null;
+      console.error('[LOGGER] Failed to save session history:', e);
     }
+
+    // 2. Write CSV file to internal storage (guaranteed writable)
+    if (this.currentLogs.length > 0) {
+      try {
+        const logsDir = await this.getLogsDir();
+        const fileUri = `${logsDir}${filename}`;
+        const csvContent = this.compileToCSV();
+
+        await FileSystem.writeAsStringAsync(fileUri, csvContent);
+        const fileInfo = await FileSystem.getInfoAsync(fileUri);
+        if (fileInfo.exists) {
+          console.log(`[LOGGER] CSV written: ${fileUri} (${fileInfo.size} bytes)`);
+        } else {
+          console.error(`[LOGGER] CSV write verification failed: ${fileUri}`);
+        }
+      } catch (e) {
+        console.error('[LOGGER] Error writing session CSV:', e);
+      }
+    } else {
+      console.log('[LOGGER] No data logged, skipping CSV write.');
+    }
+
+    this.currentLogs = [];
+    return sessionId;
   }
 
   /**
@@ -309,16 +310,17 @@ class SessionLogger {
   }
 
   /**
-   * Share/Export a specific session using OS sharing sheet
+   * Share/Export a specific session using OS sharing sheet.
+   * On Android also tries to copy to Downloads for user convenience.
    */
   public async exportCSV(record: SessionRecord): Promise<void> {
     const logsDir = await this.getLogsDir();
     const fileUri = `${logsDir}${record.filename}`;
     try {
-      // Check if file exists
       const fileInfo = await FileSystem.getInfoAsync(fileUri);
       if (!fileInfo.exists) {
-        throw new Error('CSV Session log file does not exist on disk.');
+        alert('Session CSV file not found. The file may have been deleted.');
+        return;
       }
 
       const available = await isAvailableAsync();

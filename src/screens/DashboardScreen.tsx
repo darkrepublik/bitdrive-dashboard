@@ -17,6 +17,7 @@ import { FaultBanner } from '../components/FaultBanner';
 import { SessionBar } from '../components/SessionBar';
 import { BitDriveLogo } from '../components/BitDriveLogo';
 import { Gt3DashboardView } from '../components/Gt3DashboardView';
+import { EscSelector } from '../components/EscSelector';
 import { TRANSLATIONS } from '../utils/translations';
 import { erpmToKmh } from '../utils/speedCalculator';
 import { calculateBatteryPercentage, calculatePackEnergyWh, CELL_MIN_VOLTAGE, CELL_MAX_VOLTAGE } from '../utils/constants';
@@ -323,7 +324,7 @@ export const DashboardScreen = () => {
   const erpmColor = getLoadColor(dutyCyclePct, isLight);
   const erpmStr = connectionState === 'connected' ? erpm.toFixed(0) : '0';
 
-  const batteryPct = calculateBatteryPercentage(voltage, settings.battery_cells || 12);
+  const batteryPct = calculateBatteryPercentage(voltage, settings.battery_cells);
 
   // Remaining range: based on actual 5-minute rolling energy consumption rate
   const totalPackWh = calculatePackEnergyWh(
@@ -352,7 +353,9 @@ export const DashboardScreen = () => {
   }
 
   const remainingKm = remainingWh / consumptionRate;
-  const displayRemainingRange = remainingKm * (isMph ? 0.621371 : 1.0);
+  // Only show range if there's actual riding data (≥0.1 km) and consumption was calculated, not default
+  const hasValidRange = sessionDistance >= 0.1 && consumptionRate !== 15.0;
+  const displayRemainingRange = hasValidRange ? (remainingKm * (isMph ? 0.621371 : 1.0)) : null;
 
   // Top speed display (converted from km/h stored in store)
   const displayTopSpeed = sessionTopSpeed * (isMph ? 0.621371 : 1.0);
@@ -450,21 +453,6 @@ export const DashboardScreen = () => {
 
       {/* Embedded Touch Action Toolbar */}
       <View style={[styles.embeddedToolbar, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
-        {/* Active ESC ID cycler button */}
-        <Pressable 
-          style={({ pressed }) => [styles.toolbarButton, { backgroundColor: isLight ? '#FFFFFF' : '#11111E', borderColor: isLight ? '#E2E2EC' : '#26263A' }, pressed && styles.toolbarButtonPressed]}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            const polledIds = polledEscIds || [0];
-            const currentIndex = polledIds.indexOf(activeEscId);
-            const nextIndex = (currentIndex + 1) % polledIds.length;
-            useVescStore.getState().setActiveEscId(polledIds[nextIndex] || 0);
-          }}
-        >
-          <MaterialCommunityIcons name="swap-horizontal" size={14} color={isLight ? '#555566' : '#A0A0C0'} />
-          <Text style={[styles.toolbarButtonText, { color: isLight ? '#333344' : '#A0A0C0' }]}>{t.escId}: {activeEscId}</Text>
-        </Pressable>
-
         {/* Reset trip distance button */}
         <Pressable 
           style={({ pressed }) => [styles.toolbarButton, { backgroundColor: isLight ? '#FFFFFF' : '#11111E', borderColor: isLight ? '#E2E2EC' : '#26263A' }, pressed && styles.toolbarButtonPressed]}
@@ -490,6 +478,9 @@ export const DashboardScreen = () => {
           <Text style={[styles.toolbarButtonText, { color: isLight ? '#333344' : '#A0A0C0' }]}>{isMph ? 'MPH' : 'KM/H'}</Text>
         </Pressable>
       </View>
+
+      {/* Multi-ESC selector pills — only shows when 2+ ESCs detected */}
+      <EscSelector />
 
       {/* Full-Screen Dashboard Layout based on Theme selection */}
       {settings.dashboard_theme === 'gt3' ? (
@@ -626,7 +617,7 @@ export const DashboardScreen = () => {
                 <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.rangeRemaining}</Text>
                 <View style={styles.pixelValRow}>
                   <PixelText
-                    text={connectionState === 'connected' ? displayRemainingRange.toFixed(1) : '0.0'}
+                    text={connectionState === 'connected' ? (displayRemainingRange !== null ? displayRemainingRange.toFixed(1) : '---') : '0.0'}
                     pixelSize={4.4}
                     color={valueTextColor}
                     gap={0.4}

@@ -1,0 +1,93 @@
+import {
+  calculateBatteryPercentage,
+  calculatePackEnergyWh,
+  getPackVoltageWarning,
+  getPackVoltageDanger,
+  CELL_MIN_VOLTAGE,
+  CELL_MAX_VOLTAGE,
+  DEFAULT_BATTERY_CELLS,
+} from '../utils/constants';
+
+describe('constants — CELL voltages', () => {
+  it('CELL_MIN_VOLTAGE is 3.0V', () => {
+    expect(CELL_MIN_VOLTAGE).toBe(3.0);
+  });
+  it('CELL_MAX_VOLTAGE is 4.2V', () => {
+    expect(CELL_MAX_VOLTAGE).toBe(4.2);
+  });
+});
+
+describe('calculateBatteryPercentage', () => {
+  it('returns 100% at maximum voltage (12S)', () => {
+    const maxV = 12 * CELL_MAX_VOLTAGE; // 50.4V
+    expect(calculateBatteryPercentage(maxV, 12)).toBe(100);
+  });
+
+  it('returns 0% at minimum voltage (12S)', () => {
+    const minV = 12 * CELL_MIN_VOLTAGE; // 36.0V
+    expect(calculateBatteryPercentage(minV, 12)).toBe(0);
+  });
+
+  it('returns ~50% at midpoint (12S)', () => {
+    const midV = 12 * 3.6; // 43.2V = exactly 50% between 36.0V and 50.4V
+    const pct = calculateBatteryPercentage(midV, 12);
+    expect(pct).toBe(50);
+  });
+
+  it('clamps to 100% above max voltage', () => {
+    expect(calculateBatteryPercentage(60, 12)).toBe(100);
+  });
+
+  it('clamps to 0% below min voltage', () => {
+    expect(calculateBatteryPercentage(30, 12)).toBe(0);
+  });
+
+  it('returns 0 for zero voltage', () => {
+    expect(calculateBatteryPercentage(0, 12)).toBe(0);
+  });
+
+  it('returns 0 for negative voltage', () => {
+    expect(calculateBatteryPercentage(-10, 12)).toBe(0);
+  });
+
+  it('returns 0 for zero cells', () => {
+    expect(calculateBatteryPercentage(40, 0)).toBe(0);
+  });
+
+  it('works for different cell counts', () => {
+    // 36V is exactly the midpoint of a 10S pack (30V min, 42V max)
+    const pct10S = calculateBatteryPercentage(36, 10);
+    expect(pct10S).toBe(50);
+    // 43.2V is exactly the midpoint of a 12S pack (36V min, 50.4V max)
+    const pct12S = calculateBatteryPercentage(43.2, 12);
+    expect(pct12S).toBe(50);
+  });
+});
+
+describe('calculatePackEnergyWh', () => {
+  it('calculates correct energy for 12S4P 4Ah', () => {
+    // Energy = cells * parallel * capacity * 3.6V nominal
+    // 12 * 4 * 4.0 * 3.6 = 691.2 Wh
+    expect(calculatePackEnergyWh(12, 4, 4.0)).toBeCloseTo(691.2, 1);
+  });
+
+  it('doubles with double parallel cells', () => {
+    const e4p = calculatePackEnergyWh(12, 4, 4.0);
+    const e8p = calculatePackEnergyWh(12, 8, 4.0);
+    expect(e8p).toBeCloseTo(e4p * 2, 1);
+  });
+});
+
+describe('getPackVoltageWarning', () => {
+  it('calculates total pack warning voltage', () => {
+    expect(getPackVoltageWarning(12, 3.4)).toBe(40.8);
+    expect(getPackVoltageWarning(10, 3.4)).toBe(34.0);
+  });
+});
+
+describe('getPackVoltageDanger', () => {
+  it('calculates total pack danger voltage', () => {
+    expect(getPackVoltageDanger(12, 3.1)).toBe(37.2);
+    expect(getPackVoltageDanger(20, 3.1)).toBe(62.0);
+  });
+});

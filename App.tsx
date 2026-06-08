@@ -40,6 +40,8 @@ import { LogsScreen } from './src/screens/LogsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { useVescStore } from './src/store/useVescStore';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { OnboardingScreen } from './src/components/OnboardingScreen';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as keepAwake from 'expo-keep-awake';
 import SessionLogger from './src/utils/SessionLogger';
 
@@ -115,10 +117,26 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [fontsLoaded]);
 
+  // Onboarding first-launch state
+  const [showOnboarding, setShowOnboarding] = useState<boolean | null>(null);
+
   // Load persistent configurations from AsyncStorage on mount
   useEffect(() => {
     useVescStore.getState().loadSettings();
+    // Check if onboarding has been completed
+    AsyncStorage.getItem('onboarding_done').then((val) => {
+      setShowOnboarding(val !== 'true');
+    }).catch(() => {
+      setShowOnboarding(false);
+    });
   }, []);
+
+  const handleOnboardingDismiss = async () => {
+    try {
+      await AsyncStorage.setItem('onboarding_done', 'true');
+    } catch (_) {}
+    setShowOnboarding(false);
+  };
 
   const keepScreenAwakeSetting = settings.keep_screen_awake ?? true;
 
@@ -157,6 +175,19 @@ export default function App() {
       <View style={[styles.loadingContainer, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F' }]}>
         <ActivityIndicator size="large" color="#6C63FF" />
         <Text style={styles.loadingText}>Loading fonts...</Text>
+      </View>
+    );
+  }
+
+  // Show onboarding on first launch (while checking AsyncStorage, show spinner)
+  if (showOnboarding === true) {
+    return <OnboardingScreen onDismiss={handleOnboardingDismiss} />;
+  }
+
+  if (showOnboarding === null) {
+    return (
+      <View style={[styles.loadingContainer, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F' }]}>
+        <ActivityIndicator size="large" color="#6C63FF" />
       </View>
     );
   }

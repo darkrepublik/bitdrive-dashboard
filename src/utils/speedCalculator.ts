@@ -49,7 +49,7 @@ export function kmhToErpm(
   wheelDiameterMm: number
 ): number {
   return Math.round(
-    (kmh * motorPoles * gearRatio * 1000000) / (60 * wheelDiameterMm * Math.PI)
+    (kmh * motorPoles * gearRatio * 1000000) / (120 * wheelDiameterMm * Math.PI)
   );
 }
 

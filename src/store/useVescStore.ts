@@ -5,7 +5,8 @@ import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { VescValues } from '../ble/VescPacket';
 import { erpmToKmh, erpmToSpeed } from '../utils/speedCalculator';
-import { MAX_HISTORY_SAMPLES, ROLLING_WINDOW_MS, ROLLING_SNAPSHOT_INTERVAL_MS } from '../utils/constants';
+import { MAX_HISTORY_SAMPLES, ROLLING_WINDOW_MS, ROLLING_SNAPSHOT_INTERVAL_MS, calculateBatteryPercentage } from '../utils/constants';
+import BitDriveNative from '../native/BitDriveNative';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { Accelerometer } from 'expo-sensors';
@@ -121,6 +122,43 @@ const createEmptyHistory = (): VescHistory => ({
 let gpsSubscription: any = null;
 let accelSubscription: any = null;
 
+// Widget update throttle — at most once per second
+let lastWidgetUpdate = 0;
+
+const sendWidgetUpdate = (state: ReturnType<typeof useVescStore.getState>) => {
+  try {
+    const now = Date.now();
+    if (now - lastWidgetUpdate < 1000) return;
+    lastWidgetUpdate = now;
+
+    const activeId = state.activeEscId;
+    const values = state.values[activeId];
+    if (!values || typeof values.rpm !== 'number' || typeof values.v_in !== 'number') return;
+
+    // Guard against division by zero in speed calc
+    if (!state.settings.motor_poles || !state.settings.gear_ratio || !state.settings.wheel_diameter_mm) return;
+
+    const speedKmh = erpmToSpeed(values.rpm, state.settings);
+    if (!isFinite(speedKmh)) return;
+    
+    const batteryCells = state.settings.battery_cells || 12;
+    const batteryPct = calculateBatteryPercentage(values.v_in, batteryCells);
+
+    if (BitDriveNative && typeof BitDriveNative.updateWidgetData === 'function') {
+      BitDriveNative.updateWidgetData(
+        speedKmh.toFixed(0),
+        state.settings.speed_unit === 'mph' ? 'MPH' : 'KM/H',
+        values.v_in.toFixed(1),
+        batteryPct.toString(),
+        values.temp_fet.toFixed(0),
+        state.connectionState === 'connected'
+      );
+    }
+  } catch (e) {
+    // Silently ignore widget errors — don't crash the app
+  }
+};
+
 const startGpsTracking = async () => {
   if (gpsSubscription) return;
   try {
@@ -233,6 +271,12 @@ export const useVescStore = create<VescState>((set, get) => ({
     set({ connectionState: state });
     if (state === 'connected') {
       get().resetSession();
+    }
+    // Clear widget on disconnect
+    if (state === 'disconnected') {
+      try {
+        BitDriveNative.updateWidgetData('--', 'KM/H', '--', '--', '--', false);
+      } catch (e) {}
     }
     syncGForceTracker();
   },
@@ -386,6 +430,9 @@ export const useVescStore = create<VescState>((set, get) => ({
         odo: nextOdo,
       });
     }
+
+    // Update home screen widget
+    sendWidgetUpdate(get());
   },
 
   triggerFault: (escId, faultCode) => {
@@ -398,19 +445,28 @@ export const useVescStore = create<VescState>((set, get) => ({
   updateSettings: async (newSettings) => {
     const updated = { ...get().settings, ...newSettings };
     set({ settings: updated });
-    await AsyncStorage.setItem('vesc_settings', JSON.stringify(updated));
-
-    // Handle GPS dynamic state
-    if (newSettings.use_gps_speed !== undefined) {
-      if (newSettings.use_gps_speed) {
-        startGpsTracking();
-      } else {
-        stopGpsTracking();
-      }
+    
+    try {
+      await AsyncStorage.setItem('vesc_settings', JSON.stringify(updated));
+      console.log('[STORE] Settings saved successfully:', updated.battery_cells + 'S, ' + updated.speed_unit);
+    } catch (e) {
+      console.error('[STORE] AsyncStorage save failed:', e);
+      // Continue — settings are in memory even if persist fails
     }
 
-    // Handle G-Force dynamic state
-    syncGForceTracker();
+    // Handle GPS dynamic state (web-safe: will fail silently)
+    if (newSettings.use_gps_speed !== undefined) {
+      try {
+        if (newSettings.use_gps_speed) {
+          startGpsTracking();
+        } else {
+          stopGpsTracking();
+        }
+      } catch (e) { /* not available on web */ }
+    }
+
+    // Handle G-Force dynamic state (web-safe)
+    try { syncGForceTracker(); } catch (e) { /* not available on web */ }
   },
 
   loadSettings: async () => {
@@ -420,7 +476,25 @@ export const useVescStore = create<VescState>((set, get) => ({
       
       const loadedState: Partial<VescState> = {};
       if (savedSettings) {
-        loadedState.settings = { ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) };
+        // Merge defaults FIRST to ensure all new fields exist, then saved values
+        const parsed = JSON.parse(savedSettings);
+        const s: VescSettings = { ...DEFAULT_SETTINGS, ...parsed };
+        // Ensure critical fields are valid numbers (> 0)
+        if (typeof s.battery_cells !== 'number' || s.battery_cells < 1) s.battery_cells = 12;
+        if (typeof s.battery_cells_parallel !== 'number' || s.battery_cells_parallel < 1) s.battery_cells_parallel = 4;
+        if (typeof s.cell_capacity_ah !== 'number' || s.cell_capacity_ah <= 0) s.cell_capacity_ah = 4.0;
+        if (typeof s.motor_poles !== 'number' || s.motor_poles <= 0) s.motor_poles = 14;
+        if (typeof s.gear_ratio !== 'number' || s.gear_ratio <= 0) s.gear_ratio = 4.2;
+        if (typeof s.wheel_diameter_mm !== 'number' || s.wheel_diameter_mm <= 0) s.wheel_diameter_mm = 107;
+        if (typeof s.temp_fet_warning !== 'number' || s.temp_fet_warning <= 0) s.temp_fet_warning = 65;
+        if (typeof s.temp_fet_danger !== 'number' || s.temp_fet_danger <= 0) s.temp_fet_danger = 80;
+        if (typeof s.temp_motor_warning !== 'number' || s.temp_motor_warning <= 0) s.temp_motor_warning = 80;
+        if (typeof s.temp_motor_danger !== 'number' || s.temp_motor_danger <= 0) s.temp_motor_danger = 100;
+        if (typeof s.current_warning !== 'number' || s.current_warning <= 0) s.current_warning = 50;
+        if (typeof s.current_danger !== 'number' || s.current_danger <= 0) s.current_danger = 70;
+        if (typeof s.voltage_warning_per_cell !== 'number' || s.voltage_warning_per_cell <= 0) s.voltage_warning_per_cell = 3.4;
+        if (typeof s.voltage_danger_per_cell !== 'number' || s.voltage_danger_per_cell <= 0) s.voltage_danger_per_cell = 3.1;
+        loadedState.settings = s;
       } else {
         loadedState.settings = DEFAULT_SETTINGS;
       }

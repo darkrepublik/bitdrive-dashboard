@@ -1,7 +1,7 @@
 // LogsScreen.tsx
 // Two-tab panel displaying real-time victory charts of the active session and history of saved CSV logs.
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, Dimensions, FlatList } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -88,7 +88,7 @@ export const LogsScreen = () => {
   };
 
   // Helper to downsample 1200 values down to 60 for smooth 60fps graph plots
-  const getDownsampledData = (data: number[]) => {
+  const getDownsampledData = useCallback((data: number[]) => {
     if (!data || data.length === 0) return [];
     const step = Math.max(1, Math.floor(data.length / 60));
     const list: { x: number; y: number }[] = [];
@@ -96,7 +96,7 @@ export const LogsScreen = () => {
       list.push({ x: list.length, y: data[i] || 0 });
     }
     return list;
-  };
+  }, []);
 
   // Prepare downsampled telemetry histories
   const isLight = settings.theme === 'light';
@@ -107,11 +107,14 @@ export const LogsScreen = () => {
 
   const isMph = settings.speed_unit === 'mph';
   const rawSpeedData = escHistory?.speed || [];
-  const convertedSpeedData = isMph ? rawSpeedData.map((val) => val * 0.621371) : rawSpeedData;
-  const speedData = getDownsampledData(convertedSpeedData);
-  const currentData = getDownsampledData(escHistory?.current || []);
-  const tempData = getDownsampledData(escHistory?.temp || []);
-  const voltageData = getDownsampledData(escHistory?.voltage || []);
+  const convertedSpeedData = useMemo(
+    () => (isMph ? rawSpeedData.map((val) => val * 0.621371) : rawSpeedData),
+    [isMph, rawSpeedData],
+  );
+  const speedData = useMemo(() => getDownsampledData(convertedSpeedData), [convertedSpeedData, getDownsampledData]);
+  const currentData = useMemo(() => getDownsampledData(escHistory?.current || []), [escHistory?.current, getDownsampledData]);
+  const tempData = useMemo(() => getDownsampledData(escHistory?.temp || []), [escHistory?.temp, getDownsampledData]);
+  const voltageData = useMemo(() => getDownsampledData(escHistory?.voltage || []), [escHistory?.voltage, getDownsampledData]);
 
   // Format session durations
   const formatSecs = (sec: number) => {

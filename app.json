@@ -2,7 +2,7 @@
   "expo": {
     "name": "BitDrive Dashboard",
     "slug": "bitdrive-dashboard",
-    "version": "1.0.14",
+    "version": "1.0.16",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -24,7 +24,7 @@
     },
     "android": {
       "package": "com.bitdrive.dashboard",
-      "versionCode": 15,
+      "versionCode": 17,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundImage": "./assets/adaptive-icon-background.png"
@@ -48,12 +48,13 @@
       [
         "react-native-ble-plx",
         {
-          "isBackgroundEnabled": false,
+          "isBackgroundEnabled": true,
           "modes": ["peripheral", "central"],
           "bluetoothAlwaysPermission": "Allow BitDrive to connect to VESC controllers via Bluetooth"
         }
       ],
-      "expo-font"
+      "expo-font",
+      "./plugins/withBitDriveNative"
     ]
   }
 }
