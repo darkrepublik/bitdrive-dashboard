@@ -25,8 +25,8 @@ export const EscSelector: React.FC<EscSelectorProps> = ({ onSelect }) => {
     }
   };
 
-  if (polledEscIds.length <= 1) {
-    return null; // Hide selector if only 1 ESC is active
+  if (polledEscIds.length === 0) {
+    return null; // Hide if no ESCs configured
   }
 
   const ESC_COLORS = ['#6C63FF', '#00D4FF', '#FF6B6B', '#1DD1A1', '#FF9F43'];

@@ -114,6 +114,23 @@ function withManifestPatches(config) {
           console.log(`[withBitDriveNative] Added permission: ${permName}`);
         }
       }
+
+      // Restrict to phones and tablets only (excludes Chromebooks, Android TV, Wear OS)
+      const requiredFeatures = [
+        'android.hardware.touchscreen',
+      ];
+      for (const featureName of requiredFeatures) {
+        const hasFeature = (manifest['uses-feature'] || []).some(
+          (f) => f.$['android:name'] === featureName
+        );
+        if (!hasFeature) {
+          manifest['uses-feature'] = [
+            ...(manifest['uses-feature'] || []),
+            { $: { 'android:name': featureName, 'android:required': 'true' } },
+          ];
+          console.log(`[withBitDriveNative] Added required feature: ${featureName}`);
+        }
+      }
     }
 
     const appElements = manifest?.application;
