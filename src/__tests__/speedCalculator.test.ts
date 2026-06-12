@@ -1,4 +1,14 @@
-import { erpmToKmh, erpmToSpeed, kmhToErpm, getMaxSpeedDisplay, getSpeedTicks } from '../utils/speedCalculator';
+import {
+  erpmToKmh,
+  erpmToSpeed,
+  kmhToErpm,
+  getMaxSpeedDisplay,
+  getSpeedTicks,
+  estimateConsumptionRateWhPerKm,
+  calculateRemainingRangeKm,
+  DEFAULT_CONSUMPTION_WH_PER_KM,
+} from '../utils/speedCalculator';
+import { HistorySnapshot } from '../store/useVescStore';
 
 describe('speedCalculator — erpmToKmh', () => {
   // Default settings: 14 poles, 4.2 gear ratio, 107mm wheel
@@ -105,5 +115,62 @@ describe('speedCalculator — getSpeedTicks', () => {
     const ticks = getSpeedTicks('mph');
     expect(ticks).toHaveLength(5);
     expect(ticks).toEqual([0, 10, 20, 30, 40]);
+  });
+});
+
+describe('speedCalculator — estimateConsumptionRateWhPerKm', () => {
+  const makeSnapshot = (wattHours: number, distance: number): HistorySnapshot => ({
+    timestamp: Date.now(),
+    wattHours,
+    distance,
+  });
+
+  it('returns the default rate when there is no history and not enough session distance', () => {
+    expect(estimateConsumptionRateWhPerKm([], 0, 0)).toBe(DEFAULT_CONSUMPTION_WH_PER_KM);
+  });
+
+  it('uses the rolling 5-minute window when it covers enough distance', () => {
+    const history = [makeSnapshot(10, 0), makeSnapshot(30, 1)]; // 20 Wh over 1 km
+    expect(estimateConsumptionRateWhPerKm(history, 1, 30)).toBeCloseTo(20, 5);
+  });
+
+  it('clamps the rolling rate to the configured min/max bounds', () => {
+    const tinyConsumption = [makeSnapshot(0, 0), makeSnapshot(0.1, 1)]; // ~0.1 Wh/km
+    expect(estimateConsumptionRateWhPerKm(tinyConsumption, 1, 0.1)).toBe(5.0);
+
+    const hugeConsumption = [makeSnapshot(0, 0), makeSnapshot(500, 1)]; // 500 Wh/km
+    expect(estimateConsumptionRateWhPerKm(hugeConsumption, 1, 500)).toBe(100.0);
+  });
+
+  it('falls back to the whole-session average when the rolling window has too little distance', () => {
+    const history = [makeSnapshot(0, 0), makeSnapshot(1, 0.01)]; // < 0.05km delta
+    expect(estimateConsumptionRateWhPerKm(history, 0.2, 5)).toBeCloseTo(25, 5); // 5 Wh / 0.2 km
+  });
+
+  it('falls back to the default rate when the session is too short', () => {
+    const history = [makeSnapshot(0, 0), makeSnapshot(1, 0.01)];
+    expect(estimateConsumptionRateWhPerKm(history, 0.05, 0.2)).toBe(DEFAULT_CONSUMPTION_WH_PER_KM);
+  });
+});
+
+describe('speedCalculator — calculateRemainingRangeKm', () => {
+  const makeSnapshot = (wattHours: number, distance: number): HistorySnapshot => ({
+    timestamp: Date.now(),
+    wattHours,
+    distance,
+  });
+
+  it('returns null before 0.1km of riding data is available', () => {
+    expect(calculateRemainingRangeKm([], 0.05, 1, 500)).toBeNull();
+  });
+
+  it('returns null when the consumption rate could not be estimated', () => {
+    expect(calculateRemainingRangeKm([], 0.2, 0.1, 500)).toBeNull();
+  });
+
+  it('divides remaining energy by the estimated consumption rate', () => {
+    const history = [makeSnapshot(10, 0), makeSnapshot(30, 1)]; // 20 Wh/km
+    const remainingKm = calculateRemainingRangeKm(history, 1, 30, 200);
+    expect(remainingKm).toBeCloseTo(10, 5); // 200 Wh / 20 Wh/km
   });
 });

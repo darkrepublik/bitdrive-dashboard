@@ -4,6 +4,7 @@ import { Canvas, Path, Skia, Line } from '@shopify/react-native-skia';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { VescSettings } from '../store/useVescStore';
+import { MAX_ERPM } from '../utils/constants';
 
 interface Gt3DashboardViewProps {
   voltage: number;
@@ -35,7 +36,6 @@ const DASH_WIDTH = SCREEN_WIDTH - 40;
 const HEADINGS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const ALL_HEADINGS = [...HEADINGS, ...HEADINGS, ...HEADINGS];
 const ITEM_HEIGHT = 28;
-const MAX_ERPM = 60000;
 
 export const Gt3DashboardView = React.memo(({
   voltage,

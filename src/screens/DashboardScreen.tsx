@@ -4,12 +4,10 @@
 // including a 52px thick horizontal battery indicator bar at the bottom,
 // neon-lime speed numbers, and a borderless compact 3x2 telemetry grid.
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { View, Text, StyleSheet, Dimensions, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import * as Battery from 'expo-battery';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { useVescStore } from '../store/useVescStore';
 import { ConnectionStatusPill } from '../components/ConnectionStatusPill';
@@ -17,14 +15,11 @@ import { FaultBanner } from '../components/FaultBanner';
 import { SessionBar } from '../components/SessionBar';
 import { BitDriveLogo } from '../components/BitDriveLogo';
 import { Gt3DashboardView } from '../components/Gt3DashboardView';
-import { EscSelector } from '../components/EscSelector';
 import { TRANSLATIONS } from '../utils/translations';
-import { erpmToKmh } from '../utils/speedCalculator';
-import { calculateBatteryPercentage, calculatePackEnergyWh, CELL_MIN_VOLTAGE, CELL_MAX_VOLTAGE } from '../utils/constants';
-import * as Location from 'expo-location';
-import appJson from '../../app.json';
+import { erpmToKmh, calculateRemainingRangeKm } from '../utils/speedCalculator';
+import { calculateBatteryPercentage, calculatePackEnergyWh, kmToMi, whPerKmToWhPerMi } from '../utils/constants';
 
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 // 5x7 Dot Matrix Bitmaps for Adafruit_GFX / ILI9225 Emulation
 const BITMAPS: Record<string, number[][]> = {
@@ -218,20 +213,16 @@ export const DashboardScreen = () => {
   const settings = useVescStore((state) => state.settings);
   const connectionState = useVescStore((state) => state.connectionState);
   const sessionDistance = useVescStore((state) => state.sessionDistance);
-  const odo = useVescStore((state) => state.odo);
   const sessionMaxPower = useVescStore((state) => state.sessionMaxPower);
   const sessionTopSpeed = useVescStore((state) => state.sessionTopSpeed);
-  const polledEscIds = useVescStore((state) => state.polledEscIds);
   const rollingHistory5Min = useVescStore((state) => state.rollingHistory5Min);
   const gpsSpeedKmh = useVescStore((state) => state.gpsSpeedKmh);
   const gpsError = useVescStore((state) => state.gpsError);
-  const gForce = useVescStore((state) => state.gForce);
 
   // Dynamic theme colors (AMOLED = pure black backgrounds)
   const isLight = settings.theme === 'light';
   const isAmoled = !isLight && (settings.amoled_mode === true);
   const themeBg = isLight ? '#FFFFFF' : '#000000';
-  const themeText = isLight ? '#000000' : '#FFFFFF';
   const themeSubText = isLight ? '#555566' : '#888899';
   const themeBorder = isLight ? '#E2E2EC' : (isAmoled ? '#111116' : '#111116');
   const themeCardBg = isLight ? '#F5F5FA' : (isAmoled ? '#000000' : '#05050A');
@@ -240,32 +231,6 @@ export const DashboardScreen = () => {
   // Translation helpers
   const lang = settings.language || 'en';
   const t = TRANSLATIONS[lang];
-
-  // Phone Battery State
-  const [phoneBatteryLevel, setPhoneBatteryLevel] = useState<number | null>(null);
-  
-  // Real-time Uptime Tracker
-  const [sessionStartTime] = useState(() => Date.now());
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-
-  useEffect(() => {
-    Battery.getBatteryLevelAsync().then(setPhoneBatteryLevel);
-    const subscription = Battery.addBatteryLevelListener(({ batteryLevel }) => {
-      setPhoneBatteryLevel(batteryLevel);
-    });
-    
-    // Live timer
-    const interval = setInterval(() => {
-      setElapsedSeconds(Math.floor((Date.now() - sessionStartTime) / 1000));
-    }, 1000);
-
-    return () => {
-      subscription.remove();
-      clearInterval(interval);
-    };
-  }, [sessionStartTime]);
-
-  // Local GPS subscription removed; now handled globally in useVescStore.
 
   // Telemetry variables formatting
   const voltage = values ? values.v_in : 0;
@@ -281,18 +246,18 @@ export const DashboardScreen = () => {
   );
   const isMph = settings.speed_unit === 'mph';
   const speedVal = settings.use_gps_speed
-    ? gpsSpeedKmh * (isMph ? 0.621371 : 1.0)
-    : (connectionState === 'connected' ? rawSpeedKmh * (isMph ? 0.621371 : 1.0) : 0);
+    ? (isMph ? kmToMi(gpsSpeedKmh) : gpsSpeedKmh)
+    : (connectionState === 'connected' ? (isMph ? kmToMi(rawSpeedKmh) : rawSpeedKmh) : 0);
 
   // Real-time energy consumption (Wh/km or Wh/mi)
   const whPerKm = sessionDistance > 0.02 ? (wattHours / sessionDistance) : 0;
-  const displayEnergy = isMph ? whPerKm * 1.60934 : whPerKm;
+  const displayEnergy = isMph ? whPerKmToWhPerMi(whPerKm) : whPerKm;
 
   // Peak Kilowatts calculation
   const topKw = sessionMaxPower / 1000.0;
 
   // Unit-adapted session values
-  const displayTrip = sessionDistance * (isMph ? 0.621371 : 1.0);
+  const displayTrip = isMph ? kmToMi(sessionDistance) : sessionDistance;
 
   // Format elapsed seconds as MM:SS (or H:MM:SS if > 1 hour)
   const formatUptime = (totalSecs: number) => {
@@ -333,42 +298,13 @@ export const DashboardScreen = () => {
     settings.cell_capacity_ah || 4.0
   );
   const remainingWh = totalPackWh * (batteryPct / 100.0);
-  
-  // Calculate average consumption rate of the last 5 minutes from rollingHistory5Min
-  let consumptionRate = 15.0; // Default fallback Wh/km
-  if (rollingHistory5Min && rollingHistory5Min.length >= 2) {
-    const first = rollingHistory5Min[0];
-    const last = rollingHistory5Min[rollingHistory5Min.length - 1];
-    const deltaWh = last.wattHours - first.wattHours;
-    const deltaDist = last.distance - first.distance;
-    
-    if (deltaDist > 0.05) {
-      const rollingRate = deltaWh / deltaDist;
-      consumptionRate = Math.min(100.0, Math.max(5.0, rollingRate));
-    } else if (sessionDistance > 0.1 && wattHours > 0.5) {
-      consumptionRate = Math.min(100.0, Math.max(5.0, wattHours / sessionDistance));
-    }
-  } else if (sessionDistance > 0.1 && wattHours > 0.5) {
-    consumptionRate = Math.min(100.0, Math.max(5.0, wattHours / sessionDistance));
-  }
 
-  const remainingKm = remainingWh / consumptionRate;
-  // Only show range if there's actual riding data (≥0.1 km) and consumption was calculated, not default
-  const hasValidRange = sessionDistance >= 0.1 && consumptionRate !== 15.0;
-  const displayRemainingRange = hasValidRange ? (remainingKm * (isMph ? 0.621371 : 1.0)) : null;
+  // Remaining range, based on the 5-minute rolling (or whole-session) consumption rate
+  const remainingRangeKm = calculateRemainingRangeKm(rollingHistory5Min, sessionDistance, wattHours, remainingWh);
+  const displayRemainingRange = remainingRangeKm !== null ? (isMph ? kmToMi(remainingRangeKm) : remainingRangeKm) : null;
 
   // Top speed display (converted from km/h stored in store)
-  const displayTopSpeed = sessionTopSpeed * (isMph ? 0.621371 : 1.0);
-
-  // Phone Battery representation icon
-  const getBatteryIcon = () => {
-    if (phoneBatteryLevel === null) return 'battery-unknown';
-    const pct = Math.round(phoneBatteryLevel * 100);
-    if (pct >= 85) return 'battery';
-    if (pct >= 50) return 'battery-50';
-    if (pct >= 20) return 'battery-30';
-    return 'battery-alert';
-  };
+  const displayTopSpeed = isMph ? kmToMi(sessionTopSpeed) : sessionTopSpeed;
 
   // Render Horizontal segmented battery bar matching the photo layout
   const renderHorizontalBattery = () => {
@@ -417,8 +353,21 @@ export const DashboardScreen = () => {
   };
 
   const speedStr = (settings.use_gps_speed || connectionState === 'connected') ? speedVal.toFixed(0) : '0';
-  // Massive speed sizes: 38 (1 digit), 35 (2 digits), dynamically reducing to 22 (3 digits) to prevent overflow
-  const speedPixelSize = speedStr.length > 2 ? 22 : (speedStr.length === 1 ? 38 : 35);
+  
+  // Dynamic pixel size calculation to prevent layout overlap on different screen sizes
+  const speedBoxHeight = SCREEN_HEIGHT * 0.30;
+  const availableWidth = SCREEN_WIDTH - 40;
+  
+  const maxFontHeight = speedBoxHeight * 0.88;
+  const maxFontWidth = availableWidth * 0.95;
+  
+  const numChars = speedStr.length;
+  const fontWidthUnits = numChars * 5 + (numChars - 1) * 0.5;
+  
+  const pixelSizeByHeight = Math.floor(maxFontHeight / 7);
+  const pixelSizeByWidth = Math.floor(maxFontWidth / fontWidthUnits);
+  
+  const speedPixelSize = Math.max(12, Math.min(pixelSizeByHeight, pixelSizeByWidth));
 
   const speedColor = isLight ? '#7E9B00' : '#D4FF00'; // Olive/lime vs neon-lime
   const valueTextColor = isLight ? '#000000' : '#FFFFFF';
@@ -479,9 +428,6 @@ export const DashboardScreen = () => {
         </Pressable>
       </View>
 
-      {/* Multi-ESC selector pills — only shows when 2+ ESCs detected */}
-      <EscSelector />
-
       {/* Full-Screen Dashboard Layout based on Theme selection */}
       {settings.dashboard_theme === 'gt3' ? (
         <Gt3DashboardView
@@ -513,7 +459,6 @@ export const DashboardScreen = () => {
           <View style={[styles.lcdSpeedBox, { backgroundColor: themeBg }]}>
             {/* Header Row */}
             <View style={styles.speedHeaderRow}>
-              <Text style={[styles.speedVersionText, { color: isLight ? '#888899' : '#555566' }]}>v{appJson?.expo?.version || '1.0.1'}</Text>
               <Text style={[styles.speedUnitText, { color: isLight ? '#888899' : '#555566' }]}>
                 {isMph ? 'MPH' : 'KPH'} ({settings.use_gps_speed ? 'GPS' : 'VESC'})
               </Text>
@@ -680,32 +625,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: '#111116',
   },
-  appName: {
-    fontFamily: 'Inter',
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#E0E0FF',
-    letterSpacing: 0.5,
-  },
-  appNameSub: {
-    color: '#6C63FF',
-  },
   headerRightContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-  },
-  phoneBatteryContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginLeft: 2,
-  },
-  phoneBatteryText: {
-    fontFamily: 'monospace',
-    fontSize: 10,
-    color: '#8888AA',
-    marginLeft: 4,
-    fontWeight: '500',
   },
 
   /* EMBEDDED TOOLBAR */
@@ -753,7 +676,7 @@ const styles = StyleSheet.create({
 
   // Speed box layout
   lcdSpeedBox: {
-    height: SCREEN_HEIGHT * 0.38,
+    height: SCREEN_HEIGHT * 0.30,
     backgroundColor: '#000000',
     justifyContent: 'center',
     alignItems: 'center',
@@ -765,7 +688,7 @@ const styles = StyleSheet.create({
     left: 10,
     right: 10,
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
   },
   speedVersionText: {
     fontFamily: 'monospace',

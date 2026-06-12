@@ -49,12 +49,21 @@
         "react-native-ble-plx",
         {
           "isBackgroundEnabled": true,
-          "modes": ["peripheral", "central"],
+          "modes": [
+            "peripheral",
+            "central"
+          ],
           "bluetoothAlwaysPermission": "Allow BitDrive to connect to VESC controllers via Bluetooth"
         }
       ],
       "expo-font",
       "./plugins/withBitDriveNative"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "38cb8a36-9e82-4a5f-9341-d1406b21c6d9"
+      }
+    },
+    "owner": "rroperto"
   }
 }

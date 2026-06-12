@@ -4,6 +4,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useVescStore } from '../store/useVescStore';
+import { kmToMi } from '../utils/constants';
 
 export const SessionBar = () => {
   const sessionDistance = useVescStore((state) => state.sessionDistance);
@@ -26,7 +27,7 @@ export const SessionBar = () => {
   };
 
   const isMph = settings.speed_unit === 'mph';
-  const convertedDistance = isMph ? sessionDistance * 0.621371 : sessionDistance;
+  const convertedDistance = isMph ? kmToMi(sessionDistance) : sessionDistance;
   const displayDistance = connectionState === 'connected' ? `${convertedDistance.toFixed(2)}` : '0.00';
   const distanceUnit = isMph ? 'mi' : 'km';
   

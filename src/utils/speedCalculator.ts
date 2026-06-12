@@ -2,7 +2,13 @@
 // Shared utility for VESC telemetry speed calculations.
 // Single source of truth — used by store, dashboard, gauge, and logger.
 
-import { VescSettings } from '../store/useVescStore';
+import { VescSettings, HistorySnapshot } from '../store/useVescStore';
+import { KM_TO_MI } from './constants';
+
+/** Fallback consumption rate (Wh/km) used when there isn't enough data to estimate one. */
+export const DEFAULT_CONSUMPTION_WH_PER_KM = 15.0;
+const MIN_CONSUMPTION_WH_PER_KM = 5.0;
+const MAX_CONSUMPTION_WH_PER_KM = 100.0;
 
 /**
  * Converts VESC ERPM to speed in km/h using the configured mechanical parameters.
@@ -35,7 +41,7 @@ export function erpmToSpeed(
     settings.gear_ratio,
     settings.wheel_diameter_mm
   );
-  return kmh * (settings.speed_unit === 'mph' ? 0.621371 : 1.0);
+  return kmh * (settings.speed_unit === 'mph' ? KM_TO_MI : 1.0);
 }
 
 /**
@@ -65,4 +71,46 @@ export function getMaxSpeedDisplay(unit: 'kmh' | 'mph'): number {
  */
 export function getSpeedTicks(unit: 'kmh' | 'mph'): number[] {
   return unit === 'mph' ? [0, 10, 20, 30, 40] : [0, 10, 20, 30, 40, 50, 60];
+}
+
+/**
+ * Estimates the current energy consumption rate (Wh/km), preferring the
+ * 5-minute rolling window and falling back to the whole-session average.
+ * Returns DEFAULT_CONSUMPTION_WH_PER_KM if neither source has enough data yet.
+ */
+export function estimateConsumptionRateWhPerKm(
+  rollingHistory: HistorySnapshot[],
+  sessionDistanceKm: number,
+  wattHours: number
+): number {
+  if (rollingHistory && rollingHistory.length >= 2) {
+    const first = rollingHistory[0];
+    const last = rollingHistory[rollingHistory.length - 1];
+    const deltaWh = last.wattHours - first.wattHours;
+    const deltaDist = last.distance - first.distance;
+    if (deltaDist > 0.05) {
+      return Math.min(MAX_CONSUMPTION_WH_PER_KM, Math.max(MIN_CONSUMPTION_WH_PER_KM, deltaWh / deltaDist));
+    }
+  }
+  if (sessionDistanceKm > 0.1 && wattHours > 0.5) {
+    return Math.min(MAX_CONSUMPTION_WH_PER_KM, Math.max(MIN_CONSUMPTION_WH_PER_KM, wattHours / sessionDistanceKm));
+  }
+  return DEFAULT_CONSUMPTION_WH_PER_KM;
+}
+
+/**
+ * Calculates the estimated remaining range in km from the battery's remaining
+ * energy and the current consumption rate. Returns null until there's enough
+ * riding data (≥0.1 km) to produce a non-default consumption estimate.
+ */
+export function calculateRemainingRangeKm(
+  rollingHistory: HistorySnapshot[],
+  sessionDistanceKm: number,
+  wattHours: number,
+  remainingWh: number
+): number | null {
+  if (sessionDistanceKm < 0.1) return null;
+  const consumptionRate = estimateConsumptionRateWhPerKm(rollingHistory, sessionDistanceKm, wattHours);
+  if (consumptionRate === DEFAULT_CONSUMPTION_WH_PER_KM) return null;
+  return remainingWh / consumptionRate;
 }

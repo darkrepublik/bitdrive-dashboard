@@ -7,6 +7,7 @@ import { Canvas, Path, Skia, LinearGradient, vec } from '@shopify/react-native-s
 import { useSharedValue, withSpring } from 'react-native-reanimated';
 import { useVescStore } from '../store/useVescStore';
 import { erpmToKmh, getMaxSpeedDisplay, getSpeedTicks } from '../utils/speedCalculator';
+import { kmToMi } from '../utils/constants';
 
 export const SpeedGauge = () => {
   const activeEscId = useVescStore((state) => state.activeEscId);
@@ -24,7 +25,7 @@ export const SpeedGauge = () => {
   );
   
   const isMph = settings.speed_unit === 'mph';
-  const displaySpeed = isMph ? rawSpeedKmh * 0.621371 : rawSpeedKmh;
+  const displaySpeed = isMph ? kmToMi(rawSpeedKmh) : rawSpeedKmh;
   const speed = connectionState === 'connected' ? parseFloat(displaySpeed.toFixed(1)) : 0;
   const displayErpm = connectionState === 'connected' ? Math.round(erpm) : 0;
 

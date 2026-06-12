@@ -401,9 +401,9 @@ export const useVescStore = create<VescState>((set, get) => ({
       }
     }
 
-    // Accumulate total odometer (odo) and throttle AsyncStorage write
+    // Accumulate total odometer (odo) and throttle AsyncStorage write to roughly every 100m
     const nextOdo = state.odo + addedDistance;
-    if (nextOdo - state.lastSavedOdo > 0.01) {
+    if (nextOdo - state.lastSavedOdo > 0.1) {
       AsyncStorage.setItem('vesc_odo', nextOdo.toString());
       set({
         values: currentValues,

@@ -12,6 +12,7 @@ import * as Haptics from 'expo-haptics';
 import { useVescStore } from '../store/useVescStore';
 import SessionLogger, { SessionRecord } from '../utils/SessionLogger';
 import { TRANSLATIONS } from '../utils/translations';
+import { kmToMi } from '../utils/constants';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -108,7 +109,7 @@ export const LogsScreen = () => {
   const isMph = settings.speed_unit === 'mph';
   const rawSpeedData = escHistory?.speed || [];
   const convertedSpeedData = useMemo(
-    () => (isMph ? rawSpeedData.map((val) => val * 0.621371) : rawSpeedData),
+    () => (isMph ? rawSpeedData.map((val) => kmToMi(val)) : rawSpeedData),
     [isMph, rawSpeedData],
   );
   const speedData = useMemo(() => getDownsampledData(convertedSpeedData), [convertedSpeedData, getDownsampledData]);
@@ -282,7 +283,7 @@ export const LogsScreen = () => {
                     <View style={styles.historyStatBox}>
                       <Text style={styles.historyStatLabel}>{t.distance}</Text>
                       <Text style={styles.historyStatVal}>
-                        {(isMph ? item.distance * 0.621371 : item.distance).toFixed(2)}
+                        {(isMph ? kmToMi(item.distance) : item.distance).toFixed(2)}
                         <Text style={styles.historyStatUnit}> {isMph ? 'mi' : 'km'}</Text>
                       </Text>
                     </View>

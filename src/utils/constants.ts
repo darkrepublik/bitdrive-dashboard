@@ -41,6 +41,23 @@ export const ROLLING_SNAPSHOT_INTERVAL_MS = 1000;
 /** Maximum ERPM value for GT3 tachometer */
 export const MAX_ERPM = 60000;
 
+/** Kilometers-to-miles conversion factor */
+export const KM_TO_MI = 0.621371;
+
+/**
+ * Converts a km-based value (distance, speed, Wh/km) to its mile-based equivalent.
+ */
+export function kmToMi(valueKm: number): number {
+  return valueKm * KM_TO_MI;
+}
+
+/**
+ * Converts a Wh/km efficiency value to Wh/mi.
+ */
+export function whPerKmToWhPerMi(whPerKm: number): number {
+  return whPerKm / KM_TO_MI;
+}
+
 /**
  * Calculates battery percentage from voltage using the configured cell count.
  */
