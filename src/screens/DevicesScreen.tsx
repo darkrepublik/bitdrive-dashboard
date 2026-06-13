@@ -123,12 +123,26 @@ export const DevicesScreen = () => {
 
   // Load last connected device from storage on mount
   useEffect(() => {
-    AsyncStorage.getItem('vesc_last_device').then((raw) => {
+    AsyncStorage.getItem('vesc_last_device').then(async (raw) => {
       if (raw) {
         try {
           const { id, name } = JSON.parse(raw);
           setLastDeviceId(id);
           setLastDeviceName(name);
+
+          if (
+            settings.auto_connect_last_device &&
+            connectionState === 'disconnected' &&
+            !VescBLE.isMockMode &&
+            id &&
+            !id.startsWith('MOCK-')
+          ) {
+            const hasPermission = await requestBluetoothPermissions();
+            if (!hasPermission) return;
+            const state = await VescBLE.getBluetoothState();
+            if (state !== 'PoweredOn') return;
+            await handleConnect({ id, name: name || 'VESC' });
+          }
         } catch {}
       }
     });
@@ -343,7 +357,9 @@ export const DevicesScreen = () => {
             <View>
               <Text style={styles.connectedLabel}>CONNECTED VESC NODE</Text>
               <Text style={styles.connectedName}>
-                {VescBLE.isMockMode ? 'MOCK-VESC-DUAL-PRO' : 'VESC UART ADAPTER'}
+                {VescBLE.isMockMode
+                  ? 'MOCK-VESC-DUAL-PRO'
+                  : (VescBLE.getConnectedDeviceName() || lastDeviceName || 'VESC UART ADAPTER')}
               </Text>
             </View>
             <Pressable style={styles.disconnectBtn} onPress={handleDisconnect}>

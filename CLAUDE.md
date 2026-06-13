@@ -57,7 +57,7 @@ Thin wrapper around `NativeModules.BitDriveNative` (Android-only, module `com.bi
 - **ErrorBoundary.tsx** — wraps the whole app to catch render errors.
 
 ### Session logging (`src/utils/SessionLogger.ts`)
-Periodically snapshots telemetry to disk (`expo-file-system`) and exports CSV via `expo-sharing`, written to `Downloads/bitdrive-logs`.
+Snapshots telemetry every 500ms in memory; a CSV checkpoint is written to internal app storage (`bitdrive-logs/` via `expo-file-system`) every 15s and on stop, with a matching `vesc_session_history` entry kept up to date so a killed app doesn't lose the in-progress session. "Export CSV" in Logs > History uses `expo-sharing` to let the user save/share the file (e.g. to Downloads).
 
 ### Shared constants (`src/utils/constants.ts`)
 Single source of truth for battery cell voltage ranges, default settings, history buffer sizes, rolling window timing, and helpers (`calculateBatteryPercentage`, `calculatePackEnergyWh`, `getPackVoltageWarning`/`Danger`). Consumed by the store, dashboard, and gauges — update here rather than duplicating thresholds.

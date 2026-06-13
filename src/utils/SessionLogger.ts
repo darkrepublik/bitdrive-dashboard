@@ -6,6 +6,7 @@ import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useVescStore } from '../store/useVescStore';
 import { erpmToKmh } from './speedCalculator';
+import { VescValues } from '../ble/VescPacket';
 
 export interface TelemetryRow {
   timestamp: number;
@@ -35,6 +36,7 @@ export interface TelemetryRow {
   tempMos2: number;
   tempMos3: number;
   gForce: number;
+  escValues: Record<number, VescValues>;
 }
 
 export interface SessionRecord {
@@ -46,12 +48,18 @@ export interface SessionRecord {
   maxPower: number; // W
 }
 
+const CHECKPOINT_INTERVAL_MS = 15000;
+
 class SessionLogger {
   private recordingIntervalId: NodeJS.Timeout | null = null;
+  private checkpointIntervalId: NodeJS.Timeout | null = null;
   private currentLogs: TelemetryRow[] = [];
   private isRecordingSession = false;
   private maxPowerRecorded = 0;
   private sessionStartTime = 0;
+  private currentSessionId: string | null = null;
+  private currentFilename: string | null = null;
+  private polledEscIds: number[] = [0];
   private _logsDirPromise: Promise<string> | null = null;
 
   public onRecordingStateChange: (isRecording: boolean) => void = () => {};
@@ -94,7 +102,25 @@ class SessionLogger {
     this.isRecordingSession = true;
     this.maxPowerRecorded = 0;
     this.sessionStartTime = Date.now();
+    this.currentSessionId = `session_${Date.now()}`;
+    this.currentFilename = `${this.currentSessionId}.csv`;
+    const initialPolledIds = useVescStore.getState().polledEscIds;
+    this.polledEscIds = initialPolledIds.length > 0 ? [...initialPolledIds] : [0];
     this.onRecordingStateChange(true);
+
+    // Create an initial history entry immediately so a killed app still leaves a record
+    this.upsertHistoryRecord({
+      id: this.currentSessionId,
+      filename: this.currentFilename,
+      date: new Date().toLocaleString(),
+      duration: 0,
+      distance: 0,
+      maxPower: 0,
+    }).catch((e) => console.error('[LOGGER] Failed to create initial session record:', e));
+
+    this.checkpointIntervalId = setInterval(() => {
+      this.checkpoint().catch((e) => console.error('[LOGGER] Checkpoint failed:', e));
+    }, CHECKPOINT_INTERVAL_MS);
 
     this.recordingIntervalId = setInterval(() => {
       const storeState = useVescStore.getState();
@@ -152,10 +178,69 @@ class SessionLogger {
         tempMos2: values.temp_mos2,
         tempMos3: values.temp_mos3,
         gForce: parseFloat(storeState.gForce.toFixed(2)),
+        escValues: {},
       };
+
+      this.polledEscIds.forEach((escId) => {
+        const escVals = storeState.values[escId];
+        if (escVals) {
+          row.escValues[escId] = escVals;
+        }
+      });
 
       this.currentLogs.push(row);
     }, 500); // 500ms snapshots
+  }
+
+  /**
+   * Inserts or replaces a session record in the persisted history list.
+   */
+  private async upsertHistoryRecord(record: SessionRecord): Promise<void> {
+    const history = await this.getHistory();
+    const index = history.findIndex((r) => r.id === record.id);
+    if (index !== -1) {
+      history[index] = record;
+    } else {
+      history.unshift(record);
+    }
+    await AsyncStorage.setItem('vesc_session_history', JSON.stringify(history));
+  }
+
+  /**
+   * Persists the current in-progress session: writes the CSV so far and
+   * updates its history entry, so a killed app doesn't lose the session.
+   */
+  private async checkpoint(): Promise<void> {
+    if (!this.currentSessionId || !this.currentFilename) return;
+
+    const storeState = useVescStore.getState();
+    const duration = (Date.now() - this.sessionStartTime) / 1000.0;
+
+    const record: SessionRecord = {
+      id: this.currentSessionId,
+      filename: this.currentFilename,
+      date: new Date().toLocaleString(),
+      duration: Math.round(duration),
+      distance: parseFloat(storeState.sessionDistance.toFixed(3)),
+      maxPower: parseFloat(this.maxPowerRecorded.toFixed(1)),
+    };
+
+    try {
+      await this.upsertHistoryRecord(record);
+    } catch (e) {
+      console.error('[LOGGER] Failed to checkpoint session history:', e);
+    }
+
+    if (this.currentLogs.length > 0) {
+      try {
+        const logsDir = await this.getLogsDir();
+        const fileUri = `${logsDir}${this.currentFilename}`;
+        await FileSystem.writeAsStringAsync(fileUri, this.compileToCSV());
+        console.log(`[LOGGER] Checkpoint CSV written: ${fileUri} (${this.currentLogs.length} rows)`);
+      } catch (e) {
+        console.error('[LOGGER] Error writing checkpoint CSV:', e);
+      }
+    }
   }
 
   /**
@@ -171,56 +256,18 @@ class SessionLogger {
       clearInterval(this.recordingIntervalId);
       this.recordingIntervalId = null;
     }
-
-    const duration = (Date.now() - this.sessionStartTime) / 1000.0;
-    const storeState = useVescStore.getState();
-    const distance = storeState.sessionDistance;
-
-    const sessionId = `session_${Date.now()}`;
-    const filename = `${sessionId}.csv`;
-
-    // Build the session record
-    const record: SessionRecord = {
-      id: sessionId,
-      filename: filename,
-      date: new Date().toLocaleString(),
-      duration: Math.round(duration),
-      distance: parseFloat(distance.toFixed(3)),
-      maxPower: parseFloat(this.maxPowerRecorded.toFixed(1)),
-    };
-
-    // 1. Save history FIRST — always, even if file write fails
-    try {
-      const history = await this.getHistory();
-      history.unshift(record);
-      await AsyncStorage.setItem('vesc_session_history', JSON.stringify(history));
-      console.log('[LOGGER] Session record saved to history:', sessionId);
-    } catch (e) {
-      console.error('[LOGGER] Failed to save session history:', e);
+    if (this.checkpointIntervalId) {
+      clearInterval(this.checkpointIntervalId);
+      this.checkpointIntervalId = null;
     }
 
-    // 2. Write CSV file to internal storage (guaranteed writable)
-    if (this.currentLogs.length > 0) {
-      try {
-        const logsDir = await this.getLogsDir();
-        const fileUri = `${logsDir}${filename}`;
-        const csvContent = this.compileToCSV();
-
-        await FileSystem.writeAsStringAsync(fileUri, csvContent);
-        const fileInfo = await FileSystem.getInfoAsync(fileUri);
-        if (fileInfo.exists) {
-          console.log(`[LOGGER] CSV written: ${fileUri} (${fileInfo.size} bytes)`);
-        } else {
-          console.error(`[LOGGER] CSV write verification failed: ${fileUri}`);
-        }
-      } catch (e) {
-        console.error('[LOGGER] Error writing session CSV:', e);
-      }
-    } else {
-      console.log('[LOGGER] No data logged, skipping CSV write.');
-    }
+    const sessionId = this.currentSessionId;
+    await this.checkpoint();
+    console.log('[LOGGER] Session record saved to history:', sessionId);
 
     this.currentLogs = [];
+    this.currentSessionId = null;
+    this.currentFilename = null;
     return sessionId;
   }
 
@@ -258,10 +305,43 @@ class SessionLogger {
       'G-Force'
     ];
 
+    // Append a full set of raw VESC columns per polled ESC (multi-CAN setups)
+    const escFieldHeaders: [keyof VescValues, string][] = [
+      ['temp_fet', 'Temp FET (C)'],
+      ['temp_motor', 'Temp Motor (C)'],
+      ['current_motor', 'Motor Current (A)'],
+      ['current_input', 'Battery Current (A)'],
+      ['id', 'Id Current (A)'],
+      ['iq', 'Iq Current (A)'],
+      ['duty_now', 'Duty Cycle'],
+      ['rpm', 'ERPM'],
+      ['v_in', 'Voltage (V)'],
+      ['amp_hours', 'Amp Hours (Ah)'],
+      ['amp_hours_charged', 'Amp Hours Charged (Ah)'],
+      ['watt_hours', 'Watt Hours (Wh)'],
+      ['watt_hours_charged', 'Watt Hours Charged (Wh)'],
+      ['tachometer', 'Tachometer'],
+      ['tachometer_abs', 'Tachometer Abs'],
+      ['fault_code', 'Fault Code'],
+      ['pid_pos_now', 'PID Position'],
+      ['controller_id', 'Controller ID'],
+      ['temp_mos1', 'Temp MOS1 (C)'],
+      ['temp_mos2', 'Temp MOS2 (C)'],
+      ['temp_mos3', 'Temp MOS3 (C)'],
+      ['vd', 'Vd Voltage (V)'],
+      ['vq', 'Vq Voltage (V)'],
+    ];
+
+    this.polledEscIds.forEach((escId) => {
+      escFieldHeaders.forEach(([, label]) => {
+        headers.push(`ESC${escId} ${label}`);
+      });
+    });
+
     const csvRows = [headers.join(',')];
 
     this.currentLogs.forEach(row => {
-      const line = [
+      const line: (number | string)[] = [
         row.timestamp,
         row.speedKmh,
         row.currentMotorA,
@@ -290,6 +370,14 @@ class SessionLogger {
         row.tempMos3,
         row.gForce
       ];
+
+      this.polledEscIds.forEach((escId) => {
+        const escVals = row.escValues[escId];
+        escFieldHeaders.forEach(([field]) => {
+          line.push(escVals ? escVals[field] : '');
+        });
+      });
+
       csvRows.push(line.join(','));
     });
 

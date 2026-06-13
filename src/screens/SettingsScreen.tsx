@@ -44,6 +44,7 @@ export const SettingsScreen = () => {
   const [keepScreenAwake, setKeepScreenAwake] = useState(settings.keep_screen_awake ?? true);
   const [useGpsSpeed, setUseGpsSpeed] = useState(settings.use_gps_speed ?? false);
   const [autoRecordLogs, setAutoRecordLogs] = useState(settings.auto_record_logs ?? false);
+  const [autoConnectLastDevice, setAutoConnectLastDevice] = useState(settings.auto_connect_last_device ?? false);
   const [useGforce, setUseGforce] = useState(settings.use_gforce ?? true);
   const [gforceOnlyConnected, setGforceOnlyConnected] = useState(settings.gforce_only_connected ?? true);
   const [dashboardTheme, setDashboardTheme] = useState<Required<VescSettings>['dashboard_theme']>(settings.dashboard_theme || 'pixelated');
@@ -96,6 +97,7 @@ export const SettingsScreen = () => {
     setKeepScreenAwake(settings.keep_screen_awake ?? true);
     setUseGpsSpeed(settings.use_gps_speed ?? false);
     setAutoRecordLogs(settings.auto_record_logs ?? false);
+    setAutoConnectLastDevice(settings.auto_connect_last_device ?? false);
     setUseGforce(settings.use_gforce ?? true);
     setGforceOnlyConnected(settings.gforce_only_connected ?? true);
     setDashboardTheme(settings.dashboard_theme || 'pixelated');
@@ -188,6 +190,7 @@ export const SettingsScreen = () => {
       keep_screen_awake: keepScreenAwake,
       use_gps_speed: useGpsSpeed,
       auto_record_logs: autoRecordLogs,
+      auto_connect_last_device: autoConnectLastDevice,
       use_gforce: useGforce,
       gforce_only_connected: gforceOnlyConnected,
       dashboard_theme: dashboardTheme,
@@ -512,6 +515,26 @@ export const SettingsScreen = () => {
                 }}
                 trackColor={{ false: '#333344', true: '#6C63FF' }}
                 thumbColor={autoRecordLogs ? '#FFFFFF' : '#888899'}
+              />
+            </View>
+
+            <View style={styles.divider} />
+
+            {/* Auto-connect Last Device Toggle */}
+            <View style={styles.settingRow}>
+              <View style={styles.labelCol}>
+                <Text style={[styles.settingLabel, { color: themeText }]}>{t.autoConnectLastDevice}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.autoConnectLastDeviceDesc}</Text>
+              </View>
+              <Switch
+                value={autoConnectLastDevice}
+                onValueChange={async (val) => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setAutoConnectLastDevice(val);
+                  await updateSettings({ auto_connect_last_device: val });
+                }}
+                trackColor={{ false: '#333344', true: '#6C63FF' }}
+                thumbColor={autoConnectLastDevice ? '#FFFFFF' : '#888899'}
               />
             </View>
 
