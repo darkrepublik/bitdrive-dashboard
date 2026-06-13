@@ -7,7 +7,7 @@ import { useVescStore } from '../store/useVescStore';
 import { kmToMi } from '../utils/constants';
 
 export const SessionBar = () => {
-  const sessionDistance = useVescStore((state) => state.sessionDistance);
+  const odo = useVescStore((state) => state.odo);
   const sessionDuration = useVescStore((state) => state.sessionDuration);
   const settings = useVescStore((state) => state.settings);
   const activeEscId = useVescStore((state) => state.activeEscId);
@@ -27,8 +27,8 @@ export const SessionBar = () => {
   };
 
   const isMph = settings.speed_unit === 'mph';
-  const convertedDistance = isMph ? kmToMi(sessionDistance) : sessionDistance;
-  const displayDistance = connectionState === 'connected' ? `${convertedDistance.toFixed(2)}` : '0.00';
+  const convertedOdo = isMph ? kmToMi(odo) : odo;
+  const displayDistance = convertedOdo.toFixed(2);
   const distanceUnit = isMph ? 'mi' : 'km';
   
   const displayTime = connectionState === 'connected' ? formatTime(sessionDuration) : '00:00:00';

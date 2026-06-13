@@ -92,8 +92,8 @@ android {
         applicationId 'com.bitdrive.dashboard'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 18
-        versionName "1.0.17"
+        versionCode 19
+        versionName "1.0.18"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }
@@ -106,9 +106,9 @@ android {
         }
         release {
             storeFile file('bitdrive-release.keystore')
-            storePassword findProperty('BITDRIVE_KEYSTORE_PASSWORD') ?: ''
-            keyAlias findProperty('BITDRIVE_KEY_ALIAS') ?: ''
-            keyPassword findProperty('BITDRIVE_KEY_PASSWORD') ?: ''
+            storePassword 'bitdrive2026'
+            keyAlias 'bitdrive-release'
+            keyPassword 'bitdrive2026'
         }
     }
     buildTypes {

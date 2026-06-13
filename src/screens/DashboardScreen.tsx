@@ -4,8 +4,8 @@
 // including a 52px thick horizontal battery indicator bar at the bottom,
 // neon-lime speed numbers, and a borderless compact 3x2 telemetry grid.
 
-import React from 'react';
-import { View, Text, StyleSheet, Dimensions, Pressable } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, Pressable, LayoutChangeEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -17,9 +17,10 @@ import { BitDriveLogo } from '../components/BitDriveLogo';
 import { Gt3DashboardView } from '../components/Gt3DashboardView';
 import { TRANSLATIONS } from '../utils/translations';
 import { erpmToKmh, calculateRemainingRangeKm } from '../utils/speedCalculator';
-import { calculateBatteryPercentage, calculatePackEnergyWh, kmToMi, whPerKmToWhPerMi } from '../utils/constants';
+import { calculateBatteryPercentage, calculatePackEnergyWh, kmToMi, whPerKmToWhPerMi, DASHBOARD_INDICATOR_IDS } from '../utils/constants';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+// Uniform pixel size for every bottom-grid indicator value so digits line up consistently
+const GRID_PIXEL_SIZE = 4;
 
 // 5x7 Dot Matrix Bitmaps for Adafruit_GFX / ILI9225 Emulation
 const BITMAPS: Record<string, number[][]> = {
@@ -218,6 +219,18 @@ export const DashboardScreen = () => {
   const rollingHistory5Min = useVescStore((state) => state.rollingHistory5Min);
   const gpsSpeedKmh = useVescStore((state) => state.gpsSpeedKmh);
   const gpsError = useVescStore((state) => state.gpsError);
+  const gForce = useVescStore((state) => state.gForce);
+
+  // Actual rendered size of the speed display box, measured at runtime so the
+  // speedometer number scales to fill whatever space the flex layout grants it
+  // on any screen size, rather than relying on a guessed percentage of SCREEN_HEIGHT.
+  const [speedBoxSize, setSpeedBoxSize] = useState({ width: 0, height: 0 });
+  const onSpeedBoxLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (width !== speedBoxSize.width || height !== speedBoxSize.height) {
+      setSpeedBoxSize({ width, height });
+    }
+  };
 
   // Dynamic theme colors (AMOLED = pure black backgrounds)
   const isLight = settings.theme === 'light';
@@ -352,28 +365,67 @@ export const DashboardScreen = () => {
     );
   };
 
-  const speedStr = (settings.use_gps_speed || connectionState === 'connected') ? speedVal.toFixed(0) : '0';
-  
-  // Dynamic pixel size calculation to prevent layout overlap on different screen sizes
-  const speedBoxHeight = SCREEN_HEIGHT * 0.30;
-  const availableWidth = SCREEN_WIDTH - 40;
-  
-  const maxFontHeight = speedBoxHeight * 0.88;
-  const maxFontWidth = availableWidth * 0.95;
-  
-  const numChars = speedStr.length;
-  const fontWidthUnits = numChars * 5 + (numChars - 1) * 0.5;
-  
-  const pixelSizeByHeight = Math.floor(maxFontHeight / 7);
-  const pixelSizeByWidth = Math.floor(maxFontWidth / fontWidthUnits);
-  
-  const speedPixelSize = Math.max(12, Math.min(pixelSizeByHeight, pixelSizeByWidth));
-
   const speedColor = isLight ? '#7E9B00' : '#D4FF00'; // Olive/lime vs neon-lime
   const valueTextColor = isLight ? '#000000' : '#FFFFFF';
   const peakPowerColor = isLight ? '#008B00' : '#00E676'; // Dark green vs neon green
 
+  const tempColor = values?.temp_fet && values.temp_fet >= settings.temp_fet_danger
+    ? '#FF3D5A'
+    : (values?.temp_fet && values.temp_fet >= settings.temp_fet_warning ? '#FFB300' : valueTextColor);
 
+  // Compact "X.XK"/"XXK" format for Peak Power, keeping the value short with the "K" unit
+  const formatPeakPower = (kw: number): string => (kw < 10 ? kw.toFixed(1) : Math.round(kw).toString());
+
+  // All selectable bottom-grid indicators, keyed by id (see DASHBOARD_INDICATOR_IDS)
+  const motorTempColor = values?.temp_motor && values.temp_motor >= settings.temp_motor_danger
+    ? '#FF3D5A'
+    : (values?.temp_motor && values.temp_motor >= settings.temp_motor_warning ? '#FFB300' : valueTextColor);
+
+  const ALL_INDICATOR_DEFS: Record<string, { label: string; value: string; unit: string; color: string }> = {
+    battery_v: { label: t.batteryV, value: connectionState === 'connected' ? voltage.toFixed(1) : '0.0', unit: 'V', color: valueTextColor },
+    top_speed: { label: t.topSpeed, value: connectionState === 'connected' ? displayTopSpeed.toFixed(0) : '0', unit: isMph ? 'mph' : 'kph', color: speedColor },
+    peak_power: { label: t.peakPower, value: connectionState === 'connected' ? formatPeakPower(topKw) : '0.0', unit: 'K', color: peakPowerColor },
+    erpm: { label: 'ERPM', value: erpmStr, unit: '', color: erpmColor },
+    duty_cycle: { label: t.dutyCycle, value: connectionState === 'connected' ? dutyCyclePct.toFixed(0) : '0', unit: '%', color: erpmColor },
+    battery_a: { label: t.batteryAmps, value: connectionState === 'connected' ? (values?.current_input || 0).toFixed(1) : '0.0', unit: 'A', color: valueTextColor },
+    motor_a: { label: t.motorAmps, value: connectionState === 'connected' ? (values?.current_motor || 0).toFixed(1) : '0.0', unit: 'A', color: valueTextColor },
+    range: { label: t.rangeRemaining, value: connectionState === 'connected' ? (displayRemainingRange !== null ? displayRemainingRange.toFixed(1) : '---') : '0.0', unit: isMph ? t.rangeUnitMi : t.rangeUnitKm, color: valueTextColor },
+    esc_temp: { label: t.escTemp, value: connectionState === 'connected' ? (values?.temp_fet || 0).toFixed(1) : '0.0', unit: '°C', color: tempColor },
+    motor_temp: { label: t.motorTempIndicator, value: connectionState === 'connected' ? (values?.temp_motor || 0).toFixed(1) : '0.0', unit: '°C', color: motorTempColor },
+    efficiency: { label: t.efficiency, value: connectionState === 'connected' ? displayEnergy.toFixed(1) : '0.0', unit: `Wh/${isMph ? 'mi' : 'km'}`, color: valueTextColor },
+    gforce: { label: t.gForce, value: gForce.toFixed(2), unit: 'G', color: valueTextColor },
+    battery_pct: { label: t.batteryPct, value: connectionState === 'connected' ? batteryPct.toFixed(0) : '0', unit: '%', color: valueTextColor },
+  };
+
+  const enabledIndicatorIds = (settings.dashboard_indicators && settings.dashboard_indicators.length >= 3)
+    ? settings.dashboard_indicators.filter((id) => ALL_INDICATOR_DEFS[id])
+    : DASHBOARD_INDICATOR_IDS;
+  const indicators = enabledIndicatorIds.map((id) => ALL_INDICATOR_DEFS[id]).filter(Boolean);
+  const indicatorRows: (typeof indicators)[] = [];
+  for (let i = 0; i < indicators.length; i += 3) {
+    indicatorRows.push(indicators.slice(i, i + 3));
+  }
+
+  const speedStr = (settings.use_gps_speed || connectionState === 'connected') ? speedVal.toFixed(0) : '0';
+
+  // Dynamic pixel size calculation based on the speed box's actual measured size,
+  // so the number fills all available space — including any freed up when fewer
+  // indicator rows are shown — on any screen size. 3-digit speeds (100+) get a
+  // smaller pixel size automatically since they need more horizontal room.
+  const speedUnitRowHeight = 22;
+
+  const maxFontHeight = (speedBoxSize.height - speedUnitRowHeight) * 0.98;
+  const maxFontWidth = speedBoxSize.width * 0.98;
+
+  const numChars = speedStr.length;
+  const fontWidthUnits = numChars * 5 + (numChars - 1) * 0.5;
+
+  const pixelSizeByHeight = Math.floor(maxFontHeight / 7);
+  const pixelSizeByWidth = Math.floor(maxFontWidth / fontWidthUnits);
+
+  const speedPixelSize = speedBoxSize.width === 0
+    ? 12
+    : Math.max(12, Math.min(pixelSizeByHeight, pixelSizeByWidth));
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: themeBg }]} edges={['top']}>
@@ -438,166 +490,56 @@ export const DashboardScreen = () => {
           speedUnit={settings.speed_unit || 'kmh'}
           erpm={erpm}
           erpmStr={erpmStr}
-          currentInput={values?.current_input || 0}
-          currentMotor={values?.current_motor || 0}
           tempFet={values?.temp_fet || 0}
-          displayEnergy={displayEnergy}
           displayRemainingRange={displayRemainingRange}
           displayTrip={displayTrip}
           connectionState={connectionState}
           activeEscId={activeEscId}
-          topSpeed={displayTopSpeed}
-          topKw={topKw}
           settings={settings}
           t={t}
           isLight={isLight}
           isAmoled={isAmoled}
+          indicators={indicators}
         />
       ) : (
         <View style={[styles.lcdDashboard, { backgroundColor: themeBg }]}>
           {/* Massive Speed Display Area */}
-          <View style={[styles.lcdSpeedBox, { backgroundColor: themeBg }]}>
-            {/* Header Row */}
-            <View style={styles.speedHeaderRow}>
+          <View style={[styles.lcdSpeedBox, { backgroundColor: themeBg }]} onLayout={onSpeedBoxLayout}>
+            {/* Centered Speed numbers — grows to fill all available space */}
+            <View style={styles.speedNumContainer}>
+              <PixelText text={speedStr} pixelSize={speedPixelSize} color={speedColor} gap={0.5} />
+            </View>
+
+            {/* Unit row, placed below the number so it never sits behind it */}
+            <View style={[styles.speedUnitRow, { height: speedUnitRowHeight }]}>
               <Text style={[styles.speedUnitText, { color: isLight ? '#888899' : '#555566' }]}>
                 {isMph ? 'MPH' : 'KPH'} ({settings.use_gps_speed ? 'GPS' : 'VESC'})
               </Text>
             </View>
-            
-            {/* Centered Speed numbers */}
-            <View style={styles.speedNumContainer}>
-              <PixelText text={speedStr} pixelSize={speedPixelSize} color={speedColor} gap={0.5} />
-            </View>
           </View>
 
-          {/* Telemetry Grid — 3 Columns × 3 Rows */}
+          {/* Telemetry Grid — configurable 3-9 indicators, 3 per row */}
           <View style={[styles.lcdGridContainer, { backgroundColor: themeBg }]}>
-
-            {/* Row 1: Battery V | Top Speed | Peak Power */}
-            <View style={styles.lcdGridRow}>
-              <View style={styles.lcdGridCell}>
-                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.batteryV}</Text>
-                <View style={styles.pixelValRow}>
-                  <PixelText
-                    text={connectionState === 'connected' ? voltage.toFixed(1) : '0.0'}
-                    pixelSize={4.4}
-                    color={valueTextColor}
-                    gap={0.4}
-                  />
-                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>V</Text>
-                </View>
+            {indicatorRows.map((row, rowIdx) => (
+              <View key={`grid-row-${rowIdx}`} style={styles.lcdGridRow}>
+                {row.map((indicator, colIdx) => (
+                  <View key={`grid-cell-${rowIdx}-${colIdx}`} style={styles.lcdGridCell}>
+                    <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{indicator.label}</Text>
+                    <View style={styles.pixelValRow}>
+                      <PixelText
+                        text={indicator.value}
+                        pixelSize={GRID_PIXEL_SIZE}
+                        color={indicator.color}
+                        gap={0.4}
+                      />
+                      {!!indicator.unit && (
+                        <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>{indicator.unit}</Text>
+                      )}
+                    </View>
+                  </View>
+                ))}
               </View>
-
-              <View style={styles.lcdGridCell}>
-                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.topSpeed}</Text>
-                <View style={styles.pixelValRow}>
-                  <PixelText
-                    text={connectionState === 'connected' ? displayTopSpeed.toFixed(0) : '0'}
-                    pixelSize={4.4}
-                    color={speedColor}
-                    gap={0.4}
-                  />
-                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>{isMph ? 'mph' : 'kph'}</Text>
-                </View>
-              </View>
-
-              <View style={styles.lcdGridCell}>
-                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.peakPower}</Text>
-                <View style={styles.pixelValRow}>
-                  <PixelText
-                    text={connectionState === 'connected' ? topKw.toFixed(2) : '0.00'}
-                    pixelSize={4.4}
-                    color={peakPowerColor}
-                    gap={0.4}
-                  />
-                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>kW</Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Row 2: ERPM | Battery A | Efficiency */}
-            <View style={styles.lcdGridRow}>
-              <View style={styles.lcdGridCell}>
-                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>ERPM</Text>
-                <View style={styles.pixelValRow}>
-                  <PixelText
-                    text={erpmStr}
-                    pixelSize={3.6}
-                    color={erpmColor}
-                    gap={0.32}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.lcdGridCell}>
-                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.batteryAmps}</Text>
-                <View style={styles.pixelValRow}>
-                  <PixelText
-                    text={connectionState === 'connected' ? (values?.current_input || 0).toFixed(1) : '0.0'}
-                    pixelSize={4.4}
-                    color={valueTextColor}
-                    gap={0.4}
-                  />
-                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>A</Text>
-                </View>
-              </View>
-
-              <View style={styles.lcdGridCell}>
-                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.motorAmps}</Text>
-                <View style={styles.pixelValRow}>
-                  <PixelText
-                    text={connectionState === 'connected' ? (values?.current_motor || 0).toFixed(1) : '0.0'}
-                    pixelSize={4.4}
-                    color={valueTextColor}
-                    gap={0.4}
-                  />
-                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>A</Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Row 3: Range Rem | ESC Temp | Battery % */}
-            <View style={styles.lcdGridRow}>
-              <View style={styles.lcdGridCell}>
-                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.rangeRemaining}</Text>
-                <View style={styles.pixelValRow}>
-                  <PixelText
-                    text={connectionState === 'connected' ? (displayRemainingRange !== null ? displayRemainingRange.toFixed(1) : '---') : '0.0'}
-                    pixelSize={4.4}
-                    color={valueTextColor}
-                    gap={0.4}
-                  />
-                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>{isMph ? t.rangeUnitMi : t.rangeUnitKm}</Text>
-                </View>
-              </View>
-
-              <View style={styles.lcdGridCell}>
-                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.escTemp}</Text>
-                <View style={styles.pixelValRow}>
-                  <PixelText
-                    text={connectionState === 'connected' ? (values?.temp_fet || 0).toFixed(1) : '0.0'}
-                    pixelSize={4.4}
-                    color={values?.temp_fet && values.temp_fet >= settings.temp_fet_danger ? '#FF3D5A' : (values?.temp_fet && values.temp_fet >= settings.temp_fet_warning ? '#FFB300' : valueTextColor)}
-                    gap={0.4}
-                  />
-                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>°C</Text>
-                </View>
-              </View>
-
-              <View style={styles.lcdGridCell}>
-                <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{t.efficiency}</Text>
-                <View style={styles.pixelValRow}>
-                  <PixelText
-                    text={connectionState === 'connected' ? displayEnergy.toFixed(1) : '0.0'}
-                    pixelSize={4.4}
-                    color={valueTextColor}
-                    gap={0.4}
-                  />
-                  <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>Wh/{isMph ? 'mi' : 'km'}</Text>
-                </View>
-              </View>
-            </View>
-
+            ))}
           </View>
 
           {/* 52px horizontal segmented battery bar at the very bottom of the screen */}
@@ -676,25 +618,16 @@ const styles = StyleSheet.create({
 
   // Speed box layout
   lcdSpeedBox: {
-    height: SCREEN_HEIGHT * 0.30,
+    flex: 1,
+    width: '100%',
     backgroundColor: '#000000',
     justifyContent: 'center',
     alignItems: 'center',
-    position: 'relative',
   },
-  speedHeaderRow: {
-    position: 'absolute',
-    top: 6,
-    left: 10,
-    right: 10,
+  speedUnitRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
-  },
-  speedVersionText: {
-    fontFamily: 'monospace',
-    fontSize: 12,
-    fontWeight: '900',
-    color: '#555566',
   },
   speedUnitText: {
     fontFamily: 'monospace',
@@ -704,6 +637,7 @@ const styles = StyleSheet.create({
   },
   speedNumContainer: {
     flex: 1,
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -725,13 +659,12 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
 
-  // Telemetry Grid — 3 Columns × 3 Rows
+  // Telemetry Grid — sized to its content (1-3 rows), so the speed box above
+  // can flex to fill all remaining vertical space
   lcdGridContainer: {
-    flex: 1,
     backgroundColor: '#000000',
     marginTop: 2,
     marginBottom: 8,        // slightly more margin at the bottom for clean separation from battery bar
-    justifyContent: 'flex-end',
     rowGap: 16,             // tightly packed space between rows
   },
   lcdGridRow: {

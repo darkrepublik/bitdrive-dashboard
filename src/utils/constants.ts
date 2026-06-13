@@ -44,6 +44,37 @@ export const MAX_ERPM = 60000;
 /** Kilometers-to-miles conversion factor */
 export const KM_TO_MI = 0.621371;
 
+/** All selectable bottom-grid indicator IDs for the Pixelated dashboard, in default order */
+export const DASHBOARD_INDICATOR_IDS = [
+  'battery_v',
+  'top_speed',
+  'peak_power',
+  'erpm',
+  'duty_cycle',
+  'battery_a',
+  'motor_a',
+  'range',
+  'esc_temp',
+  'motor_temp',
+  'efficiency',
+  'gforce',
+  'battery_pct',
+] as const;
+
+export type DashboardIndicatorId = typeof DASHBOARD_INDICATOR_IDS[number];
+
+/** Minimum number of bottom-grid indicators that must remain enabled */
+export const MIN_DASHBOARD_INDICATORS = 3;
+
+/** Maximum number of bottom-grid indicators shown at once (3 per row, up to 3 rows) */
+export const MAX_DASHBOARD_INDICATORS = 9;
+
+/** Default indicator selection (first 9 of DASHBOARD_INDICATOR_IDS) */
+export const DEFAULT_DASHBOARD_INDICATORS: DashboardIndicatorId[] = DASHBOARD_INDICATOR_IDS.slice(0, MAX_DASHBOARD_INDICATORS);
+
+/** Indicator counts that preserve the 3-per-row grid symmetry (1, 2, or 3 full rows) */
+export const VALID_DASHBOARD_INDICATOR_COUNTS = [3, 6, 9] as const;
+
 /**
  * Converts a km-based value (distance, speed, Wh/km) to its mile-based equivalent.
  */

@@ -8,7 +8,24 @@ import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useVescStore, VescSettings } from '../store/useVescStore';
 import { TRANSLATIONS } from '../utils/translations';
+import { DASHBOARD_INDICATOR_IDS, DashboardIndicatorId, MIN_DASHBOARD_INDICATORS, MAX_DASHBOARD_INDICATORS, VALID_DASHBOARD_INDICATOR_COUNTS } from '../utils/constants';
 import appJson from '../../app.json';
+
+const INDICATOR_LABELS: Record<DashboardIndicatorId, (t: typeof TRANSLATIONS['en']) => string> = {
+  battery_v: (t) => t.batteryV,
+  top_speed: (t) => t.topSpeed,
+  peak_power: (t) => t.peakPower,
+  erpm: () => 'ERPM',
+  duty_cycle: (t) => t.dutyCycle,
+  battery_a: (t) => t.batteryAmps,
+  motor_a: (t) => t.motorAmps,
+  range: (t) => t.rangeRemaining,
+  esc_temp: (t) => t.escTemp,
+  motor_temp: (t) => t.motorTempIndicator,
+  efficiency: (t) => t.efficiency,
+  gforce: (t) => t.gForce,
+  battery_pct: (t) => t.batteryPct,
+};
 
 export const SettingsScreen = () => {
   const settings = useVescStore((state) => state.settings);
@@ -31,6 +48,7 @@ export const SettingsScreen = () => {
   const [gforceOnlyConnected, setGforceOnlyConnected] = useState(settings.gforce_only_connected ?? true);
   const [dashboardTheme, setDashboardTheme] = useState<Required<VescSettings>['dashboard_theme']>(settings.dashboard_theme || 'pixelated');
   const [showThemeDropdown, setShowThemeDropdown] = useState(false);
+  const [dashboardIndicators, setDashboardIndicators] = useState<DashboardIndicatorId[]>(settings.dashboard_indicators && settings.dashboard_indicators.length >= MIN_DASHBOARD_INDICATORS ? settings.dashboard_indicators : [...DASHBOARD_INDICATOR_IDS]);
 
   const [tempFetWarning, setTempFetWarning] = useState(settings.temp_fet_warning.toString());
   const [tempFetDanger, setTempFetDanger] = useState(settings.temp_fet_danger.toString());
@@ -81,6 +99,7 @@ export const SettingsScreen = () => {
     setUseGforce(settings.use_gforce ?? true);
     setGforceOnlyConnected(settings.gforce_only_connected ?? true);
     setDashboardTheme(settings.dashboard_theme || 'pixelated');
+    setDashboardIndicators(settings.dashboard_indicators && settings.dashboard_indicators.length >= MIN_DASHBOARD_INDICATORS ? settings.dashboard_indicators : [...DASHBOARD_INDICATOR_IDS]);
     setTempFetWarning(settings.temp_fet_warning.toString());
     setTempFetDanger(settings.temp_fet_danger.toString());
     setTempMotorWarning(settings.temp_motor_warning.toString());
@@ -136,6 +155,9 @@ export const SettingsScreen = () => {
     if (isNaN(cellsNum) || cellsNum < 1 || cellsNum > 32) errors.push(`Battery Cells (S): ${batteryCells || 'empty'}`);
     if (isNaN(parallelNum) || parallelNum < 1 || parallelNum > 32) errors.push(`Parallel Cells (P): ${batteryParallel || 'empty'}`);
     if (isNaN(capacityNum) || capacityNum <= 0 || capacityNum > 20) errors.push(`Cell Capacity (Ah): ${cellCapacity || 'empty'}`);
+    if (!(VALID_DASHBOARD_INDICATOR_COUNTS as readonly number[]).includes(dashboardIndicators.length)) {
+      errors.push(`${t.dashboardIndicators}: ${t.dashboardIndicatorsCountWarning}`);
+    }
 
     if (errors.length > 0) {
       try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error); } catch (e) {}
@@ -169,6 +191,7 @@ export const SettingsScreen = () => {
       use_gforce: useGforce,
       gforce_only_connected: gforceOnlyConnected,
       dashboard_theme: dashboardTheme,
+      dashboard_indicators: dashboardIndicators,
     };
 
     try {
@@ -348,6 +371,69 @@ export const SettingsScreen = () => {
                 )}
               </View>
             </View>
+
+            <View style={styles.divider} />
+
+            {/* Dashboard Indicators Selection */}
+            <View style={styles.settingRow}>
+              <View style={styles.labelCol}>
+                <Text style={[styles.settingLabel, { color: themeText }]}>{t.dashboardIndicators}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.dashboardIndicatorsDesc}</Text>
+              </View>
+            </View>
+            <View style={styles.indicatorGrid}>
+              {DASHBOARD_INDICATOR_IDS.map((id) => {
+                const active = dashboardIndicators.includes(id);
+                return (
+                  <Pressable
+                    key={id}
+                    style={[
+                      styles.indicatorChip,
+                      { borderColor: themeBorder, backgroundColor: active ? '#6C63FF' : (isLight ? '#EAEAEA' : '#0A0A0F') },
+                    ]}
+                    onPress={async () => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      if (active && dashboardIndicators.length <= MIN_DASHBOARD_INDICATORS) {
+                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                        Alert.alert(t.dashboardIndicators, t.dashboardIndicatorsMinWarning);
+                        return;
+                      }
+                      if (!active && dashboardIndicators.length >= MAX_DASHBOARD_INDICATORS) {
+                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                        Alert.alert(t.dashboardIndicators, t.dashboardIndicatorsMaxWarning);
+                        return;
+                      }
+                      const next = active
+                        ? dashboardIndicators.filter((x) => x !== id)
+                        : [...dashboardIndicators, id].sort((a, b) => DASHBOARD_INDICATOR_IDS.indexOf(a) - DASHBOARD_INDICATOR_IDS.indexOf(b));
+                      setDashboardIndicators(next);
+                      // Only persist once the selection count keeps the 3-per-row grid symmetric (3, 6, or 9)
+                      if ((VALID_DASHBOARD_INDICATOR_COUNTS as readonly number[]).includes(next.length)) {
+                        await updateSettings({ dashboard_indicators: next });
+                      }
+                    }}
+                  >
+                    <Text style={[styles.indicatorChipText, { color: active ? '#F0F0FF' : themeSubText }]}>
+                      {INDICATOR_LABELS[id](t)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text
+              style={[
+                styles.indicatorCountHint,
+                {
+                  color: (VALID_DASHBOARD_INDICATOR_COUNTS as readonly number[]).includes(dashboardIndicators.length)
+                    ? (isLight ? '#008B00' : '#00E676')
+                    : '#FF9100',
+                },
+              ]}
+            >
+              {(VALID_DASHBOARD_INDICATOR_COUNTS as readonly number[]).includes(dashboardIndicators.length)
+                ? t.dashboardIndicatorsCountOk.replace('{count}', String(dashboardIndicators.length))
+                : t.dashboardIndicatorsCountWarning}
+            </Text>
 
             <View style={styles.divider} />
 
@@ -1119,5 +1205,29 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter',
     fontSize: 14,
     fontWeight: '700',
+  },
+  indicatorGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
+  },
+  indicatorChip: {
+    borderWidth: 0.5,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  indicatorChipText: {
+    fontFamily: 'Inter',
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+  indicatorCountHint: {
+    fontFamily: 'Inter',
+    fontSize: 11,
+    fontWeight: '700',
+    marginTop: 8,
   },
 });

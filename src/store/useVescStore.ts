@@ -5,7 +5,7 @@ import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { VescValues } from '../ble/VescPacket';
 import { erpmToKmh, erpmToSpeed } from '../utils/speedCalculator';
-import { MAX_HISTORY_SAMPLES, ROLLING_WINDOW_MS, ROLLING_SNAPSHOT_INTERVAL_MS, calculateBatteryPercentage } from '../utils/constants';
+import { MAX_HISTORY_SAMPLES, ROLLING_WINDOW_MS, ROLLING_SNAPSHOT_INTERVAL_MS, calculateBatteryPercentage, DASHBOARD_INDICATOR_IDS, DashboardIndicatorId, DEFAULT_DASHBOARD_INDICATORS, VALID_DASHBOARD_INDICATOR_COUNTS } from '../utils/constants';
 import BitDriveNative from '../native/BitDriveNative';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
@@ -36,6 +36,7 @@ export interface VescSettings {
   use_gforce?: boolean;
   gforce_only_connected?: boolean;
   dashboard_theme?: 'pixelated' | 'gt3';
+  dashboard_indicators?: DashboardIndicatorId[];
 }
 
 export interface HistorySnapshot {
@@ -110,6 +111,7 @@ const DEFAULT_SETTINGS: VescSettings = {
   use_gforce: true,
   gforce_only_connected: true,
   dashboard_theme: 'pixelated',
+  dashboard_indicators: [...DEFAULT_DASHBOARD_INDICATORS],
 };
 
 const createEmptyHistory = (): VescHistory => ({
@@ -494,6 +496,12 @@ export const useVescStore = create<VescState>((set, get) => ({
         if (typeof s.current_danger !== 'number' || s.current_danger <= 0) s.current_danger = 70;
         if (typeof s.voltage_warning_per_cell !== 'number' || s.voltage_warning_per_cell <= 0) s.voltage_warning_per_cell = 3.4;
         if (typeof s.voltage_danger_per_cell !== 'number' || s.voltage_danger_per_cell <= 0) s.voltage_danger_per_cell = 3.1;
+        const validIndicators = Array.isArray(s.dashboard_indicators)
+          ? (s.dashboard_indicators.filter((id) => DASHBOARD_INDICATOR_IDS.includes(id as DashboardIndicatorId)) as DashboardIndicatorId[])
+          : [];
+        s.dashboard_indicators = (VALID_DASHBOARD_INDICATOR_COUNTS as readonly number[]).includes(validIndicators.length)
+          ? validIndicators
+          : [...DEFAULT_DASHBOARD_INDICATORS];
         loadedState.settings = s;
       } else {
         loadedState.settings = DEFAULT_SETTINGS;

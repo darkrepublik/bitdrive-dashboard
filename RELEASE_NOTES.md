@@ -4,7 +4,22 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.15 (code 16) - [Current]
+## 📱 Version 1.0.18 (code 19) - [Current]
+**Release Date:** June 12, 2026  
+**Type:** Layout Centering, Bigger Indicators & Configurable Bottom Tiles
+
+### 🛠️ Changes Implemented:
+- **Cleaned and Centered GT3 Dashboard Layout:** Removed the unused center compass box/cylinder in the GT3 dashboard. Centered the telemetry values and speedometer within the right content column (the area of the screen to the right of the vertical tachometer bar) using `left: 80, right: 15`.
+- **Large Symmetrical Telemetry Indicators:** Significantly enlarged the center telemetry indicators for RPM, Trip, Range, and Temperature to improve readability.
+  - Increased widget value font size from `20` to `26` and labels from `10` to `12`.
+  - Added matching icons for RPM (`speedometer` icon) and Trip (`map-marker-distance` icon) with a size of `22` (was `18`), establishing a fully symmetric 2x2 grid.
+  - Enlarged the temperature segmented blocks to match.
+- **Configurable Bottom Indicators:** Fully integrated bottom grid indicators for both Pixelated and GT3 themes, allowing users to toggle which metrics are shown (such as Battery Volts/Amps, Motor Current, Duty Cycle, Peak Power, Efficiency, and G-Force) while maintaining symmetric layouts (3, 6, or 9 indicators).
+- **Android Native Prebuild:** Regenerated clean native Android assets and successfully verified all TypeScript typing and unit tests.
+
+---
+
+## 📱 Version 1.0.15 (code 16)
 **Release Date:** June 5, 2026  
 **Type:** Critical Fix — Session Logging, Expo SDK 54 Compatibility & Play Store Preparation
 
