@@ -2,7 +2,7 @@
 // Handles BLE scanning, connections, packet reassembly, polling, and mock telemetry.
 
 import { BleManager, Device, Subscription } from 'react-native-ble-plx';
-import { decode, encode, buildGetValues, buildForwardCan, buildAlive, buildPingCan, parseGetValues, VescValues } from './VescPacket';
+import { decode, buildGetValues, buildForwardCan, buildPingCan, parseGetValues, VescValues } from './VescPacket';
 import { useVescStore } from '../store/useVescStore';
 import BitDriveNative from '../native/BitDriveNative';
 
@@ -94,7 +94,6 @@ class VescBLEManager {
 
   // Polling states
   private pollingIntervalId: NodeJS.Timeout | null = null;
-  private keepAliveIntervalId: NodeJS.Timeout | null = null;
   private mockIntervalId: NodeJS.Timeout | null = null;
 
   // Auto-reconnect state
@@ -104,6 +103,7 @@ class VescBLEManager {
   private lastPolledEscIds: number[] = [0];
   private lastPollingHz = 10;
   private isIntentionalDisconnect = false;
+  private _pendingIsReconnect = false;
 
   // Active settings
   public isMockMode = false;
@@ -112,7 +112,7 @@ class VescBLEManager {
   // Callbacks
   public onValues: (escId: number, values: VescValues) => void = () => {};
   public onFault: (escId: number, faultCode: number) => void = () => {};
-  public onConnectionChange: (state: 'connected' | 'disconnected' | 'error') => void = () => {};
+  public onConnectionChange: (state: 'connected' | 'disconnected' | 'error', isReconnect?: boolean) => void = () => {};
   public onCanScanResults: (canIds: number[]) => void = () => {};
 
   // Mock telemetry internal states for riding simulator
@@ -265,6 +265,8 @@ class VescBLEManager {
    */
   public async connect(deviceId: string): Promise<void> {
     console.log(`[BLE] Connecting to ${deviceId}...`);
+    const isReconnect = this._pendingIsReconnect;
+    this._pendingIsReconnect = false;
     this.connectedDeviceId = deviceId;
     this.onConnectionChange('disconnected');
 
@@ -272,7 +274,7 @@ class VescBLEManager {
       // Simulate mock connection
       this.isMockMode = true;
       await new Promise(resolve => setTimeout(resolve, 1500));
-      this.onConnectionChange('connected');
+      this.onConnectionChange('connected', isReconnect);
       console.log('[BLE] Mock connected successfully.');
       return;
     }
@@ -354,7 +356,7 @@ class VescBLEManager {
         }
       );
 
-      this.onConnectionChange('connected');
+      this.onConnectionChange('connected', isReconnect);
       // Start foreground service for background BLE
       try { BitDriveNative.startBackgroundService(); } catch (e) { console.log('[BLE] Foreground service start skipped:', e); }
     } catch (e) {
@@ -477,6 +479,7 @@ class VescBLEManager {
     this.reconnectTimeoutId = setTimeout(async () => {
       try {
         console.log(`[BLE] Reconnecting to ${deviceId}...`);
+        this._pendingIsReconnect = true;
         await this.connect(deviceId);
         this.reconnectAttempts = 0; // Reset on success
         // Re-start polling with last known ESC IDs
@@ -667,10 +670,6 @@ class VescBLEManager {
     if (this.pollingIntervalId) {
       clearInterval(this.pollingIntervalId);
       this.pollingIntervalId = null;
-    }
-    if (this.keepAliveIntervalId) {
-      clearInterval(this.keepAliveIntervalId);
-      this.keepAliveIntervalId = null;
     }
     if (this.mockIntervalId) {
       clearInterval(this.mockIntervalId);

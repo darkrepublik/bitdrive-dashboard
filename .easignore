@@ -1,0 +1,23 @@
+# Ignore temporary zip archives and backup files
+.claude.zip
+.claude/
+.android_backup/
+releases/
+dist/
+
+# Ignore local native build folders
+android/
+ios/
+
+# Standard ignores
+node_modules/
+.git/
+.expo/
+.vscode/
+.idea/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem

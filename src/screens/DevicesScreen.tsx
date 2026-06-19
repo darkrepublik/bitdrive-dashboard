@@ -153,11 +153,16 @@ export const DevicesScreen = () => {
     // Request permissions on mount for smoother UX
     requestBluetoothPermissions().catch(() => {});
 
-    VescBLE.onConnectionChange = async (state) => {
+    VescBLE.onConnectionChange = async (state, isReconnect?) => {
       setConnectionState(state);
       if (state === 'connected') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        
+
+        // Reset session metrics only on a fresh connection, not on auto-reconnect
+        if (!isReconnect) {
+          useVescStore.getState().resetSession();
+        }
+
         // Persist the connected device for future quick-connect
         const deviceId = VescBLE.getConnectedDeviceId();
         const deviceName = VescBLE.getConnectedDeviceName();

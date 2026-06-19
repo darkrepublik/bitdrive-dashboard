@@ -129,6 +129,12 @@ let accelSubscription: any = null;
 // Widget update throttle — at most once per second
 let lastWidgetUpdate = 0;
 
+// Edge-tracking for haptic alerts — fire only when a threshold is first crossed,
+// not on every telemetry sample (polling runs ~10Hz, which would buzz continuously).
+type HapticSeverity = 'none' | 'warning' | 'danger';
+let lastHapticSeverity: HapticSeverity = 'none';
+let lastHapticFaultCode = 0;
+
 const sendWidgetUpdate = (state: ReturnType<typeof useVescStore.getState>) => {
   try {
     const now = Date.now();
@@ -273,9 +279,6 @@ export const useVescStore = create<VescState>((set, get) => ({
 
   setConnectionState: (state) => {
     set({ connectionState: state });
-    if (state === 'connected') {
-      get().resetSession();
-    }
     // Clear widget on disconnect
     if (state === 'disconnected') {
       try {
@@ -359,23 +362,35 @@ export const useVescStore = create<VescState>((set, get) => ({
       newLastUpdateTime = now;
     }
 
-    // Dynamic threshold safety alert vibrations
+    // Dynamic threshold safety alert vibrations — edge-triggered on crossings only.
     if (escId === state.activeEscId) {
       const thresholds = state.settings;
+      let severity: HapticSeverity = 'none';
       if (
         incomingValues.temp_fet >= thresholds.temp_fet_danger ||
         incomingValues.temp_motor >= thresholds.temp_motor_danger ||
         incomingValues.current_motor >= thresholds.current_danger
       ) {
-        // Trigger a notification heavy haptic feedback on critical hazard
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        severity = 'danger';
       } else if (
         incomingValues.temp_fet >= thresholds.temp_fet_warning ||
         incomingValues.temp_motor >= thresholds.temp_motor_warning ||
         incomingValues.current_motor >= thresholds.current_warning
       ) {
-        // Trigger warning alert feedback
+        severity = 'warning';
+      }
+
+      // Fire on escalation only: none/warning -> danger, or none -> warning.
+      if (severity === 'danger' && lastHapticSeverity !== 'danger') {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      } else if (severity === 'warning' && lastHapticSeverity === 'none') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      }
+      lastHapticSeverity = severity;
+
+      // Reset fault edge-tracking once the fault clears so the next one re-alerts.
+      if (incomingValues.fault_code === 0) {
+        lastHapticFaultCode = 0;
       }
     }
 
@@ -440,7 +455,10 @@ export const useVescStore = create<VescState>((set, get) => ({
   },
 
   triggerFault: (escId, faultCode) => {
-    if (faultCode !== 0 && escId === get().activeEscId) {
+    // Edge-triggered: alert only when a new/changed fault appears on the active ESC,
+    // not on every poll while the same fault persists (which would buzz continuously).
+    if (faultCode !== 0 && escId === get().activeEscId && faultCode !== lastHapticFaultCode) {
+      lastHapticFaultCode = faultCode;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       console.warn(`[VESC STORE] Fault Code Detected on ESC ${escId}: ${faultCode}`);
     }
@@ -528,6 +546,10 @@ export const useVescStore = create<VescState>((set, get) => ({
   },
 
   resetSession: () => {
+    // Clear haptic edge-tracking so alerts re-fire fresh in the new session.
+    lastHapticSeverity = 'none';
+    lastHapticFaultCode = 0;
+
     const history: Record<number, VescHistory> = {};
     get().polledEscIds.forEach(id => {
       history[id] = createEmptyHistory();
