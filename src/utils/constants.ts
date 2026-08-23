@@ -61,7 +61,7 @@ export const DASHBOARD_INDICATOR_IDS = [
   'battery_pct',
 ] as const;
 
-export type DashboardIndicatorId = typeof DASHBOARD_INDICATOR_IDS[number];
+export type DashboardIndicatorId = (typeof DASHBOARD_INDICATOR_IDS)[number];
 
 /** Minimum number of bottom-grid indicators that must remain enabled */
 export const MIN_DASHBOARD_INDICATORS = 3;
@@ -70,7 +70,10 @@ export const MIN_DASHBOARD_INDICATORS = 3;
 export const MAX_DASHBOARD_INDICATORS = 9;
 
 /** Default indicator selection (first 9 of DASHBOARD_INDICATOR_IDS) */
-export const DEFAULT_DASHBOARD_INDICATORS: DashboardIndicatorId[] = DASHBOARD_INDICATOR_IDS.slice(0, MAX_DASHBOARD_INDICATORS);
+export const DEFAULT_DASHBOARD_INDICATORS: DashboardIndicatorId[] = DASHBOARD_INDICATOR_IDS.slice(
+  0,
+  MAX_DASHBOARD_INDICATORS,
+);
 
 /** Indicator counts that preserve the 3-per-row grid symmetry (1, 2, or 3 full rows) */
 export const VALID_DASHBOARD_INDICATOR_COUNTS = [3, 6, 9] as const;
@@ -92,10 +95,7 @@ export function whPerKmToWhPerMi(whPerKm: number): number {
 /**
  * Calculates battery percentage from voltage using the configured cell count.
  */
-export function calculateBatteryPercentage(
-  voltage: number,
-  batteryCells: number
-): number {
+export function calculateBatteryPercentage(voltage: number, batteryCells: number): number {
   if (voltage <= 0 || batteryCells <= 0) return 0;
   const minV = batteryCells * CELL_MIN_VOLTAGE;
   const maxV = batteryCells * CELL_MAX_VOLTAGE;
@@ -109,7 +109,7 @@ export function calculateBatteryPercentage(
 export function calculatePackEnergyWh(
   batteryCells: number,
   parallelCells: number,
-  cellCapacityAh: number
+  cellCapacityAh: number,
 ): number {
   return batteryCells * parallelCells * cellCapacityAh * 3.6;
 }
@@ -117,19 +117,13 @@ export function calculatePackEnergyWh(
 /**
  * Returns the pack voltage warning threshold (total V, not per-cell).
  */
-export function getPackVoltageWarning(
-  batteryCells: number,
-  warningPerCell: number
-): number {
+export function getPackVoltageWarning(batteryCells: number, warningPerCell: number): number {
   return batteryCells * warningPerCell;
 }
 
 /**
  * Returns the pack voltage danger threshold (total V, not per-cell).
  */
-export function getPackVoltageDanger(
-  batteryCells: number,
-  dangerPerCell: number
-): number {
+export function getPackVoltageDanger(batteryCells: number, dangerPerCell: number): number {
   return batteryCells * dangerPerCell;
 }

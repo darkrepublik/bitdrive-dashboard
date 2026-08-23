@@ -34,11 +34,11 @@ export const DualCard: React.FC<DualCardProps> = ({ label, value, unit, icon, ty
       const minV = cells * 3.0;
       const maxV = cells * 4.2;
       const progress = Math.min(1.0, Math.max(0.0, (value - minV) / (maxV - minV)));
-      
+
       // Warning thresholds as percentages of the range
       const warnThreshold = minV + (maxV - minV) * 0.15; // ~15% above empty
       const dangerThreshold = minV + (maxV - minV) * 0.08; // ~8% above empty
-      
+
       let color = '#00E676'; // Safe Green
       if (value < dangerThreshold) {
         color = '#FF3D5A'; // Danger Red
@@ -62,7 +62,7 @@ export const DualCard: React.FC<DualCardProps> = ({ label, value, unit, icon, ty
 
   useEffect(() => {
     fillProgress.value = withSpring(progress, { stiffness: 100, damping: 15 });
-  }, [progress]);
+  }, [progress, fillProgress]);
 
   const animatedBarStyle = useAnimatedStyle(() => {
     return {
@@ -71,7 +71,8 @@ export const DualCard: React.FC<DualCardProps> = ({ label, value, unit, icon, ty
     };
   });
 
-  const displayVal = connectionState === 'connected' ? value.toFixed(type === 'voltage' ? 1 : 1) : '--';
+  const displayVal =
+    connectionState === 'connected' ? value.toFixed(type === 'voltage' ? 1 : 1) : '--';
 
   return (
     <View style={styles.card}>

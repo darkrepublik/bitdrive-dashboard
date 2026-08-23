@@ -36,7 +36,7 @@ export const FaultBanner = () => {
     if (faultCode !== 0) {
       // Trigger error haptic notification once when the fault banner triggers
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      
+
       Animated.spring(slideAnim, {
         toValue: 1,
         tension: 50,
@@ -46,7 +46,7 @@ export const FaultBanner = () => {
     } else {
       slideAnim.setValue(0);
     }
-  }, [faultCode]);
+  }, [faultCode, slideAnim]);
 
   if (faultCode === 0) return null;
 

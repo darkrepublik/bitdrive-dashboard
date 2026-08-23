@@ -29,546 +29,560 @@ interface Gt3DashboardViewProps {
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const DASH_WIDTH = SCREEN_WIDTH - 40;
 
+export const Gt3DashboardView = React.memo(
+  ({
+    voltage,
+    batteryPct,
+    speedStr,
+    speedVal,
+    speedUnit,
+    erpm,
+    erpmStr,
+    tempFet,
+    displayRemainingRange,
+    displayTrip,
+    connectionState,
+    activeEscId,
+    settings,
+    t,
+    isLight,
+    isAmoled,
+    indicators,
+  }: Gt3DashboardViewProps) => {
+    // Theme styling overrides
+    const themeBg = isLight ? '#FFFFFF' : '#000000';
+    const themeText = isLight ? '#000000' : '#FFFFFF';
+    const themeSubText = isLight ? '#555566' : '#888899';
+    const themeBorder = isLight ? '#E2E2EC' : '#161622';
+    const themeCardBg = isLight ? '#F5F5FA' : '#09090E';
 
+    const lang = settings.language || 'en';
 
-export const Gt3DashboardView = React.memo(({
-  voltage,
-  batteryPct,
-  speedStr,
-  speedVal,
-  speedUnit,
-  erpm,
-  erpmStr,
-  tempFet,
-  displayRemainingRange,
-  displayTrip,
-  connectionState,
-  activeEscId,
-  settings,
-  t,
-  isLight,
-  isAmoled,
-  indicators,
-}: Gt3DashboardViewProps) => {
-  // Theme styling overrides
-  const themeBg = isLight ? '#FFFFFF' : '#000000';
-  const themeText = isLight ? '#000000' : '#FFFFFF';
-  const themeSubText = isLight ? '#555566' : '#888899';
-  const themeBorder = isLight ? '#E2E2EC' : '#161622';
-  const themeCardBg = isLight ? '#F5F5FA' : '#09090E';
+    // Dynamic Shift Lights (Symmetrical outside-to-inside)
+    const currentRPM = connectionState === 'connected' ? Math.abs(erpm) : 0;
+    const rpmProgress = Math.min(1.0, currentRPM / MAX_ERPM);
+    const dutyCyclePct = rpmProgress * 100;
+    const [flashOn, setFlashOn] = useState(false);
 
-  const lang = settings.language || 'en';
+    useEffect(() => {
+      let interval: any = null;
+      if (dutyCyclePct >= 90 && connectionState === 'connected') {
+        interval = setInterval(() => {
+          setFlashOn((f) => !f);
+        }, 120);
+      } else {
+        setFlashOn(false);
+      }
+      return () => {
+        if (interval) clearInterval(interval);
+      };
+    }, [dutyCyclePct, connectionState]);
 
-  // Dynamic Shift Lights (Symmetrical outside-to-inside)
-  const currentRPM = connectionState === 'connected' ? Math.abs(erpm) : 0;
-  const rpmProgress = Math.min(1.0, currentRPM / MAX_ERPM);
-  const dutyCyclePct = rpmProgress * 100;
-  const [flashOn, setFlashOn] = useState(false);
+    // Symmetrical pair active logic (0 to 5 active pairs)
+    const activePairs =
+      connectionState === 'connected' ? Math.min(5, Math.floor((dutyCyclePct - 15) / 15)) : 0;
+    const isCritical = dutyCyclePct >= 90;
 
-  useEffect(() => {
-    let interval: any = null;
-    if (dutyCyclePct >= 90 && connectionState === 'connected') {
-      interval = setInterval(() => {
-        setFlashOn((f) => !f);
-      }, 120);
-    } else {
-      setFlashOn(false);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [dutyCyclePct, connectionState]);
+    // 10 LEDs Symmetrical definitions
+    const leds = [
+      { id: 1, color: '#00E676', pair: 1 },
+      { id: 2, color: '#00E676', pair: 2 },
+      { id: 3, color: '#FFD600', pair: 3 },
+      { id: 4, color: '#FFD600', pair: 4 },
+      { id: 5, color: '#FF1744', pair: 5 },
+      { id: 6, color: '#FF1744', pair: 5 },
+      { id: 7, color: '#FFD600', pair: 4 },
+      { id: 8, color: '#FFD600', pair: 3 },
+      { id: 9, color: '#00E676', pair: 2 },
+      { id: 10, color: '#00E676', pair: 1 },
+    ];
 
-  // Symmetrical pair active logic (0 to 5 active pairs)
-  const activePairs = connectionState === 'connected' ? Math.min(5, Math.floor((dutyCyclePct - 15) / 15)) : 0;
-  const isCritical = dutyCyclePct >= 90;
+    // Skia Tachometer Path Geometry (Straight Vertical Left Bar, hugging the left edge)
+    const pts = useMemo(
+      () => [
+        { x: 15, y: 280 },
+        { x: 15, y: 10 },
+      ],
+      [],
+    );
 
-  // 10 LEDs Symmetrical definitions
-  const leds = [
-    { id: 1, color: '#00E676', pair: 1 },
-    { id: 2, color: '#00E676', pair: 2 },
-    { id: 3, color: '#FFD600', pair: 3 },
-    { id: 4, color: '#FFD600', pair: 4 },
-    { id: 5, color: '#FF1744', pair: 5 },
-    { id: 6, color: '#FF1744', pair: 5 },
-    { id: 7, color: '#FFD600', pair: 4 },
-    { id: 8, color: '#FFD600', pair: 3 },
-    { id: 9, color: '#00E676', pair: 2 },
-    { id: 10, color: '#00E676', pair: 1 },
-  ];
+    // Precompute 60 segment ticks along the tachometer curve
+    const segments = useMemo(() => {
+      const lengths: number[] = [];
+      let totalLength = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const dx = pts[i + 1].x - pts[i].x;
+        const dy = pts[i + 1].y - pts[i].y;
+        const len = Math.sqrt(dx * dx + dy * dy);
+        lengths.push(len);
+        totalLength += len;
+      }
 
-  // Skia Tachometer Path Geometry (Straight Vertical Left Bar, hugging the left edge)
-  const pts = useMemo(() => [
-    { x: 15, y: 280 },
-    { x: 15, y: 10 },
-  ], []);
+      const numSegments = 60;
+      const list = [];
 
-  // Precompute 60 segment ticks along the tachometer curve
-  const segments = useMemo(() => {
-    const lengths: number[] = [];
-    let totalLength = 0;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const dx = pts[i + 1].x - pts[i].x;
-      const dy = pts[i + 1].y - pts[i].y;
-      const len = Math.sqrt(dx * dx + dy * dy);
-      lengths.push(len);
-      totalLength += len;
-    }
+      for (let s = 0; s < numSegments; s++) {
+        const p = s / (numSegments - 1);
+        const targetLen = p * totalLength;
+        let accumulated = 0;
+        let x = pts[0].x;
+        let y = pts[0].y;
+        let dx = pts[1].x - pts[0].x;
+        let dy = pts[1].y - pts[0].y;
 
-    const numSegments = 60;
-    const list = [];
+        for (let i = 0; i < lengths.length; i++) {
+          if (accumulated + lengths[i] >= targetLen || i === lengths.length - 1) {
+            const remaining = targetLen - accumulated;
+            const ratio = lengths[i] > 0 ? Math.min(1.0, Math.max(0.0, remaining / lengths[i])) : 0;
+            x = pts[i].x + ratio * (pts[i + 1].x - pts[i].x);
+            y = pts[i].y + ratio * (pts[i + 1].y - pts[i].y);
+            dx = pts[i + 1].x - pts[i].x;
+            dy = pts[i + 1].y - pts[i].y;
+            break;
+          }
+          accumulated += lengths[i];
+        }
 
-    for (let s = 0; s < numSegments; s++) {
-      const p = s / (numSegments - 1);
+        const angle = Math.atan2(dy, dx);
+        const normalAngle = angle + Math.PI / 2;
+        const tickLength = 50; // Constant tick width
+        const x1 = x;
+        const y1 = y;
+        const x2 = x + Math.cos(normalAngle) * tickLength;
+        const y2 = y + Math.sin(normalAngle) * tickLength;
+
+        list.push({ p, x1, y1, x2, y2 });
+      }
+
+      return list;
+    }, [pts]);
+
+    const topPath = useMemo(() => {
+      const path = Skia.Path.Make();
+      if (segments.length === 0) return path;
+      path.moveTo(segments[0].x1, segments[0].y1);
+      for (let i = 1; i < segments.length; i++) {
+        path.lineTo(segments[i].x1, segments[i].y1);
+      }
+      return path;
+    }, [segments]);
+
+    const bottomPath = useMemo(() => {
+      const path = Skia.Path.Make();
+      if (segments.length === 0) return path;
+      path.moveTo(segments[0].x2, segments[0].y2);
+      for (let i = 1; i < segments.length; i++) {
+        path.lineTo(segments[i].x2, segments[i].y2);
+      }
+      return path;
+    }, [segments]);
+
+    // Reanimated RPM Sweep progress
+    const progressAnim = useSharedValue(0);
+    useEffect(() => {
+      progressAnim.value = withSpring(rpmProgress, { stiffness: 90, damping: 14 });
+    }, [rpmProgress, progressAnim]);
+
+    // Pointer position and slant angle calculated on UI thread
+    const pointerStyle = useAnimatedStyle(() => {
+      const p = progressAnim.value;
+      const lengths: number[] = [];
+      let totalLength = 0;
+      const pathPoints = [
+        { x: 15, y: 280 },
+        { x: 15, y: 10 },
+      ];
+
+      for (let i = 0; i < pathPoints.length - 1; i++) {
+        const dx = pathPoints[i + 1].x - pathPoints[i].x;
+        const dy = pathPoints[i + 1].y - pathPoints[i].y;
+        const len = Math.sqrt(dx * dx + dy * dy);
+        lengths.push(len);
+        totalLength += len;
+      }
+
       const targetLen = p * totalLength;
       let accumulated = 0;
-      let x = pts[0].x;
-      let y = pts[0].y;
-      let dx = pts[1].x - pts[0].x;
-      let dy = pts[1].y - pts[0].y;
+      let x = pathPoints[0].x;
+      let y = pathPoints[0].y;
+      let rotateDeg = -90;
 
       for (let i = 0; i < lengths.length; i++) {
         if (accumulated + lengths[i] >= targetLen || i === lengths.length - 1) {
           const remaining = targetLen - accumulated;
           const ratio = lengths[i] > 0 ? Math.min(1.0, Math.max(0.0, remaining / lengths[i])) : 0;
-          x = pts[i].x + ratio * (pts[i + 1].x - pts[i].x);
-          y = pts[i].y + ratio * (pts[i + 1].y - pts[i].y);
-          dx = pts[i + 1].x - pts[i].x;
-          dy = pts[i + 1].y - pts[i].y;
+
+          x = pathPoints[i].x + ratio * (pathPoints[i + 1].x - pathPoints[i].x);
+          y = pathPoints[i].y + ratio * (pathPoints[i + 1].y - pathPoints[i].y);
           break;
         }
         accumulated += lengths[i];
       }
 
-      const angle = Math.atan2(dy, dx);
-      const normalAngle = angle + Math.PI / 2;
-      const tickLength = 50; // Constant tick width
-      const x1 = x;
-      const y1 = y;
-      const x2 = x + Math.cos(normalAngle) * tickLength;
-      const y2 = y + Math.sin(normalAngle) * tickLength;
+      const currentTickLength = 50;
 
-      list.push({ p, x1, y1, x2, y2 });
-    }
+      return {
+        transform: [{ translateX: x }, { translateY: y }, { rotate: `${rotateDeg}deg` }],
+        height: currentTickLength,
+        transformOrigin: 'top center',
+      };
+    });
 
-    return list;
-  }, [pts]);
-
-  const topPath = useMemo(() => {
-    const path = Skia.Path.Make();
-    if (segments.length === 0) return path;
-    path.moveTo(segments[0].x1, segments[0].y1);
-    for (let i = 1; i < segments.length; i++) {
-      path.lineTo(segments[i].x1, segments[i].y1);
-    }
-    return path;
-  }, [segments]);
-
-  const bottomPath = useMemo(() => {
-    const path = Skia.Path.Make();
-    if (segments.length === 0) return path;
-    path.moveTo(segments[0].x2, segments[0].y2);
-    for (let i = 1; i < segments.length; i++) {
-      path.lineTo(segments[i].x2, segments[i].y2);
-    }
-    return path;
-  }, [segments]);
-
-  // Reanimated RPM Sweep progress
-  const progressAnim = useSharedValue(0);
-  useEffect(() => {
-    progressAnim.value = withSpring(rpmProgress, { stiffness: 90, damping: 14 });
-  }, [rpmProgress]);
-
-  // Pointer position and slant angle calculated on UI thread
-  const pointerStyle = useAnimatedStyle(() => {
-    const p = progressAnim.value;
-    const lengths: number[] = [];
-    let totalLength = 0;
-    const pathPoints = [
-      { x: 15, y: 280 },
-      { x: 15, y: 10 },
-    ];
-
-    for (let i = 0; i < pathPoints.length - 1; i++) {
-      const dx = pathPoints[i + 1].x - pathPoints[i].x;
-      const dy = pathPoints[i + 1].y - pathPoints[i].y;
-      const len = Math.sqrt(dx * dx + dy * dy);
-      lengths.push(len);
-      totalLength += len;
-    }
-
-    const targetLen = p * totalLength;
-    let accumulated = 0;
-    let x = pathPoints[0].x;
-    let y = pathPoints[0].y;
-    let rotateDeg = -90;
-
-    for (let i = 0; i < lengths.length; i++) {
-      if (accumulated + lengths[i] >= targetLen || i === lengths.length - 1) {
-        const remaining = targetLen - accumulated;
-        const ratio = lengths[i] > 0 ? Math.min(1.0, Math.max(0.0, remaining / lengths[i])) : 0;
-
-        x = pathPoints[i].x + ratio * (pathPoints[i + 1].x - pathPoints[i].x);
-        y = pathPoints[i].y + ratio * (pathPoints[i + 1].y - pathPoints[i].y);
-        break;
-      }
-      accumulated += lengths[i];
-    }
-
-    const currentTickLength = 50;
-
-    return {
-      transform: [
-        { translateX: x },
-        { translateY: y },
-        { rotate: `${rotateDeg}deg` },
-      ],
-      height: currentTickLength,
-      transformOrigin: 'top center',
+    // Racing active gear selector (1-4) mapped to speed
+    const getGear = () => {
+      if (connectionState !== 'connected' || speedVal < 1) return 'P';
+      if (speedVal < 12) return '1';
+      if (speedVal < 24) return '2';
+      if (speedVal < 36) return '3';
+      return '4';
     };
-  });
+    const activeGear = getGear();
 
-  // Racing active gear selector (1-4) mapped to speed
-  const getGear = () => {
-    if (connectionState !== 'connected' || speedVal < 1) return 'P';
-    if (speedVal < 12) return '1';
-    if (speedVal < 24) return '2';
-    if (speedVal < 36) return '3';
-    return '4';
-  };
-  const activeGear = getGear();
+    // Battery warning colors
+    const cellVoltage = settings.battery_cells ? voltage / settings.battery_cells : 0;
+    const isBatteryLow =
+      cellVoltage > 0 && cellVoltage <= (settings.voltage_warning_per_cell || 3.4);
 
-  // Battery warning colors
-  const cellVoltage = settings.battery_cells ? voltage / settings.battery_cells : 0;
-  const isBatteryLow = cellVoltage > 0 && cellVoltage <= (settings.voltage_warning_per_cell || 3.4);
+    // Segmented range/temp bars calculations
+    const activeBatteryBlocks = Math.ceil(batteryPct / 10);
+    const tempPercent = Math.min(100, Math.max(0, (tempFet / settings.temp_fet_danger) * 100));
+    const activeTempBlocks = Math.ceil(tempPercent / 10);
 
+    const renderSegmentedProgressBar = (filledBlocks: number, maxBlocks = 10, isTemp = false) => {
+      const blocks = [];
+      for (let i = 0; i < maxBlocks; i++) {
+        const isLit = i < filledBlocks;
+        let color = isLight ? '#E5E5ED' : '#181822';
 
-
-  // Segmented range/temp bars calculations
-  const activeBatteryBlocks = Math.ceil(batteryPct / 10);
-  const tempPercent = Math.min(100, Math.max(0, (tempFet / settings.temp_fet_danger) * 100));
-  const activeTempBlocks = Math.ceil(tempPercent / 10);
-
-  const renderSegmentedProgressBar = (filledBlocks: number, maxBlocks = 10, isTemp = false) => {
-    const blocks = [];
-    for (let i = 0; i < maxBlocks; i++) {
-      const isLit = i < filledBlocks;
-      let color = isLight ? '#E5E5ED' : '#181822';
-      
-      if (isLit) {
-        if (isTemp) {
-          if (i < 2) color = '#00D4FF'; // Cold
-          else if (i >= 8) color = '#FF1744'; // Danger Hot
-          else if (i >= 6) color = '#FF9100'; // Warning
-          else color = isLight ? '#000000' : '#FFFFFF';
-        } else {
-          if (i < 2) color = '#FF1744'; // Low battery warning
-          else color = isLight ? '#000000' : '#FFFFFF';
+        if (isLit) {
+          if (isTemp) {
+            if (i < 2)
+              color = '#00D4FF'; // Cold
+            else if (i >= 8)
+              color = '#FF1744'; // Danger Hot
+            else if (i >= 6)
+              color = '#FF9100'; // Warning
+            else color = isLight ? '#000000' : '#FFFFFF';
+          } else {
+            if (i < 2)
+              color = '#FF1744'; // Low battery warning
+            else color = isLight ? '#000000' : '#FFFFFF';
+          }
         }
+
+        blocks.push(
+          <View
+            key={`bar-${i}`}
+            style={{
+              width: 5,
+              height: 5,
+              backgroundColor: color,
+              marginRight: 2,
+              borderRadius: 0.5,
+            }}
+          />,
+        );
       }
-      
-      blocks.push(
-        <View
-          key={`bar-${i}`}
-          style={{
-            width: 5,
-            height: 5,
-            backgroundColor: color,
-            marginRight: 2,
-            borderRadius: 0.5,
-          }}
-        />
-      );
-    }
-    return (
-      <View style={styles.segmentedBarRow}>
-        {blocks}
-      </View>
-    );
-  };
+      return <View style={styles.segmentedBarRow}>{blocks}</View>;
+    };
 
-  const renderCenterBatteryBar = () => {
-    const numBlocks = 20;
-    const activeBlocks = Math.ceil((batteryPct / 100) * numBlocks);
-    const blocks = [];
-    
-    for (let i = 0; i < numBlocks; i++) {
-      const isLit = i < activeBlocks && connectionState === 'connected';
-      
-      const ratio = i / numBlocks;
-      let blockColor = '#00E676'; // Green
-      if (ratio > 0.8) {
-        blockColor = '#FF1744'; // Red
-      } else if (ratio > 0.6) {
-        blockColor = '#FF9100'; // Orange
-      } else if (ratio > 0.4) {
-        blockColor = '#FFD600'; // Yellow
+    const renderCenterBatteryBar = () => {
+      const numBlocks = 20;
+      const activeBlocks = Math.ceil((batteryPct / 100) * numBlocks);
+      const blocks = [];
+
+      for (let i = 0; i < numBlocks; i++) {
+        const isLit = i < activeBlocks && connectionState === 'connected';
+
+        const ratio = i / numBlocks;
+        let blockColor = '#00E676'; // Green
+        if (ratio > 0.8) {
+          blockColor = '#FF1744'; // Red
+        } else if (ratio > 0.6) {
+          blockColor = '#FF9100'; // Orange
+        } else if (ratio > 0.4) {
+          blockColor = '#FFD600'; // Yellow
+        }
+
+        const isLow = batteryPct <= 20;
+        const litColor = isLow ? '#FF1744' : blockColor;
+
+        const color = isLit ? litColor : isLight ? '#E5E5ED' : '#141420';
+        const borderColor = isLit ? litColor : isLight ? '#CFCFD6' : '#222230';
+
+        blocks.push(
+          <View
+            key={`center-bat-${i}`}
+            style={{
+              flex: 1,
+              height: 10,
+              backgroundColor: color,
+              borderColor: borderColor,
+              borderWidth: 0.5,
+              marginHorizontal: 1.5,
+              borderRadius: 1,
+            }}
+          />,
+        );
       }
-      
-      const isLow = batteryPct <= 20;
-      const litColor = isLow ? '#FF1744' : blockColor;
 
-      const color = isLit ? litColor : (isLight ? '#E5E5ED' : '#141420');
-      const borderColor = isLit ? litColor : (isLight ? '#CFCFD6' : '#222230');
-
-      blocks.push(
-        <View
-          key={`center-bat-${i}`}
-          style={{
-            flex: 1,
-            height: 10,
-            backgroundColor: color,
-            borderColor: borderColor,
-            borderWidth: 0.5,
-            marginHorizontal: 1.5,
-            borderRadius: 1,
-          }}
-        />
-      );
-    }
-
-    return (
-      <View style={styles.centerBatteryContainer}>
-        <View style={styles.centerBatteryHeader}>
-          <Text style={[styles.centerBatteryLabel, { color: themeSubText }]}>BATTERY STATE</Text>
-          <View style={styles.centerBatteryValueRow}>
-            <Text style={[styles.centerBatteryValText, { color: themeText }]}>
-              {batteryPct}%
-            </Text>
+      return (
+        <View style={styles.centerBatteryContainer}>
+          <View style={styles.centerBatteryHeader}>
+            <Text style={[styles.centerBatteryLabel, { color: themeSubText }]}>BATTERY STATE</Text>
+            <View style={styles.centerBatteryValueRow}>
+              <Text style={[styles.centerBatteryValText, { color: themeText }]}>{batteryPct}%</Text>
+            </View>
           </View>
+          <View style={styles.centerBatteryBarRow}>{blocks}</View>
         </View>
-        <View style={styles.centerBatteryBarRow}>
-          {blocks}
-        </View>
-      </View>
-    );
-  };
+      );
+    };
 
-  return (
-    <View style={[styles.container, { backgroundColor: themeBg }]}>
-      {/* 1. Symmetrical Top LED Shift Light Bar */}
-      <View style={styles.ledBarContainer}>
-        {leds.map((led) => {
-          const isActive =
-            connectionState === 'connected' &&
-            (isCritical ? flashOn : led.pair <= activePairs);
-          const ledBg = isActive ? led.color : (isLight ? '#EAEAEF' : '#13131A');
-          const ledShadow = isActive
-            ? {
-                shadowColor: led.color,
-                shadowOffset: { width: 0, height: 0 },
-                shadowOpacity: 0.8,
-                shadowRadius: 5,
-                elevation: 4,
-              }
-            : {};
-
-          return (
-            <View
-              key={`led-${led.id}`}
-              style={[
-                styles.ledCircle,
-                {
-                  backgroundColor: ledBg,
-                  borderColor: isActive ? led.color : (isLight ? '#CFCFD6' : '#232332'),
-                },
-                ledShadow,
-              ]}
-            />
-          );
-        })}
-      </View>
-
-      {/* 2. Brand Subtitle */}
-      <View style={styles.brandRow}>
-        <Text style={[styles.brandText, { color: isLight ? '#555566' : '#888899' }]}>BITDRIVE PERFORMANCE</Text>
-      </View>
-
-      {/* 3. Main Dashboard Cockpit Body */}
-      <View style={styles.gaugeContainer}>
-        {/* Horizontal HUD Dotted connecting line */}
-        <View style={[styles.hudDottedLine, { borderColor: isLight ? '#E2E2EC' : '#1F1F2E' }]} />
-        <View style={[styles.hudDottedAnchorLeft, { backgroundColor: isLight ? '#555' : '#6C63FF' }]} />
-        <View style={[styles.hudDottedAnchorRight, { backgroundColor: isLight ? '#555' : '#6C63FF' }]} />
-
-        <Canvas style={[styles.canvas, { width: DASH_WIDTH, height: 290 }]}>
-          {/* Top curve boundary line */}
-          <Path
-            path={topPath}
-            style="stroke"
-            strokeWidth={1.2}
-            color={isLight ? '#D5D5DD' : '#2A2A3A'}
-          />
-          
-          {/* Bottom curve boundary line */}
-          <Path
-            path={bottomPath}
-            style="stroke"
-            strokeWidth={1.2}
-            color={isLight ? '#D5D5DD' : '#2A2A3A'}
-          />
-
-          {/* Segmented Grid sweep */}
-          {segments.map((seg, idx) => {
-            const isActive = connectionState === 'connected' && rpmProgress >= seg.p;
-            const color = isActive
-              ? (seg.p >= 0.86 ? '#FF1744' : '#6C63FF')
-              : (isLight ? '#E5E5ED' : '#161622');
-
-            // Uniform thickness/strokeWidth
-            const strokeWidth = 6;
+    return (
+      <View style={[styles.container, { backgroundColor: themeBg }]}>
+        {/* 1. Symmetrical Top LED Shift Light Bar */}
+        <View style={styles.ledBarContainer}>
+          {leds.map((led) => {
+            const isActive =
+              connectionState === 'connected' && (isCritical ? flashOn : led.pair <= activePairs);
+            const ledBg = isActive ? led.color : isLight ? '#EAEAEF' : '#13131A';
+            const ledShadow = isActive
+              ? {
+                  shadowColor: led.color,
+                  shadowOffset: { width: 0, height: 0 },
+                  shadowOpacity: 0.8,
+                  shadowRadius: 5,
+                  elevation: 4,
+                }
+              : {};
 
             return (
-              <Line
-                key={`seg-${idx}`}
-                p1={{ x: seg.x1, y: seg.y1 }}
-                p2={{ x: seg.x2, y: seg.y2 }}
-                color={color}
-                strokeWidth={strokeWidth}
-                style="stroke"
+              <View
+                key={`led-${led.id}`}
+                style={[
+                  styles.ledCircle,
+                  {
+                    backgroundColor: ledBg,
+                    borderColor: isActive ? led.color : isLight ? '#CFCFD6' : '#232332',
+                  },
+                  ledShadow,
+                ]}
               />
             );
           })}
-        </Canvas>
+        </View>
 
-        {/* Dynamic sliding pointer overlay */}
-        {connectionState === 'connected' && (
-          <Animated.View style={[styles.pointerIndicator, pointerStyle]} />
-        )}
-
-        {/* Center Speed Display */}
-        <View style={styles.centerSpeedContainer}>
-          <Text 
-            numberOfLines={1} 
-            adjustsFontSizeToFit 
-            style={[styles.speedText, { color: themeText }]}
-          >
-            {speedStr}
+        {/* 2. Brand Subtitle */}
+        <View style={styles.brandRow}>
+          <Text style={[styles.brandText, { color: isLight ? '#555566' : '#888899' }]}>
+            BITDRIVE PERFORMANCE
           </Text>
-          <Text style={[styles.speedUnitText, { color: themeSubText }]}>{speedUnit.toUpperCase()}</Text>
         </View>
 
-        {/* Symmetric 2x2 Telemetry Grid below HUD line */}
-        <View style={styles.telemetryGrid}>
-          {/* Range */}
-          <View style={styles.telemetryCell}>
-            <Text style={[styles.widgetLabel, { color: themeSubText }]}>
-              {lang === 'es' ? 'RANGO' : 'RANGE'}
-            </Text>
-            <View style={styles.widgetRow}>
-              <MaterialCommunityIcons
-                name="gas-station"
-                size={22}
-                color={isBatteryLow ? '#FF3D5A' : (isLight ? '#555' : '#A0A0C0')}
-              />
-              <Text 
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={[styles.telemetryValue, { color: isBatteryLow ? '#FF3D5A' : themeText }]}
-              >
-                {displayRemainingRange !== null ? `${displayRemainingRange.toFixed(0)}` : '---'}
-                <Text style={styles.widgetUnit}> {displayRemainingRange !== null ? (speedUnit === 'mph' ? 'mi' : 'km') : ''}</Text>
-              </Text>
-            </View>
-          </View>
+        {/* 3. Main Dashboard Cockpit Body */}
+        <View style={styles.gaugeContainer}>
+          {/* Horizontal HUD Dotted connecting line */}
+          <View style={[styles.hudDottedLine, { borderColor: isLight ? '#E2E2EC' : '#1F1F2E' }]} />
+          <View
+            style={[styles.hudDottedAnchorLeft, { backgroundColor: isLight ? '#555' : '#6C63FF' }]}
+          />
+          <View
+            style={[styles.hudDottedAnchorRight, { backgroundColor: isLight ? '#555' : '#6C63FF' }]}
+          />
 
-          {/* RPM */}
-          <View style={styles.telemetryCell}>
-            <Text style={[styles.widgetLabel, { color: themeSubText }]}>RPM</Text>
-            <View style={styles.widgetRow}>
-              <MaterialCommunityIcons
-                name="speedometer"
-                size={22}
-                color={isCritical ? '#FF1744' : (isLight ? '#555' : '#A0A0C0')}
-              />
-              <Text 
-                numberOfLines={1} 
-                adjustsFontSizeToFit 
-                style={[styles.telemetryValue, { color: isCritical ? '#FF1744' : themeText }]}
-              >
-                {currentRPM.toFixed(0)}
-              </Text>
-            </View>
-          </View>
+          <Canvas style={[styles.canvas, { width: DASH_WIDTH, height: 290 }]}>
+            {/* Top curve boundary line */}
+            <Path
+              path={topPath}
+              style="stroke"
+              strokeWidth={1.2}
+              color={isLight ? '#D5D5DD' : '#2A2A3A'}
+            />
 
-          {/* Temp */}
-          <View style={styles.telemetryCell}>
-            <Text style={[styles.widgetLabel, { color: themeSubText }]}>TEMP</Text>
-            <View style={styles.widgetRow}>
-              <MaterialCommunityIcons
-                name="thermometer"
-                size={22}
-                color={tempFet >= settings.temp_fet_warning ? '#FFD600' : (isLight ? '#555' : '#A0A0C0')}
-              />
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={[
-                  styles.telemetryValue,
-                  {
-                    color:
-                      tempFet >= settings.temp_fet_danger
-                        ? '#FF3D5A'
-                        : tempFet >= settings.temp_fet_warning
-                        ? '#FFD600'
-                        : themeText,
-                  },
-                ]}
-              >
-                {tempFet.toFixed(0)}
-                <Text style={styles.widgetUnit}>°C</Text>
-              </Text>
-            </View>
-            {renderSegmentedProgressBar(activeTempBlocks, 10, true)}
-          </View>
+            {/* Bottom curve boundary line */}
+            <Path
+              path={bottomPath}
+              style="stroke"
+              strokeWidth={1.2}
+              color={isLight ? '#D5D5DD' : '#2A2A3A'}
+            />
 
-          {/* Trip */}
-          <View style={styles.telemetryCell}>
-            <Text style={[styles.widgetLabel, { color: themeSubText }]}>
-              {lang === 'es' ? 'VIAJE' : 'TRIP'}
-            </Text>
-            <View style={styles.widgetRow}>
-              <MaterialCommunityIcons
-                name="map-marker-distance"
-                size={22}
-                color={isLight ? '#555' : '#A0A0C0'}
-              />
-              <Text 
-                numberOfLines={1} 
-                adjustsFontSizeToFit 
-                style={[styles.telemetryValue, { color: themeText }]}
-              >
-                {displayTrip.toFixed(1)}
-                <Text style={styles.widgetUnit}> {speedUnit === 'mph' ? 'mi' : 'km'}</Text>
-              </Text>
-            </View>
-          </View>
-        </View>
-      </View>
+            {/* Segmented Grid sweep */}
+            {segments.map((seg, idx) => {
+              const isActive = connectionState === 'connected' && rpmProgress >= seg.p;
+              const color = isActive
+                ? seg.p >= 0.86
+                  ? '#FF1744'
+                  : '#6C63FF'
+                : isLight
+                  ? '#E5E5ED'
+                  : '#161622';
 
-      {/* Central battery indicator bar, centered above bottom grid */}
-      {renderCenterBatteryBar()}
+              // Uniform thickness/strokeWidth
+              const strokeWidth = 6;
 
-      {/* 4. Bottom Grid Telemetry Cards (configurable 3-9 indicators, 3 per row) */}
-      <View style={styles.bottomGrid}>
-        {indicators.map((indicator, idx) => (
-          <View key={`gt3-grid-${idx}`} style={[styles.gridCell, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
-            <Text style={[styles.gridLabel, { color: themeSubText }]}>{indicator.label}</Text>
+              return (
+                <Line
+                  key={`seg-${idx}`}
+                  p1={{ x: seg.x1, y: seg.y1 }}
+                  p2={{ x: seg.x2, y: seg.y2 }}
+                  color={color}
+                  strokeWidth={strokeWidth}
+                  style="stroke"
+                />
+              );
+            })}
+          </Canvas>
+
+          {/* Dynamic sliding pointer overlay */}
+          {connectionState === 'connected' && (
+            <Animated.View style={[styles.pointerIndicator, pointerStyle]} />
+          )}
+
+          {/* Center Speed Display */}
+          <View style={styles.centerSpeedContainer}>
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              style={[styles.gridValue, { color: indicator.color }]}
+              style={[styles.speedText, { color: themeText }]}
             >
-              {indicator.value}
-              {!!indicator.unit && <Text style={styles.gridUnit}> {indicator.unit}</Text>}
+              {speedStr}
+            </Text>
+            <Text style={[styles.speedUnitText, { color: themeSubText }]}>
+              {speedUnit.toUpperCase()}
             </Text>
           </View>
-        ))}
+
+          {/* Symmetric 2x2 Telemetry Grid below HUD line */}
+          <View style={styles.telemetryGrid}>
+            {/* Range */}
+            <View style={styles.telemetryCell}>
+              <Text style={[styles.widgetLabel, { color: themeSubText }]}>
+                {lang === 'es' ? 'RANGO' : 'RANGE'}
+              </Text>
+              <View style={styles.widgetRow}>
+                <MaterialCommunityIcons
+                  name="gas-station"
+                  size={22}
+                  color={isBatteryLow ? '#FF3D5A' : isLight ? '#555' : '#A0A0C0'}
+                />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[styles.telemetryValue, { color: isBatteryLow ? '#FF3D5A' : themeText }]}
+                >
+                  {displayRemainingRange !== null ? `${displayRemainingRange.toFixed(0)}` : '---'}
+                  <Text style={styles.widgetUnit}>
+                    {' '}
+                    {displayRemainingRange !== null ? (speedUnit === 'mph' ? 'mi' : 'km') : ''}
+                  </Text>
+                </Text>
+              </View>
+            </View>
+
+            {/* RPM */}
+            <View style={styles.telemetryCell}>
+              <Text style={[styles.widgetLabel, { color: themeSubText }]}>RPM</Text>
+              <View style={styles.widgetRow}>
+                <MaterialCommunityIcons
+                  name="speedometer"
+                  size={22}
+                  color={isCritical ? '#FF1744' : isLight ? '#555' : '#A0A0C0'}
+                />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[styles.telemetryValue, { color: isCritical ? '#FF1744' : themeText }]}
+                >
+                  {currentRPM.toFixed(0)}
+                </Text>
+              </View>
+            </View>
+
+            {/* Temp */}
+            <View style={styles.telemetryCell}>
+              <Text style={[styles.widgetLabel, { color: themeSubText }]}>TEMP</Text>
+              <View style={styles.widgetRow}>
+                <MaterialCommunityIcons
+                  name="thermometer"
+                  size={22}
+                  color={
+                    tempFet >= settings.temp_fet_warning ? '#FFD600' : isLight ? '#555' : '#A0A0C0'
+                  }
+                />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[
+                    styles.telemetryValue,
+                    {
+                      color:
+                        tempFet >= settings.temp_fet_danger
+                          ? '#FF3D5A'
+                          : tempFet >= settings.temp_fet_warning
+                            ? '#FFD600'
+                            : themeText,
+                    },
+                  ]}
+                >
+                  {tempFet.toFixed(0)}
+                  <Text style={styles.widgetUnit}>°C</Text>
+                </Text>
+              </View>
+              {renderSegmentedProgressBar(activeTempBlocks, 10, true)}
+            </View>
+
+            {/* Trip */}
+            <View style={styles.telemetryCell}>
+              <Text style={[styles.widgetLabel, { color: themeSubText }]}>
+                {lang === 'es' ? 'VIAJE' : 'TRIP'}
+              </Text>
+              <View style={styles.widgetRow}>
+                <MaterialCommunityIcons
+                  name="map-marker-distance"
+                  size={22}
+                  color={isLight ? '#555' : '#A0A0C0'}
+                />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[styles.telemetryValue, { color: themeText }]}
+                >
+                  {displayTrip.toFixed(1)}
+                  <Text style={styles.widgetUnit}> {speedUnit === 'mph' ? 'mi' : 'km'}</Text>
+                </Text>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* Central battery indicator bar, centered above bottom grid */}
+        {renderCenterBatteryBar()}
+
+        {/* 4. Bottom Grid Telemetry Cards (configurable 3-9 indicators, 3 per row) */}
+        <View style={styles.bottomGrid}>
+          {indicators.map((indicator, idx) => (
+            <View
+              key={`gt3-grid-${idx}`}
+              style={[styles.gridCell, { backgroundColor: themeCardBg, borderColor: themeBorder }]}
+            >
+              <Text style={[styles.gridLabel, { color: themeSubText }]}>{indicator.label}</Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[styles.gridValue, { color: indicator.color }]}
+              >
+                {indicator.value}
+                {!!indicator.unit && <Text style={styles.gridUnit}> {indicator.unit}</Text>}
+              </Text>
+            </View>
+          ))}
+        </View>
       </View>
-    </View>
-  );
-});
+    );
+  },
+);
 
 Gt3DashboardView.displayName = 'Gt3DashboardView';
 
@@ -791,4 +805,3 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
 });
-

@@ -44,14 +44,9 @@ export class ErrorBoundary extends Component<Props, State> {
           <MaterialCommunityIcons name="alert-decagram" size={56} color="#FF3D5A" />
           <Text style={styles.title}>Something Went Wrong</Text>
           <Text style={styles.message}>
-            {this.props.fallbackMessage ||
-              'An unexpected error occurred. Please restart the app.'}
+            {this.props.fallbackMessage || 'An unexpected error occurred. Please restart the app.'}
           </Text>
-          {this.state.error && (
-            <Text style={styles.errorDetail}>
-              {this.state.error.message}
-            </Text>
-          )}
+          {this.state.error && <Text style={styles.errorDetail}>{this.state.error.message}</Text>}
           <Pressable style={styles.resetButton} onPress={this.handleReset}>
             <Text style={styles.resetText}>TRY AGAIN</Text>
           </Pressable>

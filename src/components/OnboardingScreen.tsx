@@ -47,11 +47,16 @@ export const OnboardingScreen = ({ onDismiss }: OnboardingScreenProps) => {
         {/* Welcome Title */}
         <Text style={styles.title}>WELCOME TO BITDRIVE</Text>
         <Text style={styles.subtitle}>
-          For accurate speed, distance, battery range and safety alerts, configure your vehicle specs before your first ride.
+          For accurate speed, distance, battery range and safety alerts, configure your vehicle
+          specs before your first ride.
         </Text>
 
         {/* Settings explanation cards */}
-        <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          style={styles.scrollArea}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
           {SETTINGS_SECTIONS.map((section, idx) => (
             <View key={idx} style={styles.card}>
               <View style={styles.cardIconRow}>
@@ -69,9 +74,7 @@ export const OnboardingScreen = ({ onDismiss }: OnboardingScreenProps) => {
             <Text style={styles.primaryBtnText}>GET STARTED</Text>
           </Pressable>
           <Pressable style={styles.secondaryBtn} onPress={onDismiss}>
-            <Text style={styles.secondaryBtnText}>
-              I'll configure later — go to Dashboard
-            </Text>
+            <Text style={styles.secondaryBtnText}>I'll configure later — go to Dashboard</Text>
           </Pressable>
         </View>
       </View>

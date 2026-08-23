@@ -23,7 +23,7 @@ const PulsingDot = ({ color }: { color: string }) => {
           duration: 1000,
           useNativeDriver: true,
         }),
-      ])
+      ]),
     ).start();
   }, [pulseAnim]);
 
@@ -96,7 +96,7 @@ export const ConnectionStatusPill = () => {
       style={({ pressed }) => [
         styles.container,
         { backgroundColor: details.bg, borderColor: `${details.color}22` },
-        pressed && { opacity: 0.7 }
+        pressed && { opacity: 0.7 },
       ]}
     >
       {connectionState === 'connected' || connectionState === 'connecting' ? (

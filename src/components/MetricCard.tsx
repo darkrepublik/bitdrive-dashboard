@@ -4,7 +4,12 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, Modal, Dimensions } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { CartesianChart, Line } from 'victory-native';
 import { useVescStore } from '../store/useVescStore';
 import * as Haptics from 'expo-haptics';
@@ -41,21 +46,23 @@ const MetricCardComponent: React.FC<MetricCardProps> = ({
   const [modalVisible, setModalVisible] = useState(false);
   const activeEscId = useVescStore((state) => state.activeEscId);
   const connectionState = useVescStore((state) => state.connectionState);
-  
+
   // Retrieve history buffer from store
-  const rawHistory = useVescStore((state) => state.history[activeEscId]?.[metricKey]) || [];
-  
+  const history = useVescStore((state) => state.history[activeEscId]);
+  const metricHistory = history?.[metricKey];
+
   // Scale down history size for plotting (from 1200 down to 60 points, 1 point per second)
   const chartData = React.useMemo(() => {
+    const rawHistory = metricHistory || [];
     if (rawHistory.length === 0) return [];
-    
+
     const step = Math.max(1, Math.floor(rawHistory.length / 60));
     const dataPoints: { x: number; y: number }[] = [];
     for (let i = 0; i < rawHistory.length; i += step) {
       dataPoints.push({ x: dataPoints.length, y: rawHistory[i] || 0 });
     }
     return dataPoints;
-  }, [rawHistory]);
+  }, [metricHistory]);
 
   // Spring animation for card press scaling
   const scale = useSharedValue(1);
@@ -103,7 +110,12 @@ const MetricCardComponent: React.FC<MetricCardProps> = ({
         <Animated.View style={[styles.card, animatedStyle]}>
           <View style={styles.header}>
             <View style={styles.labelContainer}>
-              <MaterialCommunityIcons name={icon as any} size={13} color={statusColor} style={styles.icon} />
+              <MaterialCommunityIcons
+                name={icon as any}
+                size={13}
+                color={statusColor}
+                style={styles.icon}
+              />
               <Text style={styles.label}>{label}</Text>
             </View>
             <View style={[styles.dot, { backgroundColor: statusColor }]} />
@@ -135,7 +147,7 @@ const MetricCardComponent: React.FC<MetricCardProps> = ({
       >
         <View style={styles.modalOverlay}>
           <Pressable style={styles.dismissArea} onPress={() => setModalVisible(false)} />
-          
+
           <View style={styles.sheetContainer}>
             <View style={styles.sheetHeader}>
               <View style={styles.sheetIndicator} />
@@ -146,18 +158,8 @@ const MetricCardComponent: React.FC<MetricCardProps> = ({
             <View style={styles.chartWrapper}>
               {chartData.length > 0 ? (
                 <View style={{ width: SCREEN_WIDTH - 48, height: 180, padding: 10 }}>
-                  <CartesianChart
-                    data={chartData}
-                    xKey="x"
-                    yKeys={["y"]}
-                  >
-                    {({ points }) => (
-                      <Line
-                        points={points.y}
-                        color={iconColor}
-                        strokeWidth={2.5}
-                      />
-                    )}
+                  <CartesianChart data={chartData} xKey="x" yKeys={['y']}>
+                    {({ points }) => <Line points={points.y} color={iconColor} strokeWidth={2.5} />}
                   </CartesianChart>
                 </View>
               ) : (
@@ -168,18 +170,24 @@ const MetricCardComponent: React.FC<MetricCardProps> = ({
             <View style={styles.sheetInfoRow}>
               <View style={styles.sheetInfoBox}>
                 <Text style={styles.infoLabel}>CURRENT</Text>
-                <Text style={[styles.infoVal, { color: statusColor }]}>{displayVal} {unit}</Text>
+                <Text style={[styles.infoVal, { color: statusColor }]}>
+                  {displayVal} {unit}
+                </Text>
               </View>
               {warningThreshold && (
                 <View style={styles.sheetInfoBox}>
                   <Text style={styles.infoLabel}>WARNING LIMIT</Text>
-                  <Text style={styles.infoVal}>{warningThreshold} {unit}</Text>
+                  <Text style={styles.infoVal}>
+                    {warningThreshold} {unit}
+                  </Text>
                 </View>
               )}
               {dangerThreshold && (
                 <View style={styles.sheetInfoBox}>
                   <Text style={styles.infoLabel}>DANGER LIMIT</Text>
-                  <Text style={styles.infoVal}>{dangerThreshold} {unit}</Text>
+                  <Text style={styles.infoVal}>
+                    {dangerThreshold} {unit}
+                  </Text>
                 </View>
               )}
             </View>

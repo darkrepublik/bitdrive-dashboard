@@ -13,7 +13,7 @@ interface BitDriveNativeInterface {
     voltage: string,
     batteryPct: string,
     tempFet: string,
-    connected: boolean
+    connected: boolean,
   ): void;
 }
 
@@ -23,8 +23,7 @@ const noop: BitDriveNativeInterface = {
   updateWidgetData() {},
 };
 
-const BitDriveNative: BitDriveNativeInterface =
-  NativeModules.BitDriveNative || noop;
+const BitDriveNative: BitDriveNativeInterface = NativeModules.BitDriveNative || noop;
 
 if (NativeModules.BitDriveNative) {
   console.log('[BitDriveNative] Native module loaded');

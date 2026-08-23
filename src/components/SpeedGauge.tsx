@@ -21,9 +21,9 @@ export const SpeedGauge = () => {
     erpm,
     settings.motor_poles,
     settings.gear_ratio,
-    settings.wheel_diameter_mm
+    settings.wheel_diameter_mm,
   );
-  
+
   const isMph = settings.speed_unit === 'mph';
   const displaySpeed = isMph ? kmToMi(rawSpeedKmh) : rawSpeedKmh;
   const speed = connectionState === 'connected' ? parseFloat(displaySpeed.toFixed(1)) : 0;
@@ -42,7 +42,7 @@ export const SpeedGauge = () => {
       stiffness: 120,
       damping: 20,
     });
-  }, [speed, maxSpeedValue]);
+  }, [speed, maxSpeedValue, progress]);
 
   // Center coordinate of the circular gauge arc
   const cX = 130;
@@ -51,7 +51,11 @@ export const SpeedGauge = () => {
 
   // Create the arc path
   const arcPath = Skia.Path.Make();
-  arcPath.addArc({ x: cX - radius, y: cY - radius, width: radius * 2, height: radius * 2 }, 180, 180);
+  arcPath.addArc(
+    { x: cX - radius, y: cY - radius, width: radius * 2, height: radius * 2 },
+    180,
+    180,
+  );
 
   const labelRadius = radius - 20;
 
@@ -60,13 +64,7 @@ export const SpeedGauge = () => {
       <View style={styles.gaugeWrapper}>
         <Canvas style={styles.canvas}>
           {/* Background Track */}
-          <Path
-            path={arcPath}
-            style="stroke"
-            strokeWidth={10}
-            color="#1E1E2C"
-            strokeCap="round"
-          />
+          <Path path={arcPath} style="stroke" strokeWidth={10} color="#1E1E2C" strokeCap="round" />
           {/* Foreground Colored Fill */}
           <Path
             path={arcPath}
@@ -107,11 +105,9 @@ export const SpeedGauge = () => {
                     top: tickYStart,
                     width: 2,
                     height: 8,
-                    backgroundColor: speed >= tickVal && connectionState === 'connected' ? '#00D4FF' : '#3A3A4E',
-                    transform: [
-                      { rotate: `${90 - angleDeg}deg` },
-                      { translateY: 4 },
-                    ],
+                    backgroundColor:
+                      speed >= tickVal && connectionState === 'connected' ? '#00D4FF' : '#3A3A4E',
+                    transform: [{ rotate: `${90 - angleDeg}deg` }, { translateY: 4 }],
                   },
                 ]}
               />
@@ -122,7 +118,8 @@ export const SpeedGauge = () => {
                   {
                     left: tx - 15,
                     top: ty - 7,
-                    color: speed >= tickVal && connectionState === 'connected' ? '#F0F0FF' : '#555577',
+                    color:
+                      speed >= tickVal && connectionState === 'connected' ? '#F0F0FF' : '#555577',
                   },
                 ]}
               >

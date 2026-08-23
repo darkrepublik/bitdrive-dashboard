@@ -18,28 +18,23 @@ export function erpmToKmh(
   erpm: number,
   motorPoles: number,
   gearRatio: number,
-  wheelDiameterMm: number
+  wheelDiameterMm: number,
 ): number {
   return Math.abs(
-    (erpm / (motorPoles / 2)) *
-      (60 / gearRatio) *
-      ((wheelDiameterMm * Math.PI) / 1000.0) /
-      1000.0
+    ((erpm / (motorPoles / 2)) * (60 / gearRatio) * ((wheelDiameterMm * Math.PI) / 1000.0)) /
+      1000.0,
   );
 }
 
 /**
  * Converts ERPM to speed using full settings object.
  */
-export function erpmToSpeed(
-  erpm: number,
-  settings: VescSettings
-): number {
+export function erpmToSpeed(erpm: number, settings: VescSettings): number {
   const kmh = erpmToKmh(
     erpm,
     settings.motor_poles,
     settings.gear_ratio,
-    settings.wheel_diameter_mm
+    settings.wheel_diameter_mm,
   );
   return kmh * (settings.speed_unit === 'mph' ? KM_TO_MI : 1.0);
 }
@@ -52,11 +47,9 @@ export function kmhToErpm(
   kmh: number,
   motorPoles: number,
   gearRatio: number,
-  wheelDiameterMm: number
+  wheelDiameterMm: number,
 ): number {
-  return Math.round(
-    (kmh * motorPoles * gearRatio * 1000000) / (120 * wheelDiameterMm * Math.PI)
-  );
+  return Math.round((kmh * motorPoles * gearRatio * 1000000) / (120 * wheelDiameterMm * Math.PI));
 }
 
 /**
@@ -81,7 +74,7 @@ export function getSpeedTicks(unit: 'kmh' | 'mph'): number[] {
 export function estimateConsumptionRateWhPerKm(
   rollingHistory: HistorySnapshot[],
   sessionDistanceKm: number,
-  wattHours: number
+  wattHours: number,
 ): number {
   if (rollingHistory && rollingHistory.length >= 2) {
     const first = rollingHistory[0];
@@ -89,11 +82,17 @@ export function estimateConsumptionRateWhPerKm(
     const deltaWh = last.wattHours - first.wattHours;
     const deltaDist = last.distance - first.distance;
     if (deltaDist > 0.05) {
-      return Math.min(MAX_CONSUMPTION_WH_PER_KM, Math.max(MIN_CONSUMPTION_WH_PER_KM, deltaWh / deltaDist));
+      return Math.min(
+        MAX_CONSUMPTION_WH_PER_KM,
+        Math.max(MIN_CONSUMPTION_WH_PER_KM, deltaWh / deltaDist),
+      );
     }
   }
   if (sessionDistanceKm > 0.1 && wattHours > 0.5) {
-    return Math.min(MAX_CONSUMPTION_WH_PER_KM, Math.max(MIN_CONSUMPTION_WH_PER_KM, wattHours / sessionDistanceKm));
+    return Math.min(
+      MAX_CONSUMPTION_WH_PER_KM,
+      Math.max(MIN_CONSUMPTION_WH_PER_KM, wattHours / sessionDistanceKm),
+    );
   }
   return DEFAULT_CONSUMPTION_WH_PER_KM;
 }
@@ -107,10 +106,14 @@ export function calculateRemainingRangeKm(
   rollingHistory: HistorySnapshot[],
   sessionDistanceKm: number,
   wattHours: number,
-  remainingWh: number
+  remainingWh: number,
 ): number | null {
   if (sessionDistanceKm < 0.1) return null;
-  const consumptionRate = estimateConsumptionRateWhPerKm(rollingHistory, sessionDistanceKm, wattHours);
+  const consumptionRate = estimateConsumptionRateWhPerKm(
+    rollingHistory,
+    sessionDistanceKm,
+    wattHours,
+  );
   if (consumptionRate === DEFAULT_CONSUMPTION_WH_PER_KM) return null;
   return remainingWh / consumptionRate;
 }

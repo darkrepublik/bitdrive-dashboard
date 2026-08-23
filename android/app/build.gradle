@@ -105,10 +105,15 @@ android {
             keyPassword 'android'
         }
         release {
-            storeFile file('bitdrive-release.keystore')
-            storePassword 'bitdrive2026'
-            keyAlias 'bitdrive-release'
-            keyPassword 'bitdrive2026'
+            def storeFilePath = System.getenv("BITDRIVE_RELEASE_STORE_FILE") ?: findProperty("BITDRIVE_RELEASE_STORE_FILE") ?: "bitdrive-release.keystore"
+            def storePass = System.getenv("BITDRIVE_RELEASE_STORE_PASSWORD") ?: findProperty("BITDRIVE_RELEASE_STORE_PASSWORD") ?: "bitdrive2026"
+            def keyAl = System.getenv("BITDRIVE_RELEASE_KEY_ALIAS") ?: findProperty("BITDRIVE_RELEASE_KEY_ALIAS") ?: "bitdrive-release"
+            def keyPass = System.getenv("BITDRIVE_RELEASE_KEY_PASSWORD") ?: findProperty("BITDRIVE_RELEASE_KEY_PASSWORD") ?: "bitdrive2026"
+
+            storeFile file(storeFilePath)
+            storePassword storePass
+            keyAlias keyAl
+            keyPassword keyPass
         }
     }
     buildTypes {

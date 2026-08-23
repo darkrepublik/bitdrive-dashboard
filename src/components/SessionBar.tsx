@@ -30,10 +30,11 @@ export const SessionBar = () => {
   const convertedOdo = isMph ? kmToMi(odo) : odo;
   const displayDistance = convertedOdo.toFixed(2);
   const distanceUnit = isMph ? 'mi' : 'km';
-  
+
   const displayTime = connectionState === 'connected' ? formatTime(sessionDuration) : '00:00:00';
-  const displayAh = connectionState === 'connected' && values ? `${values.amp_hours.toFixed(3)}` : '0.000';
-  
+  const displayAh =
+    connectionState === 'connected' && values ? `${values.amp_hours.toFixed(3)}` : '0.000';
+
   const faultCode = connectionState === 'connected' && values ? values.fault_code : 0;
   const faultText = faultCode === 0 ? 'OK' : `ERR:${faultCode}`;
   const faultColor = faultCode === 0 ? '#00E676' : '#FF3D5A';
@@ -42,9 +43,12 @@ export const SessionBar = () => {
     <View style={styles.container}>
       <View style={styles.statBox}>
         <Text style={styles.label}>DISTANCE</Text>
-        <Text style={styles.value}>{displayDistance}<Text style={styles.unit}>{distanceUnit}</Text></Text>
+        <Text style={styles.value}>
+          {displayDistance}
+          <Text style={styles.unit}>{distanceUnit}</Text>
+        </Text>
       </View>
-      
+
       <View style={styles.separator} />
 
       <View style={styles.statBox}>
@@ -56,7 +60,10 @@ export const SessionBar = () => {
 
       <View style={styles.statBox}>
         <Text style={styles.label}>ENERGY</Text>
-        <Text style={styles.value}>{displayAh}<Text style={styles.unit}>Ah</Text></Text>
+        <Text style={styles.value}>
+          {displayAh}
+          <Text style={styles.unit}>Ah</Text>
+        </Text>
       </View>
 
       <View style={styles.separator} />

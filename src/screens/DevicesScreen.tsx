@@ -1,8 +1,19 @@
 // DevicesScreen.tsx
 // BLE scanning radar screen, listing nearby devices using FlashList, and providing multi-ESC link status.
 
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Pressable, Dimensions, Platform, PermissionsAndroid, Alert, FlatList, Animated } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  Dimensions,
+  Platform,
+  PermissionsAndroid,
+  Alert,
+  FlatList,
+  Animated,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -26,13 +37,16 @@ const requestBluetoothPermissions = async (): Promise<boolean> => {
       ]);
 
       return (
-        results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN] === PermissionsAndroid.RESULTS.GRANTED &&
-        results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT] === PermissionsAndroid.RESULTS.GRANTED &&
-        results[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] === PermissionsAndroid.RESULTS.GRANTED
+        results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN] ===
+          PermissionsAndroid.RESULTS.GRANTED &&
+        results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT] ===
+          PermissionsAndroid.RESULTS.GRANTED &&
+        results[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] ===
+          PermissionsAndroid.RESULTS.GRANTED
       );
     } else {
       const result = await PermissionsAndroid.request(
-        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
+        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
       );
       return result === PermissionsAndroid.RESULTS.GRANTED;
     }
@@ -54,7 +68,7 @@ const RadarRipple = ({ delay }: { delay: number }) => {
           duration: 2500,
           useNativeDriver: true,
         }),
-      ])
+      ]),
     );
     animation.start();
     return () => animation.stop();
@@ -108,9 +122,9 @@ export const DevicesScreen = () => {
   const polledEscIds = useVescStore((state) => state.polledEscIds);
 
   const isLight = settings.theme === 'light';
-  const isAmoled = !isLight && (settings.amoled_mode === true);
-  const themeBg = isLight ? '#FFFFFF' : (isAmoled ? '#000000' : '#0A0A0F');
-  const themeBorder = isLight ? '#E2E2EC' : (isAmoled ? '#111116' : '#1C1C27');
+  const isAmoled = !isLight && settings.amoled_mode === true;
+  const themeBg = isLight ? '#FFFFFF' : isAmoled ? '#000000' : '#0A0A0F';
+  const themeBorder = isLight ? '#E2E2EC' : isAmoled ? '#111116' : '#1C1C27';
 
   const language = settings.language || 'en';
   const t = TRANSLATIONS[language];
@@ -120,6 +134,53 @@ export const DevicesScreen = () => {
   const [isMockSwitch, setIsMockSwitch] = useState(VescBLE.isMockMode);
   const [lastDeviceName, setLastDeviceName] = useState<string | null>(null);
   const [lastDeviceId, setLastDeviceId] = useState<string | null>(null);
+
+  const handleConnect = useCallback(
+    async (device: { id: string; name: string }) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      const hasPermission = await requestBluetoothPermissions();
+      if (!hasPermission) {
+        Alert.alert(
+          t.permissionsRequired || 'Permissions Required',
+          t.permissionsRequiredDescConnect ||
+            'Bluetooth connect permission is required to link with your VESC.',
+        );
+        setConnectionState('error');
+        return;
+      }
+
+      const state = await VescBLE.getBluetoothState();
+      if (state !== 'PoweredOn') {
+        Alert.alert(
+          t.bluetoothRequired || 'Bluetooth Required',
+          t.bluetoothRequiredDesc || 'Please turn on Bluetooth to scan for VESC controllers.',
+        );
+        setConnectionState('error');
+        return;
+      }
+
+      setConnectionState('connecting');
+      try {
+        await VescBLE.connect(device.id);
+      } catch (e: any) {
+        console.error('[BLE CONNECT ERROR]', e);
+        setConnectionState('error');
+        Alert.alert(
+          'Connection Failed',
+          e?.message || 'An error occurred while connecting to the VESC Bluetooth module.',
+        );
+      }
+    },
+    [
+      setConnectionState,
+      t.bluetoothRequired,
+      t.bluetoothRequiredDesc,
+      t.permissionsRequired,
+      t.permissionsRequiredDescConnect,
+    ],
+  );
+
+  const autoConnectLastDevice = settings.auto_connect_last_device;
 
   // Load last connected device from storage on mount
   useEffect(() => {
@@ -131,7 +192,7 @@ export const DevicesScreen = () => {
           setLastDeviceName(name);
 
           if (
-            settings.auto_connect_last_device &&
+            autoConnectLastDevice &&
             connectionState === 'disconnected' &&
             !VescBLE.isMockMode &&
             id &&
@@ -146,7 +207,7 @@ export const DevicesScreen = () => {
         } catch {}
       }
     });
-  }, []);
+  }, [autoConnectLastDevice, connectionState, handleConnect]);
 
   // Subscribe to VescBLE connection transitions
   useEffect(() => {
@@ -209,7 +270,7 @@ export const DevicesScreen = () => {
     return () => {
       VescBLE.stopPolling();
     };
-  }, []);
+  }, [setConnectionState]);
 
   const startScan = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -217,7 +278,8 @@ export const DevicesScreen = () => {
     if (!hasPermission) {
       Alert.alert(
         t.permissionsRequired || 'Permissions Required',
-        t.permissionsRequiredDesc || 'Bluetooth and Location permissions are required to scan for and connect to VESC controllers.'
+        t.permissionsRequiredDesc ||
+          'Bluetooth and Location permissions are required to scan for and connect to VESC controllers.',
       );
       return;
     }
@@ -226,7 +288,7 @@ export const DevicesScreen = () => {
     if (state !== 'PoweredOn') {
       Alert.alert(
         t.bluetoothRequired || 'Bluetooth Required',
-        t.bluetoothRequiredDesc || 'Please turn on Bluetooth to scan for VESC controllers.'
+        t.bluetoothRequiredDesc || 'Please turn on Bluetooth to scan for VESC controllers.',
       );
       setIsScanning(false);
       return;
@@ -236,7 +298,7 @@ export const DevicesScreen = () => {
     setIsScanning(true);
 
     const subscription = VescBLE.scan().subscribe((devices) => {
-      const vescOnly = devices.filter(d => d.isVesc);
+      const vescOnly = devices.filter((d) => d.isVesc);
       setDeviceList(vescOnly);
     });
 
@@ -251,41 +313,6 @@ export const DevicesScreen = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setIsScanning(false);
     VescBLE.stopPolling(); // just safety
-  };
-
-  const handleConnect = async (device: { id: string; name: string }) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const hasPermission = await requestBluetoothPermissions();
-    if (!hasPermission) {
-      Alert.alert(
-        t.permissionsRequired || 'Permissions Required',
-        t.permissionsRequiredDescConnect || 'Bluetooth connect permission is required to link with your VESC.'
-      );
-      setConnectionState('error');
-      return;
-    }
-
-    const state = await VescBLE.getBluetoothState();
-    if (state !== 'PoweredOn') {
-      Alert.alert(
-        t.bluetoothRequired || 'Bluetooth Required',
-        t.bluetoothRequiredDesc || 'Please turn on Bluetooth to scan for VESC controllers.'
-      );
-      setConnectionState('error');
-      return;
-    }
-
-    setConnectionState('connecting');
-    try {
-      await VescBLE.connect(device.id);
-    } catch (e: any) {
-      console.error('[BLE CONNECT ERROR]', e);
-      setConnectionState('error');
-      Alert.alert(
-        'Connection Failed',
-        e?.message || 'An error occurred while connecting to the VESC Bluetooth module.'
-      );
-    }
   };
 
   const handleDisconnect = () => {
@@ -337,12 +364,18 @@ export const DevicesScreen = () => {
       {/* Last connected device — Quick Connect strip */}
       {lastDeviceId && !lastDeviceId.startsWith('MOCK-') && connectionState !== 'connected' && (
         <Pressable
-          style={[styles.quickConnectBar, { borderColor: themeBorder, backgroundColor: isLight ? '#F5F5FA' : '#0D0D1A' }]}
+          style={[
+            styles.quickConnectBar,
+            { borderColor: themeBorder, backgroundColor: isLight ? '#F5F5FA' : '#0D0D1A' },
+          ]}
           onPress={() => handleConnect({ id: lastDeviceId, name: lastDeviceName || 'VESC' })}
         >
           <MaterialCommunityIcons name="history" size={14} color="#6C63FF" />
           <Text style={[styles.quickConnectText, { color: isLight ? '#333344' : '#A0A0C0' }]}>
-            Quick connect: <Text style={{ color: '#6C63FF', fontWeight: '800' }}>{lastDeviceName || lastDeviceId}</Text>
+            Quick connect:{' '}
+            <Text style={{ color: '#6C63FF', fontWeight: '800' }}>
+              {lastDeviceName || lastDeviceId}
+            </Text>
           </Text>
           <MaterialCommunityIcons name="chevron-right" size={16} color="#6C63FF" />
         </Pressable>
@@ -364,7 +397,7 @@ export const DevicesScreen = () => {
               <Text style={styles.connectedName}>
                 {VescBLE.isMockMode
                   ? 'MOCK-VESC-DUAL-PRO'
-                  : (VescBLE.getConnectedDeviceName() || lastDeviceName || 'VESC UART ADAPTER')}
+                  : VescBLE.getConnectedDeviceName() || lastDeviceName || 'VESC UART ADAPTER'}
               </Text>
             </View>
             <Pressable style={styles.disconnectBtn} onPress={handleDisconnect}>
@@ -375,7 +408,9 @@ export const DevicesScreen = () => {
           {/* Dual ESC link monitor */}
           <View style={styles.multiEscHeader}>
             <MaterialCommunityIcons name="lan" size={14} color="#6C63FF" />
-            <Text style={styles.multiEscTitle}>CAN-BUS LINK STATUS ({polledEscIds.length > 1 ? 'MULTI ESC' : 'SINGLE ESC'})</Text>
+            <Text style={styles.multiEscTitle}>
+              CAN-BUS LINK STATUS ({polledEscIds.length > 1 ? 'MULTI ESC' : 'SINGLE ESC'})
+            </Text>
           </View>
 
           <View style={styles.escStatusRow}>
@@ -390,22 +425,25 @@ export const DevicesScreen = () => {
                 <Pressable
                   key={escId}
                   onPress={() => setActiveEscId(escId)}
-                  style={[
-                    styles.escStatusBox,
-                    isActive && { borderColor: activeColor },
-                  ]}
+                  style={[styles.escStatusBox, isActive && { borderColor: activeColor }]}
                 >
                   <View style={styles.escBoxHeader}>
                     <Text style={styles.escBoxId}>{label}</Text>
-                    {isActive && <View style={[styles.activeIndicator, { backgroundColor: activeColor }]} />}
+                    {isActive && (
+                      <View style={[styles.activeIndicator, { backgroundColor: activeColor }]} />
+                    )}
                   </View>
                   <View style={styles.escValueRow}>
                     <Text style={styles.escValueLabel}>TEMP FET</Text>
-                    <Text style={styles.escValueText}>{escValues ? `${escValues.temp_fet.toFixed(1)}°C` : '--'}</Text>
+                    <Text style={styles.escValueText}>
+                      {escValues ? `${escValues.temp_fet.toFixed(1)}°C` : '--'}
+                    </Text>
                   </View>
                   <View style={styles.escValueRow}>
                     <Text style={styles.escValueLabel}>CURRENT</Text>
-                    <Text style={styles.escValueText}>{escValues ? `${escValues.current_motor.toFixed(1)}A` : '--'}</Text>
+                    <Text style={styles.escValueText}>
+                      {escValues ? `${escValues.current_motor.toFixed(1)}A` : '--'}
+                    </Text>
                   </View>
                 </Pressable>
               );
@@ -437,12 +475,14 @@ export const DevicesScreen = () => {
         <Text style={styles.sectionTitle}>
           {connectionState === 'connected' ? 'MONITORED DEVICES' : t.discoveredDevices}
         </Text>
-        
+
         {connectionState !== 'connected' && deviceList.length === 0 ? (
           <View style={styles.emptyContainer}>
             <MaterialCommunityIcons name="bluetooth-audio" size={34} color="#2A2A3A" />
             <Text style={styles.emptyText}>
-              {isScanning ? 'Searching VESC controllers nearby...' : 'Bluetooth idle. Start search to locate VESC.'}
+              {isScanning
+                ? 'Searching VESC controllers nearby...'
+                : 'Bluetooth idle. Start search to locate VESC.'}
             </Text>
           </View>
         ) : (
@@ -467,7 +507,10 @@ export const DevicesScreen = () => {
                   {renderSignalStrength(item.rssi)}
                   <Pressable
                     disabled={connectionState === 'connecting'}
-                    style={[styles.connectBtn, connectionState === 'connecting' && styles.connectingBtn]}
+                    style={[
+                      styles.connectBtn,
+                      connectionState === 'connecting' && styles.connectingBtn,
+                    ]}
                     onPress={() => handleConnect(item)}
                   >
                     <Text style={styles.connectBtnText}>

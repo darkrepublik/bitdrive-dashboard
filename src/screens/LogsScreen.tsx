@@ -2,7 +2,16 @@
 // Two-tab panel displaying real-time victory charts of the active session and history of saved CSV logs.
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, Dimensions, FlatList } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  ScrollView,
+  Dimensions,
+  FlatList,
+  Alert,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { CartesianChart, Line } from 'victory-native';
@@ -43,7 +52,7 @@ export const LogsScreen = () => {
   useFocusEffect(
     useCallback(() => {
       loadHistory();
-    }, [loadHistory])
+    }, [loadHistory]),
   );
 
   // Reload history when recording stops (manual or auto-stop)
@@ -65,12 +74,12 @@ export const LogsScreen = () => {
     if (isRecording) {
       const sessionId = await SessionLogger.stopRecording();
       if (sessionId) {
-        alert(t.sessionSaved);
+        Alert.alert('', t.sessionSaved);
         loadHistory();
       }
     } else {
       if (connectionState !== 'connected') {
-        alert(t.cannotRecordNoConnection);
+        Alert.alert('', t.cannotRecordNoConnection);
         return;
       }
       SessionLogger.startRecording();
@@ -101,21 +110,38 @@ export const LogsScreen = () => {
 
   // Prepare downsampled telemetry histories
   const isLight = settings.theme === 'light';
-  const isAmoled = !isLight && (settings.amoled_mode === true);
-  const themeBg = isLight ? '#FFFFFF' : (isAmoled ? '#000000' : '#0A0A0F');
-  const themeCardBg = isLight ? '#F5F5FA' : (isAmoled ? '#050508' : '#13131A');
-  const themeBorder = isLight ? '#E2E2EC' : (isAmoled ? '#111116' : '#1C1C27');
+  const isAmoled = !isLight && settings.amoled_mode === true;
+  const themeBg = isLight ? '#FFFFFF' : isAmoled ? '#000000' : '#0A0A0F';
+  const themeCardBg = isLight ? '#F5F5FA' : isAmoled ? '#050508' : '#13131A';
+  const themeBorder = isLight ? '#E2E2EC' : isAmoled ? '#111116' : '#1C1C27';
 
   const isMph = settings.speed_unit === 'mph';
-  const rawSpeedData = escHistory?.speed || [];
-  const convertedSpeedData = useMemo(
-    () => (isMph ? rawSpeedData.map((val) => kmToMi(val)) : rawSpeedData),
-    [isMph, rawSpeedData],
+  const speedHistory = escHistory?.speed;
+  const currentHistory = escHistory?.current;
+  const tempHistory = escHistory?.temp;
+  const voltageHistory = escHistory?.voltage;
+
+  const convertedSpeedData = useMemo(() => {
+    const raw = speedHistory || [];
+    return isMph ? raw.map((val) => kmToMi(val)) : raw;
+  }, [isMph, speedHistory]);
+
+  const speedData = useMemo(
+    () => getDownsampledData(convertedSpeedData),
+    [convertedSpeedData, getDownsampledData],
   );
-  const speedData = useMemo(() => getDownsampledData(convertedSpeedData), [convertedSpeedData, getDownsampledData]);
-  const currentData = useMemo(() => getDownsampledData(escHistory?.current || []), [escHistory?.current, getDownsampledData]);
-  const tempData = useMemo(() => getDownsampledData(escHistory?.temp || []), [escHistory?.temp, getDownsampledData]);
-  const voltageData = useMemo(() => getDownsampledData(escHistory?.voltage || []), [escHistory?.voltage, getDownsampledData]);
+  const currentData = useMemo(
+    () => getDownsampledData(currentHistory || []),
+    [currentHistory, getDownsampledData],
+  );
+  const tempData = useMemo(
+    () => getDownsampledData(tempHistory || []),
+    [tempHistory, getDownsampledData],
+  );
+  const voltageData = useMemo(
+    () => getDownsampledData(voltageHistory || []),
+    [voltageHistory, getDownsampledData],
+  );
 
   // Format session durations
   const formatSecs = (sec: number) => {
@@ -154,22 +180,17 @@ export const LogsScreen = () => {
       {activeSubTab === 'current' ? (
         /* Real-Time Session Graphs Panel */
         <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
-          
           {/* Recording Controller Header Card */}
           <View style={styles.recordCard}>
             <View style={styles.recordCardDetails}>
               <View style={styles.recordPulseContainer}>
-                {isRecording && (
-                  <View style={styles.pulseIndicator} />
-                )}
+                {isRecording && <View style={styles.pulseIndicator} />}
                 <Text style={styles.recordTitle}>
                   {isRecording ? t.recordingActive : t.recordingInactive}
                 </Text>
               </View>
               <Text style={styles.recordSubtitle}>
-                {isRecording
-                  ? t.recordingDescActive
-                  : t.recordingDescInactive}
+                {isRecording ? t.recordingDescActive : t.recordingDescInactive}
               </Text>
             </View>
             <Pressable
@@ -189,23 +210,23 @@ export const LogsScreen = () => {
           {connectionState !== 'connected' ? (
             <View style={styles.noConnectionContainer}>
               <MaterialCommunityIcons name="chart-bell-curve" size={48} color="#2A2A3A" />
-              <Text style={styles.noConnectionText}>
-                {t.noConnectionLogs}
-              </Text>
+              <Text style={styles.noConnectionText}>{t.noConnectionLogs}</Text>
             </View>
           ) : (
             <View style={styles.chartsStack}>
               {/* Chart 1: Speed */}
               <View style={styles.chartBox}>
                 <View style={styles.chartLabelRow}>
-                  <Text style={[styles.chartLabelText, { color: '#6C63FF' }]}>{t.speedTitle} ({isMph ? 'MPH' : 'KM/H'})</Text>
-                  <Text style={styles.chartMaxText}>{t.limit}: {isMph ? '30 mph' : '50 km/h'}</Text>
+                  <Text style={[styles.chartLabelText, { color: '#6C63FF' }]}>
+                    {t.speedTitle} ({isMph ? 'MPH' : 'KM/H'})
+                  </Text>
+                  <Text style={styles.chartMaxText}>
+                    {t.limit}: {isMph ? '30 mph' : '50 km/h'}
+                  </Text>
                 </View>
                 <View style={{ width: SCREEN_WIDTH - 32, height: 80, padding: 5 }}>
-                  <CartesianChart data={speedData} xKey="x" yKeys={["y"]}>
-                    {({ points }) => (
-                      <Line points={points.y} color="#6C63FF" strokeWidth={2} />
-                    )}
+                  <CartesianChart data={speedData} xKey="x" yKeys={['y']}>
+                    {({ points }) => <Line points={points.y} color="#6C63FF" strokeWidth={2} />}
                   </CartesianChart>
                 </View>
               </View>
@@ -213,14 +234,16 @@ export const LogsScreen = () => {
               {/* Chart 2: Motor Current */}
               <View style={styles.chartBox}>
                 <View style={styles.chartLabelRow}>
-                  <Text style={[styles.chartLabelText, { color: '#00D4FF' }]}>{t.motorCurrentTitle}</Text>
-                  <Text style={styles.chartMaxText}>{t.limit}: {settings.current_warning} A</Text>
+                  <Text style={[styles.chartLabelText, { color: '#00D4FF' }]}>
+                    {t.motorCurrentTitle}
+                  </Text>
+                  <Text style={styles.chartMaxText}>
+                    {t.limit}: {settings.current_warning} A
+                  </Text>
                 </View>
                 <View style={{ width: SCREEN_WIDTH - 32, height: 80, padding: 5 }}>
-                  <CartesianChart data={currentData} xKey="x" yKeys={["y"]}>
-                    {({ points }) => (
-                      <Line points={points.y} color="#00D4FF" strokeWidth={2} />
-                    )}
+                  <CartesianChart data={currentData} xKey="x" yKeys={['y']}>
+                    {({ points }) => <Line points={points.y} color="#00D4FF" strokeWidth={2} />}
                   </CartesianChart>
                 </View>
               </View>
@@ -228,14 +251,16 @@ export const LogsScreen = () => {
               {/* Chart 3: Temperature FET */}
               <View style={styles.chartBox}>
                 <View style={styles.chartLabelRow}>
-                  <Text style={[styles.chartLabelText, { color: '#FFB300' }]}>{t.fetTempTitle}</Text>
-                  <Text style={styles.chartMaxText}>{t.warn}: {settings.temp_fet_warning} °C</Text>
+                  <Text style={[styles.chartLabelText, { color: '#FFB300' }]}>
+                    {t.fetTempTitle}
+                  </Text>
+                  <Text style={styles.chartMaxText}>
+                    {t.warn}: {settings.temp_fet_warning} °C
+                  </Text>
                 </View>
                 <View style={{ width: SCREEN_WIDTH - 32, height: 80, padding: 5 }}>
-                  <CartesianChart data={tempData} xKey="x" yKeys={["y"]}>
-                    {({ points }) => (
-                      <Line points={points.y} color="#FFB300" strokeWidth={2} />
-                    )}
+                  <CartesianChart data={tempData} xKey="x" yKeys={['y']}>
+                    {({ points }) => <Line points={points.y} color="#FFB300" strokeWidth={2} />}
                   </CartesianChart>
                 </View>
               </View>
@@ -243,14 +268,18 @@ export const LogsScreen = () => {
               {/* Chart 4: Voltage */}
               <View style={styles.chartBox}>
                 <View style={styles.chartLabelRow}>
-                  <Text style={[styles.chartLabelText, { color: '#00E676' }]}>{t.batteryVoltageTitle}</Text>
-                  <Text style={styles.chartMaxText}>{t.min}: {(settings.voltage_danger_per_cell * (settings.battery_cells || 12)).toFixed(1)} V</Text>
+                  <Text style={[styles.chartLabelText, { color: '#00E676' }]}>
+                    {t.batteryVoltageTitle}
+                  </Text>
+                  <Text style={styles.chartMaxText}>
+                    {t.min}:{' '}
+                    {(settings.voltage_danger_per_cell * (settings.battery_cells || 12)).toFixed(1)}{' '}
+                    V
+                  </Text>
                 </View>
                 <View style={{ width: SCREEN_WIDTH - 32, height: 80, padding: 5 }}>
-                  <CartesianChart data={voltageData} xKey="x" yKeys={["y"]}>
-                    {({ points }) => (
-                      <Line points={points.y} color="#00E676" strokeWidth={2} />
-                    )}
+                  <CartesianChart data={voltageData} xKey="x" yKeys={['y']}>
+                    {({ points }) => <Line points={points.y} color="#00E676" strokeWidth={2} />}
                   </CartesianChart>
                 </View>
               </View>
@@ -263,12 +292,10 @@ export const LogsScreen = () => {
           {historyList.length === 0 ? (
             <View style={styles.emptyHistoryContainer}>
               <MaterialCommunityIcons name="history" size={42} color="#2A2A3A" />
-              <Text style={styles.emptyHistoryText}>
-                {t.noSavedLogs}
-              </Text>
+              <Text style={styles.emptyHistoryText}>{t.noSavedLogs}</Text>
             </View>
           ) : (
-              <FlatList
+            <FlatList
               data={historyList}
               keyExtractor={(item: SessionRecord) => item.id}
               contentContainerStyle={{ padding: 15 }}
@@ -299,7 +326,9 @@ export const LogsScreen = () => {
                   <View style={styles.historyActionRow}>
                     <Pressable style={styles.actionBtn} onPress={() => handleExport(item)}>
                       <MaterialCommunityIcons name="share-variant" size={14} color="#6C63FF" />
-                      <Text style={[styles.actionBtnText, { color: '#6C63FF' }]}>{t.exportCsv}</Text>
+                      <Text style={[styles.actionBtnText, { color: '#6C63FF' }]}>
+                        {t.exportCsv}
+                      </Text>
                     </Pressable>
 
                     <Pressable

@@ -17,7 +17,13 @@ import { BitDriveLogo } from '../components/BitDriveLogo';
 import { Gt3DashboardView } from '../components/Gt3DashboardView';
 import { TRANSLATIONS } from '../utils/translations';
 import { erpmToKmh, calculateRemainingRangeKm } from '../utils/speedCalculator';
-import { calculateBatteryPercentage, calculatePackEnergyWh, kmToMi, whPerKmToWhPerMi, DASHBOARD_INDICATOR_IDS } from '../utils/constants';
+import {
+  calculateBatteryPercentage,
+  calculatePackEnergyWh,
+  kmToMi,
+  whPerKmToWhPerMi,
+  DASHBOARD_INDICATOR_IDS,
+} from '../utils/constants';
 
 // Uniform pixel size for every bottom-grid indicator value so digits line up consistently
 const GRID_PIXEL_SIZE = 4;
@@ -31,7 +37,7 @@ const BITMAPS: Record<string, number[][]> = {
     [1, 0, 0, 0, 1],
     [1, 0, 0, 0, 1],
     [1, 0, 0, 0, 1],
-    [1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1],
   ],
   '1': [
     [0, 0, 1, 0, 0],
@@ -40,7 +46,7 @@ const BITMAPS: Record<string, number[][]> = {
     [0, 0, 1, 0, 0],
     [0, 0, 1, 0, 0],
     [0, 0, 1, 0, 0],
-    [0, 1, 1, 1, 0]
+    [0, 1, 1, 1, 0],
   ],
   '2': [
     [1, 1, 1, 1, 1],
@@ -49,7 +55,7 @@ const BITMAPS: Record<string, number[][]> = {
     [1, 1, 1, 1, 1],
     [1, 0, 0, 0, 0],
     [1, 0, 0, 0, 0],
-    [1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1],
   ],
   '3': [
     [1, 1, 1, 1, 1],
@@ -58,7 +64,7 @@ const BITMAPS: Record<string, number[][]> = {
     [1, 1, 1, 1, 1],
     [0, 0, 0, 0, 1],
     [0, 0, 0, 0, 1],
-    [1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1],
   ],
   '4': [
     [1, 0, 0, 0, 1],
@@ -67,7 +73,7 @@ const BITMAPS: Record<string, number[][]> = {
     [1, 1, 1, 1, 1],
     [0, 0, 0, 0, 1],
     [0, 0, 0, 0, 1],
-    [0, 0, 0, 0, 1]
+    [0, 0, 0, 0, 1],
   ],
   '5': [
     [1, 1, 1, 1, 1],
@@ -76,7 +82,7 @@ const BITMAPS: Record<string, number[][]> = {
     [1, 1, 1, 1, 1],
     [0, 0, 0, 0, 1],
     [0, 0, 0, 0, 1],
-    [1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1],
   ],
   '6': [
     [1, 1, 1, 1, 1],
@@ -85,7 +91,7 @@ const BITMAPS: Record<string, number[][]> = {
     [1, 1, 1, 1, 1],
     [1, 0, 0, 0, 1],
     [1, 0, 0, 0, 1],
-    [1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1],
   ],
   '7': [
     [1, 1, 1, 1, 1],
@@ -94,7 +100,7 @@ const BITMAPS: Record<string, number[][]> = {
     [0, 0, 0, 0, 1],
     [0, 0, 0, 0, 1],
     [0, 0, 0, 0, 1],
-    [0, 0, 0, 0, 1]
+    [0, 0, 0, 0, 1],
   ],
   '8': [
     [1, 1, 1, 1, 1],
@@ -103,7 +109,7 @@ const BITMAPS: Record<string, number[][]> = {
     [1, 1, 1, 1, 1],
     [1, 0, 0, 0, 1],
     [1, 0, 0, 0, 1],
-    [1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1],
   ],
   '9': [
     [1, 1, 1, 1, 1],
@@ -112,7 +118,7 @@ const BITMAPS: Record<string, number[][]> = {
     [1, 1, 1, 1, 1],
     [0, 0, 0, 0, 1],
     [0, 0, 0, 0, 1],
-    [1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1],
   ],
   '-': [
     [0, 0, 0, 0, 0],
@@ -121,7 +127,7 @@ const BITMAPS: Record<string, number[][]> = {
     [1, 1, 1, 1, 1],
     [0, 0, 0, 0, 0],
     [0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0]
+    [0, 0, 0, 0, 0],
   ],
   '.': [
     [0, 0],
@@ -130,7 +136,7 @@ const BITMAPS: Record<string, number[][]> = {
     [0, 0],
     [0, 0],
     [0, 0],
-    [1, 1]
+    [1, 1],
   ],
   ':': [
     [0, 0],
@@ -139,7 +145,7 @@ const BITMAPS: Record<string, number[][]> = {
     [0, 0],
     [0, 0],
     [0, 1],
-    [0, 0]
+    [0, 0],
   ],
   ' ': [
     [0, 0, 0],
@@ -148,8 +154,8 @@ const BITMAPS: Record<string, number[][]> = {
     [0, 0, 0],
     [0, 0, 0],
     [0, 0, 0],
-    [0, 0, 0]
-  ]
+    [0, 0, 0],
+  ],
 };
 
 interface PixelTextProps {
@@ -162,41 +168,41 @@ interface PixelTextProps {
 // Renders string characters as sharp, pixelated square grids
 const PixelText = ({ text, pixelSize = 4, color = '#FFFFFF', gap = 0.5 }: PixelTextProps) => {
   const chars = text.split('');
-  
+
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
       {chars.map((char, charIdx) => {
         const bitmap = BITMAPS[char] || BITMAPS[' '];
         const rows = bitmap.length;
         const cols = bitmap[0].length;
-        
+
         return (
-          <View 
-            key={`char-${charIdx}`} 
-            style={{ 
-              width: cols * pixelSize, 
+          <View
+            key={`char-${charIdx}`}
+            style={{
+              width: cols * pixelSize,
               height: rows * pixelSize,
-              marginRight: charIdx < chars.length - 1 ? gap * pixelSize : 0
+              marginRight: charIdx < chars.length - 1 ? gap * pixelSize : 0,
             }}
           >
             {bitmap.map((row, rowIdx) => (
-              <View 
-                key={`row-${rowIdx}`} 
-                style={{ 
-                  flexDirection: 'row', 
-                  position: 'absolute', 
-                  top: rowIdx * pixelSize, 
-                  left: 0 
+              <View
+                key={`row-${rowIdx}`}
+                style={{
+                  flexDirection: 'row',
+                  position: 'absolute',
+                  top: rowIdx * pixelSize,
+                  left: 0,
                 }}
               >
                 {row.map((pixel, colIdx) => (
-                  <View 
-                    key={`col-${colIdx}`} 
-                    style={{ 
-                      width: pixelSize, 
-                      height: pixelSize, 
-                      backgroundColor: pixel === 1 ? color : 'transparent' 
-                    }} 
+                  <View
+                    key={`col-${colIdx}`}
+                    style={{
+                      width: pixelSize,
+                      height: pixelSize,
+                      backgroundColor: pixel === 1 ? color : 'transparent',
+                    }}
                   />
                 ))}
               </View>
@@ -234,11 +240,11 @@ export const DashboardScreen = () => {
 
   // Dynamic theme colors (AMOLED = pure black backgrounds)
   const isLight = settings.theme === 'light';
-  const isAmoled = !isLight && (settings.amoled_mode === true);
+  const isAmoled = !isLight && settings.amoled_mode === true;
   const themeBg = isLight ? '#FFFFFF' : '#000000';
   const themeSubText = isLight ? '#555566' : '#888899';
-  const themeBorder = isLight ? '#E2E2EC' : (isAmoled ? '#111116' : '#111116');
-  const themeCardBg = isLight ? '#F5F5FA' : (isAmoled ? '#000000' : '#05050A');
+  const themeBorder = isLight ? '#E2E2EC' : isAmoled ? '#111116' : '#111116';
+  const themeCardBg = isLight ? '#F5F5FA' : isAmoled ? '#000000' : '#05050A';
   const themeUnitText = isLight ? '#444455' : '#8888AA';
 
   // Translation helpers
@@ -255,15 +261,21 @@ export const DashboardScreen = () => {
     erpm,
     settings.motor_poles,
     settings.gear_ratio,
-    settings.wheel_diameter_mm
+    settings.wheel_diameter_mm,
   );
   const isMph = settings.speed_unit === 'mph';
   const speedVal = settings.use_gps_speed
-    ? (isMph ? kmToMi(gpsSpeedKmh) : gpsSpeedKmh)
-    : (connectionState === 'connected' ? (isMph ? kmToMi(rawSpeedKmh) : rawSpeedKmh) : 0);
+    ? isMph
+      ? kmToMi(gpsSpeedKmh)
+      : gpsSpeedKmh
+    : connectionState === 'connected'
+      ? isMph
+        ? kmToMi(rawSpeedKmh)
+        : rawSpeedKmh
+      : 0;
 
   // Real-time energy consumption (Wh/km or Wh/mi)
-  const whPerKm = sessionDistance > 0.02 ? (wattHours / sessionDistance) : 0;
+  const whPerKm = sessionDistance > 0.02 ? wattHours / sessionDistance : 0;
   const displayEnergy = isMph ? whPerKmToWhPerMi(whPerKm) : whPerKm;
 
   // Peak Kilowatts calculation
@@ -277,7 +289,7 @@ export const DashboardScreen = () => {
     const hours = Math.floor(totalSecs / 3600);
     const minutes = Math.floor((totalSecs % 3600) / 60);
     const seconds = totalSecs % 60;
-    
+
     if (hours > 0) {
       return `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
     }
@@ -285,7 +297,10 @@ export const DashboardScreen = () => {
   };
 
   // ERPM & Duty Cycle Color Logic
-  const dutyCyclePct = connectionState === 'connected' && values ? Math.min(100, Math.max(0, Math.abs(values.duty_now) * 100)) : 0;
+  const dutyCyclePct =
+    connectionState === 'connected' && values
+      ? Math.min(100, Math.max(0, Math.abs(values.duty_now) * 100))
+      : 0;
   const getLoadColor = (pct: number, isLightMode: boolean) => {
     if (isLightMode) {
       if (pct > 80) return '#D50000'; // Red
@@ -308,13 +323,19 @@ export const DashboardScreen = () => {
   const totalPackWh = calculatePackEnergyWh(
     settings.battery_cells || 12,
     settings.battery_cells_parallel || 4,
-    settings.cell_capacity_ah || 4.0
+    settings.cell_capacity_ah || 4.0,
   );
   const remainingWh = totalPackWh * (batteryPct / 100.0);
 
   // Remaining range, based on the 5-minute rolling (or whole-session) consumption rate
-  const remainingRangeKm = calculateRemainingRangeKm(rollingHistory5Min, sessionDistance, wattHours, remainingWh);
-  const displayRemainingRange = remainingRangeKm !== null ? (isMph ? kmToMi(remainingRangeKm) : remainingRangeKm) : null;
+  const remainingRangeKm = calculateRemainingRangeKm(
+    rollingHistory5Min,
+    sessionDistance,
+    wattHours,
+    remainingWh,
+  );
+  const displayRemainingRange =
+    remainingRangeKm !== null ? (isMph ? kmToMi(remainingRangeKm) : remainingRangeKm) : null;
 
   // Top speed display (converted from km/h stored in store)
   const displayTopSpeed = isMph ? kmToMi(sessionTopSpeed) : sessionTopSpeed;
@@ -322,7 +343,7 @@ export const DashboardScreen = () => {
   // Render Horizontal segmented battery bar matching the photo layout
   const renderHorizontalBattery = () => {
     const activeBlocks = Math.ceil(batteryPct / 10);
-    
+
     // Color spectrum matching the physical screen from full (left) to empty (right)
     const colors = [
       '#00E676', // Green
@@ -343,10 +364,10 @@ export const DashboardScreen = () => {
           const blockIndex = idx + 1;
           // Lit from left to right (green/full side to red/empty side)
           const isLit = blockIndex <= activeBlocks && connectionState === 'connected';
-          
+
           // Style unlit blocks with very dim colors instead of bright outlines
-          const blockBg = isLit ? color : (isLight ? '#F5F5FA' : '#12121A');
-          const blockBorder = isLit ? color : (isLight ? '#D8D8E5' : '#22222E');
+          const blockBg = isLit ? color : isLight ? '#F5F5FA' : '#12121A';
+          const blockBorder = isLit ? color : isLight ? '#D8D8E5' : '#22222E';
 
           return (
             <View
@@ -356,7 +377,7 @@ export const DashboardScreen = () => {
                 {
                   backgroundColor: blockBg,
                   borderColor: blockBorder,
-                }
+                },
               ]}
             />
           );
@@ -369,44 +390,116 @@ export const DashboardScreen = () => {
   const valueTextColor = isLight ? '#000000' : '#FFFFFF';
   const peakPowerColor = isLight ? '#008B00' : '#00E676'; // Dark green vs neon green
 
-  const tempColor = values?.temp_fet && values.temp_fet >= settings.temp_fet_danger
-    ? '#FF3D5A'
-    : (values?.temp_fet && values.temp_fet >= settings.temp_fet_warning ? '#FFB300' : valueTextColor);
+  const tempColor =
+    values?.temp_fet && values.temp_fet >= settings.temp_fet_danger
+      ? '#FF3D5A'
+      : values?.temp_fet && values.temp_fet >= settings.temp_fet_warning
+        ? '#FFB300'
+        : valueTextColor;
 
   // Compact "X.XK"/"XXK" format for Peak Power, keeping the value short with the "K" unit
-  const formatPeakPower = (kw: number): string => (kw < 10 ? kw.toFixed(1) : Math.round(kw).toString());
+  const formatPeakPower = (kw: number): string =>
+    kw < 10 ? kw.toFixed(1) : Math.round(kw).toString();
 
   // All selectable bottom-grid indicators, keyed by id (see DASHBOARD_INDICATOR_IDS)
-  const motorTempColor = values?.temp_motor && values.temp_motor >= settings.temp_motor_danger
-    ? '#FF3D5A'
-    : (values?.temp_motor && values.temp_motor >= settings.temp_motor_warning ? '#FFB300' : valueTextColor);
+  const motorTempColor =
+    values?.temp_motor && values.temp_motor >= settings.temp_motor_danger
+      ? '#FF3D5A'
+      : values?.temp_motor && values.temp_motor >= settings.temp_motor_warning
+        ? '#FFB300'
+        : valueTextColor;
 
-  const ALL_INDICATOR_DEFS: Record<string, { label: string; value: string; unit: string; color: string }> = {
-    battery_v: { label: t.batteryV, value: connectionState === 'connected' ? voltage.toFixed(1) : '0.0', unit: 'V', color: valueTextColor },
-    top_speed: { label: t.topSpeed, value: connectionState === 'connected' ? displayTopSpeed.toFixed(0) : '0', unit: isMph ? 'mph' : 'kph', color: speedColor },
-    peak_power: { label: t.peakPower, value: connectionState === 'connected' ? formatPeakPower(topKw) : '0.0', unit: 'K', color: peakPowerColor },
+  const ALL_INDICATOR_DEFS: Record<
+    string,
+    { label: string; value: string; unit: string; color: string }
+  > = {
+    battery_v: {
+      label: t.batteryV,
+      value: connectionState === 'connected' ? voltage.toFixed(1) : '0.0',
+      unit: 'V',
+      color: valueTextColor,
+    },
+    top_speed: {
+      label: t.topSpeed,
+      value: connectionState === 'connected' ? displayTopSpeed.toFixed(0) : '0',
+      unit: isMph ? 'mph' : 'kph',
+      color: speedColor,
+    },
+    peak_power: {
+      label: t.peakPower,
+      value: connectionState === 'connected' ? formatPeakPower(topKw) : '0.0',
+      unit: 'K',
+      color: peakPowerColor,
+    },
     erpm: { label: 'ERPM', value: erpmStr, unit: '', color: erpmColor },
-    duty_cycle: { label: t.dutyCycle, value: connectionState === 'connected' ? dutyCyclePct.toFixed(0) : '0', unit: '%', color: erpmColor },
-    battery_a: { label: t.batteryAmps, value: connectionState === 'connected' ? (values?.current_input || 0).toFixed(1) : '0.0', unit: 'A', color: valueTextColor },
-    motor_a: { label: t.motorAmps, value: connectionState === 'connected' ? (values?.current_motor || 0).toFixed(1) : '0.0', unit: 'A', color: valueTextColor },
-    range: { label: t.rangeRemaining, value: connectionState === 'connected' ? (displayRemainingRange !== null ? displayRemainingRange.toFixed(1) : '---') : '0.0', unit: isMph ? t.rangeUnitMi : t.rangeUnitKm, color: valueTextColor },
-    esc_temp: { label: t.escTemp, value: connectionState === 'connected' ? (values?.temp_fet || 0).toFixed(1) : '0.0', unit: '°C', color: tempColor },
-    motor_temp: { label: t.motorTempIndicator, value: connectionState === 'connected' ? (values?.temp_motor || 0).toFixed(1) : '0.0', unit: '°C', color: motorTempColor },
-    efficiency: { label: t.efficiency, value: connectionState === 'connected' ? displayEnergy.toFixed(1) : '0.0', unit: `Wh/${isMph ? 'mi' : 'km'}`, color: valueTextColor },
+    duty_cycle: {
+      label: t.dutyCycle,
+      value: connectionState === 'connected' ? dutyCyclePct.toFixed(0) : '0',
+      unit: '%',
+      color: erpmColor,
+    },
+    battery_a: {
+      label: t.batteryAmps,
+      value: connectionState === 'connected' ? (values?.current_input || 0).toFixed(1) : '0.0',
+      unit: 'A',
+      color: valueTextColor,
+    },
+    motor_a: {
+      label: t.motorAmps,
+      value: connectionState === 'connected' ? (values?.current_motor || 0).toFixed(1) : '0.0',
+      unit: 'A',
+      color: valueTextColor,
+    },
+    range: {
+      label: t.rangeRemaining,
+      value:
+        connectionState === 'connected'
+          ? displayRemainingRange !== null
+            ? displayRemainingRange.toFixed(1)
+            : '---'
+          : '0.0',
+      unit: isMph ? t.rangeUnitMi : t.rangeUnitKm,
+      color: valueTextColor,
+    },
+    esc_temp: {
+      label: t.escTemp,
+      value: connectionState === 'connected' ? (values?.temp_fet || 0).toFixed(1) : '0.0',
+      unit: '°C',
+      color: tempColor,
+    },
+    motor_temp: {
+      label: t.motorTempIndicator,
+      value: connectionState === 'connected' ? (values?.temp_motor || 0).toFixed(1) : '0.0',
+      unit: '°C',
+      color: motorTempColor,
+    },
+    efficiency: {
+      label: t.efficiency,
+      value: connectionState === 'connected' ? displayEnergy.toFixed(1) : '0.0',
+      unit: `Wh/${isMph ? 'mi' : 'km'}`,
+      color: valueTextColor,
+    },
     gforce: { label: t.gForce, value: gForce.toFixed(2), unit: 'G', color: valueTextColor },
-    battery_pct: { label: t.batteryPct, value: connectionState === 'connected' ? batteryPct.toFixed(0) : '0', unit: '%', color: valueTextColor },
+    battery_pct: {
+      label: t.batteryPct,
+      value: connectionState === 'connected' ? batteryPct.toFixed(0) : '0',
+      unit: '%',
+      color: valueTextColor,
+    },
   };
 
-  const enabledIndicatorIds = (settings.dashboard_indicators && settings.dashboard_indicators.length >= 3)
-    ? settings.dashboard_indicators.filter((id) => ALL_INDICATOR_DEFS[id])
-    : DASHBOARD_INDICATOR_IDS;
+  const enabledIndicatorIds =
+    settings.dashboard_indicators && settings.dashboard_indicators.length >= 3
+      ? settings.dashboard_indicators.filter((id) => ALL_INDICATOR_DEFS[id])
+      : DASHBOARD_INDICATOR_IDS;
   const indicators = enabledIndicatorIds.map((id) => ALL_INDICATOR_DEFS[id]).filter(Boolean);
   const indicatorRows: (typeof indicators)[] = [];
   for (let i = 0; i < indicators.length; i += 3) {
     indicatorRows.push(indicators.slice(i, i + 3));
   }
 
-  const speedStr = (settings.use_gps_speed || connectionState === 'connected') ? speedVal.toFixed(0) : '0';
+  const speedStr =
+    settings.use_gps_speed || connectionState === 'connected' ? speedVal.toFixed(0) : '0';
 
   // Dynamic pixel size calculation based on the speed box's actual measured size,
   // so the number fills all available space — including any freed up when fewer
@@ -423,9 +516,8 @@ export const DashboardScreen = () => {
   const pixelSizeByHeight = Math.floor(maxFontHeight / 7);
   const pixelSizeByWidth = Math.floor(maxFontWidth / fontWidthUnits);
 
-  const speedPixelSize = speedBoxSize.width === 0
-    ? 12
-    : Math.max(12, Math.min(pixelSizeByHeight, pixelSizeByWidth));
+  const speedPixelSize =
+    speedBoxSize.width === 0 ? 12 : Math.max(12, Math.min(pixelSizeByHeight, pixelSizeByWidth));
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: themeBg }]} edges={['top']}>
@@ -446,17 +538,30 @@ export const DashboardScreen = () => {
           <MaterialCommunityIcons name="alert" size={16} color="#FFFFFF" />
           <Text style={styles.gpsWarningText}>
             {gpsError === 'permission_denied'
-              ? (lang === 'es' ? 'Permiso GPS denegado. Actívalo en ajustes.' : 'GPS Permission denied. Enable in settings.')
-              : (lang === 'es' ? 'Ubicación desactivada. Activa el GPS del teléfono.' : 'Location disabled. Enable phone GPS.')}
+              ? lang === 'es'
+                ? 'Permiso GPS denegado. Actívalo en ajustes.'
+                : 'GPS Permission denied. Enable in settings.'
+              : lang === 'es'
+                ? 'Ubicación desactivada. Activa el GPS del teléfono.'
+                : 'Location disabled. Enable phone GPS.'}
           </Text>
         </View>
       )}
 
       {/* Embedded Touch Action Toolbar */}
-      <View style={[styles.embeddedToolbar, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
+      <View
+        style={[styles.embeddedToolbar, { backgroundColor: themeCardBg, borderColor: themeBorder }]}
+      >
         {/* Reset trip distance button */}
-        <Pressable 
-          style={({ pressed }) => [styles.toolbarButton, { backgroundColor: isLight ? '#FFFFFF' : '#11111E', borderColor: isLight ? '#E2E2EC' : '#26263A' }, pressed && styles.toolbarButtonPressed]}
+        <Pressable
+          style={({ pressed }) => [
+            styles.toolbarButton,
+            {
+              backgroundColor: isLight ? '#FFFFFF' : '#11111E',
+              borderColor: isLight ? '#E2E2EC' : '#26263A',
+            },
+            pressed && styles.toolbarButtonPressed,
+          ]}
           onPress={() => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
             useVescStore.getState().resetSession();
@@ -467,16 +572,29 @@ export const DashboardScreen = () => {
         </Pressable>
 
         {/* Dynamic unit switcher button */}
-        <Pressable 
-          style={({ pressed }) => [styles.toolbarButton, { backgroundColor: isLight ? '#FFFFFF' : '#11111E', borderColor: isLight ? '#E2E2EC' : '#26263A' }, pressed && styles.toolbarButtonPressed]}
+        <Pressable
+          style={({ pressed }) => [
+            styles.toolbarButton,
+            {
+              backgroundColor: isLight ? '#FFFFFF' : '#11111E',
+              borderColor: isLight ? '#E2E2EC' : '#26263A',
+            },
+            pressed && styles.toolbarButtonPressed,
+          ]}
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
             const newUnit = settings.speed_unit === 'kmh' ? 'mph' : 'kmh';
             useVescStore.getState().updateSettings({ speed_unit: newUnit });
           }}
         >
-          <MaterialCommunityIcons name="speedometer" size={14} color={isLight ? '#555566' : '#A0A0C0'} />
-          <Text style={[styles.toolbarButtonText, { color: isLight ? '#333344' : '#A0A0C0' }]}>{isMph ? 'MPH' : 'KM/H'}</Text>
+          <MaterialCommunityIcons
+            name="speedometer"
+            size={14}
+            color={isLight ? '#555566' : '#A0A0C0'}
+          />
+          <Text style={[styles.toolbarButtonText, { color: isLight ? '#333344' : '#A0A0C0' }]}>
+            {isMph ? 'MPH' : 'KM/H'}
+          </Text>
         </Pressable>
       </View>
 
@@ -504,7 +622,10 @@ export const DashboardScreen = () => {
       ) : (
         <View style={[styles.lcdDashboard, { backgroundColor: themeBg }]}>
           {/* Massive Speed Display Area */}
-          <View style={[styles.lcdSpeedBox, { backgroundColor: themeBg }]} onLayout={onSpeedBoxLayout}>
+          <View
+            style={[styles.lcdSpeedBox, { backgroundColor: themeBg }]}
+            onLayout={onSpeedBoxLayout}
+          >
             {/* Centered Speed numbers — grows to fill all available space */}
             <View style={styles.speedNumContainer}>
               <PixelText text={speedStr} pixelSize={speedPixelSize} color={speedColor} gap={0.5} />
@@ -524,7 +645,9 @@ export const DashboardScreen = () => {
               <View key={`grid-row-${rowIdx}`} style={styles.lcdGridRow}>
                 {row.map((indicator, colIdx) => (
                   <View key={`grid-cell-${rowIdx}-${colIdx}`} style={styles.lcdGridCell}>
-                    <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>{indicator.label}</Text>
+                    <Text style={[styles.lcdCellLabel, { color: themeSubText }]}>
+                      {indicator.label}
+                    </Text>
                     <View style={styles.pixelValRow}>
                       <PixelText
                         text={indicator.value}
@@ -533,7 +656,9 @@ export const DashboardScreen = () => {
                         gap={0.4}
                       />
                       {!!indicator.unit && (
-                        <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>{indicator.unit}</Text>
+                        <Text style={[styles.lcdCellUnit, { color: themeUnitText }]}>
+                          {indicator.unit}
+                        </Text>
                       )}
                     </View>
                   </View>
@@ -664,8 +789,8 @@ const styles = StyleSheet.create({
   lcdGridContainer: {
     backgroundColor: '#000000',
     marginTop: 2,
-    marginBottom: 8,        // slightly more margin at the bottom for clean separation from battery bar
-    rowGap: 16,             // tightly packed space between rows
+    marginBottom: 8, // slightly more margin at the bottom for clean separation from battery bar
+    rowGap: 16, // tightly packed space between rows
   },
   lcdGridRow: {
     flexDirection: 'row',

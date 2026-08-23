@@ -1,6 +1,7 @@
 // SessionLogger.ts
 // Handles recording, storing, listing, and exporting VESC riding sessions as CSV.
 
+import { Alert } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -142,7 +143,7 @@ class SessionLogger {
             values.rpm,
             storeState.settings.motor_poles,
             storeState.settings.gear_ratio,
-            storeState.settings.wheel_diameter_mm
+            storeState.settings.wheel_diameter_mm,
           );
 
       const power = values.v_in * values.current_input;
@@ -236,7 +237,9 @@ class SessionLogger {
         const logsDir = await this.getLogsDir();
         const fileUri = `${logsDir}${this.currentFilename}`;
         await FileSystem.writeAsStringAsync(fileUri, this.compileToCSV());
-        console.log(`[LOGGER] Checkpoint CSV written: ${fileUri} (${this.currentLogs.length} rows)`);
+        console.log(
+          `[LOGGER] Checkpoint CSV written: ${fileUri} (${this.currentLogs.length} rows)`,
+        );
       } catch (e) {
         console.error('[LOGGER] Error writing checkpoint CSV:', e);
       }
@@ -302,7 +305,7 @@ class SessionLogger {
       'MOSFET 1 Temp (C)',
       'MOSFET 2 Temp (C)',
       'MOSFET 3 Temp (C)',
-      'G-Force'
+      'G-Force',
     ];
 
     // Append a full set of raw VESC columns per polled ESC (multi-CAN setups)
@@ -340,7 +343,7 @@ class SessionLogger {
 
     const csvRows = [headers.join(',')];
 
-    this.currentLogs.forEach(row => {
+    this.currentLogs.forEach((row) => {
       const line: (number | string)[] = [
         row.timestamp,
         row.speedKmh,
@@ -368,7 +371,7 @@ class SessionLogger {
         row.tempMos1,
         row.tempMos2,
         row.tempMos3,
-        row.gForce
+        row.gForce,
       ];
 
       this.polledEscIds.forEach((escId) => {
@@ -407,24 +410,24 @@ class SessionLogger {
     try {
       const fileInfo = await FileSystem.getInfoAsync(fileUri);
       if (!fileInfo.exists) {
-        alert('Session CSV file not found. The file may have been deleted.');
+        Alert.alert('Error', 'Session CSV file not found. The file may have been deleted.');
         return;
       }
 
       const available = await isAvailableAsync();
       if (!available) {
-        alert('Sharing is not supported on this operating system/device.');
+        Alert.alert('Error', 'Sharing is not supported on this operating system/device.');
         return;
       }
 
       await shareAsync(fileUri, {
         mimeType: 'text/csv',
         dialogTitle: `Export Session ${record.date}`,
-        UTI: 'public.comma-separated-values-text'
+        UTI: 'public.comma-separated-values-text',
       });
     } catch (e: any) {
       console.error('[LOGGER] Failed to export CSV:', e);
-      alert(`Export error: ${e.message}`);
+      Alert.alert('Error', `Export error: ${e.message}`);
     }
   }
 
@@ -433,13 +436,13 @@ class SessionLogger {
    */
   public async deleteSession(sessionId: string): Promise<void> {
     const history = await this.getHistory();
-    const index = history.findIndex(r => r.id === sessionId);
+    const index = history.findIndex((r) => r.id === sessionId);
 
     if (index !== -1) {
       const record = history[index];
       const logsDir = await this.getLogsDir();
       const fileUri = `${logsDir}${record.filename}`;
-      
+
       try {
         await FileSystem.deleteAsync(fileUri, { idempotent: true });
         console.log(`[LOGGER] Session file deleted: ${fileUri}`);

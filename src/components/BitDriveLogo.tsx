@@ -36,16 +36,13 @@ export const BitDriveLogo = ({ theme = 'dark' }: BitDriveLogoProps) => {
           </Text>
         ))}
       </View>
-      
+
       {/* Bottom Segmented Dashboard Tag */}
       <View style={styles.squaresRow}>
         {DASHBOARD_LETTERS.map((letter, idx) => (
           <View
             key={`logo-sq-${idx}`}
-            style={[
-              styles.square,
-              { backgroundColor: LOGO_COLORS[idx] }
-            ]}
+            style={[styles.square, { backgroundColor: LOGO_COLORS[idx] }]}
           >
             <Text style={styles.squareText}>{letter}</Text>
           </View>

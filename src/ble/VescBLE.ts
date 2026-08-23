@@ -2,7 +2,14 @@
 // Handles BLE scanning, connections, packet reassembly, polling, and mock telemetry.
 
 import { BleManager, Device, Subscription } from 'react-native-ble-plx';
-import { decode, buildGetValues, buildForwardCan, buildPingCan, parseGetValues, VescValues } from './VescPacket';
+import {
+  decode,
+  buildGetValues,
+  buildForwardCan,
+  buildPingCan,
+  parseGetValues,
+  VescValues,
+} from './VescPacket';
 import { useVescStore } from '../store/useVescStore';
 import BitDriveNative from '../native/BitDriveNative';
 
@@ -74,7 +81,11 @@ function bytesToBase64(bytes: Uint8Array): string {
     const c3 = isNaN(b2) ? 64 : ((b2 & 15) << 2) | (isNaN(b3) ? 0 : b3 >> 6);
     const c4 = isNaN(b3) ? 64 : b3 & 63;
 
-    result += BASE64_CHARS[c1] + BASE64_CHARS[c2] + (c3 === 64 ? '=' : BASE64_CHARS[c3]) + (c4 === 64 ? '=' : BASE64_CHARS[c4]);
+    result +=
+      BASE64_CHARS[c1] +
+      BASE64_CHARS[c2] +
+      (c3 === 64 ? '=' : BASE64_CHARS[c3]) +
+      (c4 === 64 ? '=' : BASE64_CHARS[c4]);
   }
 
   return result;
@@ -112,7 +123,10 @@ class VescBLEManager {
   // Callbacks
   public onValues: (escId: number, values: VescValues) => void = () => {};
   public onFault: (escId: number, faultCode: number) => void = () => {};
-  public onConnectionChange: (state: 'connected' | 'disconnected' | 'error', isReconnect?: boolean) => void = () => {};
+  public onConnectionChange: (
+    state: 'connected' | 'disconnected' | 'error',
+    isReconnect?: boolean,
+  ) => void = () => {};
   public onCanScanResults: (canIds: number[]) => void = () => {};
 
   // Mock telemetry internal states for riding simulator
@@ -128,7 +142,10 @@ class VescBLEManager {
     try {
       this.manager = new BleManager();
     } catch (e) {
-      console.warn('BLE Manager could not be initialized (likely in a simulator). Defaulting to Mock Mode.', e);
+      console.warn(
+        'BLE Manager could not be initialized (likely in a simulator). Defaulting to Mock Mode.',
+        e,
+      );
       this.isMockMode = true;
     }
   }
@@ -155,18 +172,18 @@ class VescBLEManager {
     return {
       subscribe: (observer: (value: BleDevice[]) => void) => {
         const foundDevicesMap = new Map<string, BleDevice>();
-        
+
         if (this.isMockMode || !this.manager) {
           // Mock scanning
           console.log('[BLE] Starting Mock Scan...');
           this.isScanning = true;
-          
+
           const mockDevices: BleDevice[] = [
             { id: 'MOCK-VESC-01', name: 'VESC Dual Pro Max', rssi: -58, isVesc: true },
             { id: 'MOCK-VESC-02', name: 'Flipsky VESC 6.6', rssi: -72, isVesc: true },
             { id: 'MOCK-REMOTE-01', name: 'VX2 Remote Screen', rssi: -85, isVesc: false },
             { id: 'MOCK-BIKE-01', name: 'Super73 Electric Bike', rssi: -64, isVesc: true },
-            { id: 'MOCK-OTHER-01', name: 'AirPods Pro', rssi: -90, isVesc: false }
+            { id: 'MOCK-OTHER-01', name: 'AirPods Pro', rssi: -90, isVesc: false },
           ];
 
           let tick = 0;
@@ -175,9 +192,9 @@ class VescBLEManager {
             // Slowly reveal devices to simulate scanning radar
             const currentList = mockDevices.slice(0, Math.min(tick, mockDevices.length));
             // Add some RSSI variation
-            const listWithRssiJitter = currentList.map(dev => ({
+            const listWithRssiJitter = currentList.map((dev) => ({
               ...dev,
-              rssi: dev.rssi + Math.floor(Math.random() * 5) - 2
+              rssi: dev.rssi + Math.floor(Math.random() * 5) - 2,
             }));
             observer(listWithRssiJitter);
           }, 800);
@@ -187,7 +204,7 @@ class VescBLEManager {
               console.log('[BLE] Stopping Mock Scan');
               clearInterval(interval);
               this.isScanning = false;
-            }
+            },
           };
         }
 
@@ -210,31 +227,32 @@ class VescBLEManager {
 
               if (device) {
                 const name = device.name || device.localName || 'Unknown Device';
-                
+
                 const VESC_SERVICE_UUID = '69400001-ccf9-e7c1-c757-f1267dd021e8';
                 const NORDIC_SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
                 const HM10_SERVICE_UUID = '0000ffe0-0000-1000-8000-00805f9b34fb';
 
-                const serviceUUIDs = (device.serviceUUIDs || []).map(uuid => uuid.toLowerCase());
-                const isVesc = serviceUUIDs.includes(VESC_SERVICE_UUID) ||
-                               serviceUUIDs.includes(NORDIC_SERVICE_UUID) ||
-                               serviceUUIDs.includes(HM10_SERVICE_UUID) ||
-                               name.toLowerCase().includes('vesc') || 
-                               name.toLowerCase().includes('esc') ||
-                               name.toLowerCase().includes('ubox') ||
-                               name.toLowerCase().includes('spintend');
-                
+                const serviceUUIDs = (device.serviceUUIDs || []).map((uuid) => uuid.toLowerCase());
+                const isVesc =
+                  serviceUUIDs.includes(VESC_SERVICE_UUID) ||
+                  serviceUUIDs.includes(NORDIC_SERVICE_UUID) ||
+                  serviceUUIDs.includes(HM10_SERVICE_UUID) ||
+                  name.toLowerCase().includes('vesc') ||
+                  name.toLowerCase().includes('esc') ||
+                  name.toLowerCase().includes('ubox') ||
+                  name.toLowerCase().includes('spintend');
+
                 const bleDevice: BleDevice = {
                   id: device.id,
                   name: name,
                   rssi: device.rssi || -100,
-                  isVesc: isVesc
+                  isVesc: isVesc,
                 };
 
                 foundDevicesMap.set(device.id, bleDevice);
                 observer(Array.from(foundDevicesMap.values()));
               }
-            }
+            },
           );
         } catch (scanError) {
           console.error('[BLE] startDeviceScan synchronously threw:', scanError);
@@ -254,9 +272,9 @@ class VescBLEManager {
               }
             }
             this.isScanning = false;
-          }
+          },
         };
-      }
+      },
     };
   }
 
@@ -273,7 +291,7 @@ class VescBLEManager {
     if (deviceId.startsWith('MOCK-') || this.isMockMode) {
       // Simulate mock connection
       this.isMockMode = true;
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      await new Promise((resolve) => setTimeout(resolve, 1500));
       this.onConnectionChange('connected', isReconnect);
       console.log('[BLE] Mock connected successfully.');
       return;
@@ -294,8 +312,8 @@ class VescBLEManager {
 
       // Check which UART service is available on the device
       const services = await device.services();
-      const serviceUuids = services.map(s => s.uuid.toLowerCase());
-      
+      const serviceUuids = services.map((s) => s.uuid.toLowerCase());
+
       const VESC_SERVICE_UUID = '69400001-ccf9-e7c1-c757-f1267dd021e8';
       const VESC_RX_CHAR_UUID = '69400002-ccf9-e7c1-c757-f1267dd021e8';
       const VESC_TX_CHAR_UUID = '69400003-ccf9-e7c1-c757-f1267dd021e8';
@@ -327,7 +345,9 @@ class VescBLEManager {
         this.activeServiceUuid = VESC_SERVICE_UUID;
         this.activeRxCharUuid = VESC_RX_CHAR_UUID;
         this.activeTxCharUuid = VESC_TX_CHAR_UUID;
-        console.log('[BLE] Dynamic Service Check: No known service found. Defaulting to standard VESC BLE UUIDs');
+        console.log(
+          '[BLE] Dynamic Service Check: No known service found. Defaulting to standard VESC BLE UUIDs',
+        );
       }
 
       // Increase MTU if possible for faster packet transfers
@@ -335,7 +355,10 @@ class VescBLEManager {
         await device.requestMTU(247);
         console.log('[BLE] MTU negotiated to 247');
       } catch (mtuError) {
-        console.log('[BLE] MTU negotiation failed, using default MTU (usually 20-23 bytes)', mtuError);
+        console.log(
+          '[BLE] MTU negotiation failed, using default MTU (usually 20-23 bytes)',
+          mtuError,
+        );
       }
 
       // Subscribe to TX characteristic (notifications sent by VESC)
@@ -353,12 +376,16 @@ class VescBLEManager {
             const chunk = base64ToBytes(char.value);
             this.handleIncomingChunk(chunk);
           }
-        }
+        },
       );
 
       this.onConnectionChange('connected', isReconnect);
       // Start foreground service for background BLE
-      try { BitDriveNative.startBackgroundService(); } catch (e) { console.log('[BLE] Foreground service start skipped:', e); }
+      try {
+        BitDriveNative.startBackgroundService();
+      } catch (e) {
+        console.log('[BLE] Foreground service start skipped:', e);
+      }
     } catch (e) {
       console.error('[BLE] Connection failed:', e);
       this.onConnectionChange('error');
@@ -375,7 +402,9 @@ class VescBLEManager {
 
   public getConnectedDeviceName(): string | null {
     if (this.isMockMode) return 'MOCK-VESC-DUAL-PRO';
-    return this.connectedDevice ? (this.connectedDevice.name || this.connectedDevice.localName || 'VESC UART ADAPTER') : null;
+    return this.connectedDevice
+      ? this.connectedDevice.name || this.connectedDevice.localName || 'VESC UART ADAPTER'
+      : null;
   }
 
   /**
@@ -450,7 +479,9 @@ class VescBLEManager {
     this.accumulatedBuffer = new Uint8Array(0);
     this.onConnectionChange('disconnected');
     // Stop foreground service
-    try { BitDriveNative.stopBackgroundService(); } catch (e) {}
+    try {
+      BitDriveNative.stopBackgroundService();
+    } catch (e) {}
     console.log('[BLE] Disconnected.');
 
     // Attempt auto-reconnect if it was not intentional and we have a last device
@@ -474,7 +505,9 @@ class VescBLEManager {
 
     const delayMs = Math.min(500 * Math.pow(2, this.reconnectAttempts), 15000); // 0.5s, 1s, 2s, 4s, 8s
     this.reconnectAttempts++;
-    console.log(`[BLE] Auto-reconnect attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts} in ${delayMs}ms...`);
+    console.log(
+      `[BLE] Auto-reconnect attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts} in ${delayMs}ms...`,
+    );
 
     this.reconnectTimeoutId = setTimeout(async () => {
       try {
@@ -551,7 +584,7 @@ class VescBLEManager {
 
     // Extract the complete packet
     const completePacket = this.accumulatedBuffer.slice(0, totalExpectedSize);
-    
+
     // Slice off the parsed packet from the accumulation buffer
     this.accumulatedBuffer = this.accumulatedBuffer.slice(totalExpectedSize);
 
@@ -562,49 +595,52 @@ class VescBLEManager {
    * Handle incoming raw chunks from VESC
    */
   private handleIncomingChunk(chunk: Uint8Array): void {
-    const packet = this.reassemblePacket(chunk);
-    if (!packet) return;
+    let packet = this.reassemblePacket(chunk);
+    while (packet) {
+      const decoded = decode(packet);
+      if (decoded) {
+        const { cmdId, payload } = decoded;
 
-    const decoded = decode(packet);
-    if (!decoded) return;
-
-    const { cmdId, payload } = decoded;
-
-    // Check if local ESC telemetry (COMM_GET_VALUES = 4)
-    if (cmdId === 4) {
-      try {
-        const values = parseGetValues(payload);
-        this.onValues(0, values); // Local ESC is ID 0
-        if (values.fault_code !== 0) {
-          this.onFault(0, values.fault_code);
-        }
-      } catch (err) {
-        console.error('[BLE] Failed to parse local VESC telemetry:', err);
-      }
-    }
-    // Check if CAN forwarded response (COMM_FORWARD_CAN = 33)
-    else if (cmdId === 33 && payload.length >= 2) {
-      const senderCanId = payload[0];
-      const innerCmdId = payload[1];
-      const innerPayload = payload.slice(2);
-
-      if (innerCmdId === 4) {
-        try {
-          const values = parseGetValues(innerPayload);
-          this.onValues(senderCanId, values);
-          if (values.fault_code !== 0) {
-            this.onFault(senderCanId, values.fault_code);
+        // Check if local ESC telemetry (COMM_GET_VALUES = 4)
+        if (cmdId === 4) {
+          try {
+            const values = parseGetValues(payload);
+            this.onValues(0, values); // Local ESC is ID 0
+            if (values.fault_code !== 0) {
+              this.onFault(0, values.fault_code);
+            }
+          } catch (err) {
+            console.error('[BLE] Failed to parse local VESC telemetry:', err);
           }
-        } catch (err) {
-          console.error(`[BLE] Failed to parse CAN ESC ${senderCanId} telemetry:`, err);
+        }
+        // Check if CAN forwarded response (COMM_FORWARD_CAN = 33)
+        else if (cmdId === 33 && payload.length >= 2) {
+          const senderCanId = payload[0];
+          const innerCmdId = payload[1];
+          const innerPayload = payload.slice(2);
+
+          if (innerCmdId === 4) {
+            try {
+              const values = parseGetValues(innerPayload);
+              this.onValues(senderCanId, values);
+              if (values.fault_code !== 0) {
+                this.onFault(senderCanId, values.fault_code);
+              }
+            } catch (err) {
+              console.error(`[BLE] Failed to parse CAN ESC ${senderCanId} telemetry:`, err);
+            }
+          }
+        }
+        // Check if COMM_PING_CAN response (62)
+        else if (cmdId === 62) {
+          const canIds = Array.from(payload);
+          console.log('[BLE] Discovered CAN IDs from packet:', canIds);
+          this.onCanScanResults(canIds);
         }
       }
-    }
-    // Check if COMM_PING_CAN response (62)
-    else if (cmdId === 62) {
-      const canIds = Array.from(payload);
-      console.log('[BLE] Discovered CAN IDs from packet:', canIds);
-      this.onCanScanResults(canIds);
+
+      // Check if there are more complete packets waiting in the buffer
+      packet = this.reassemblePacket(new Uint8Array(0));
     }
   }
 
@@ -620,7 +656,7 @@ class VescBLEManager {
     await this.connectedDevice.writeCharacteristicWithoutResponseForService(
       this.activeServiceUuid,
       this.activeRxCharUuid,
-      base64Packet
+      base64Packet,
     );
   }
 
@@ -634,7 +670,9 @@ class VescBLEManager {
     this.lastPollingHz = hz;
     this.isIntentionalDisconnect = false;
     const intervalMs = Math.round(1000 / hz);
-    console.log(`[BLE] Starting Polling for ESC IDs [${escIds.join(', ')}] at ${hz}Hz (${intervalMs}ms)...`);
+    console.log(
+      `[BLE] Starting Polling for ESC IDs [${escIds.join(', ')}] at ${hz}Hz (${intervalMs}ms)...`,
+    );
 
     if (this.isMockMode) {
       this.startMockTelemetry(escIds, intervalMs);
@@ -765,8 +803,10 @@ class VescBLEManager {
       const wheelDiameterMm = storeSettings.wheel_diameter_mm || 107;
       const motorPoles = storeSettings.motor_poles || 14;
       const gearRatio = storeSettings.gear_ratio || 4.2;
-      const erpm = Math.round((targetSpeedKmh * motorPoles * gearRatio * 1000000) / (120 * wheelDiameterMm * Math.PI));
-      
+      const erpm = Math.round(
+        (targetSpeedKmh * motorPoles * gearRatio * 1000000) / (120 * wheelDiameterMm * Math.PI),
+      );
+
       // Calculate voltage discharge based on battery integration
       // Drain battery at rate of battery current
       const cells = useVescStore.getState().settings.battery_cells || 12;
@@ -779,12 +819,12 @@ class VescBLEManager {
       const powerW = this.mockBatteryVoltage * batteryCurrent;
 
       // Energy calculation
-      const hoursPassed = (intervalMs / 1000) / 3600;
+      const hoursPassed = intervalMs / 1000 / 3600;
       this.mockAmpHours += Math.max(0, batteryCurrent) * hoursPassed;
       this.mockWattHours += Math.max(0, powerW) * hoursPassed;
 
       // Tachometer calculation
-      this.mockTachometer += Math.round(erpm * (intervalMs / 1000) / 60);
+      this.mockTachometer += Math.round((erpm * (intervalMs / 1000)) / 60);
 
       // Temperatures rise based on current
       const tempBaseFet = 35 + Math.sin(t * 0.05) * 5;
@@ -798,11 +838,11 @@ class VescBLEManager {
       const dutyNow = parseFloat((targetSpeedKmh / 60.0).toFixed(3)); // max speed ~60kmh
       const faultCode = this.simulatedFaultTriggered ? 4 : 0; // 4 = ABS_OVER_CURRENT
 
-      escIds.forEach(escId => {
+      escIds.forEach((escId) => {
         // Add small variations between ESC 0 and ESC 48 (e.g. Master and Slave ESCs)
         const idOffset = escId === 48 ? 0.02 : 0;
         const currentVariation = 1.0 + (escId === 48 ? -0.5 : 0.5) * Math.random();
-        
+
         const mockValues: VescValues = {
           temp_fet: parseFloat((tempFET + idOffset * 10).toFixed(1)),
           temp_motor: parseFloat((tempMotor + idOffset * 5).toFixed(1)),
@@ -824,9 +864,9 @@ class VescBLEManager {
           controller_id: escId,
           temp_mos1: parseFloat((tempFET + 0.1).toFixed(1)),
           temp_mos2: parseFloat((tempFET - 0.1).toFixed(1)),
-          temp_mos3: parseFloat((tempFET).toFixed(1)),
+          temp_mos3: parseFloat(tempFET.toFixed(1)),
           vd: 0.1,
-          vq: 1.2
+          vq: 1.2,
         };
 
         this.onValues(escId, mockValues);

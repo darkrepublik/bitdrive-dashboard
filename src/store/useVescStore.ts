@@ -5,7 +5,16 @@ import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { VescValues } from '../ble/VescPacket';
 import { erpmToKmh, erpmToSpeed } from '../utils/speedCalculator';
-import { MAX_HISTORY_SAMPLES, ROLLING_WINDOW_MS, ROLLING_SNAPSHOT_INTERVAL_MS, calculateBatteryPercentage, DASHBOARD_INDICATOR_IDS, DashboardIndicatorId, DEFAULT_DASHBOARD_INDICATORS, VALID_DASHBOARD_INDICATOR_COUNTS } from '../utils/constants';
+import {
+  MAX_HISTORY_SAMPLES,
+  ROLLING_WINDOW_MS,
+  ROLLING_SNAPSHOT_INTERVAL_MS,
+  calculateBatteryPercentage,
+  DASHBOARD_INDICATOR_IDS,
+  DashboardIndicatorId,
+  DEFAULT_DASHBOARD_INDICATORS,
+  VALID_DASHBOARD_INDICATOR_COUNTS,
+} from '../utils/constants';
 import BitDriveNative from '../native/BitDriveNative';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
@@ -146,11 +155,16 @@ const sendWidgetUpdate = (state: ReturnType<typeof useVescStore.getState>) => {
     if (!values || typeof values.rpm !== 'number' || typeof values.v_in !== 'number') return;
 
     // Guard against division by zero in speed calc
-    if (!state.settings.motor_poles || !state.settings.gear_ratio || !state.settings.wheel_diameter_mm) return;
+    if (
+      !state.settings.motor_poles ||
+      !state.settings.gear_ratio ||
+      !state.settings.wheel_diameter_mm
+    )
+      return;
 
     const speedKmh = erpmToSpeed(values.rpm, state.settings);
     if (!isFinite(speedKmh)) return;
-    
+
     const batteryCells = state.settings.battery_cells || 12;
     const batteryPct = calculateBatteryPercentage(values.v_in, batteryCells);
 
@@ -161,7 +175,7 @@ const sendWidgetUpdate = (state: ReturnType<typeof useVescStore.getState>) => {
         values.v_in.toFixed(1),
         batteryPct.toString(),
         values.temp_fet.toFixed(0),
-        state.connectionState === 'connected'
+        state.connectionState === 'connected',
       );
     }
   } catch (e) {
@@ -196,13 +210,14 @@ const startGpsTracking = async () => {
       },
       (location) => {
         const speedMs = location.coords.speed;
-        if (speedMs !== null && speedMs >= 0.278) { // Filter out jitter below ~1 km/h
+        if (speedMs !== null && speedMs >= 0.278) {
+          // Filter out jitter below ~1 km/h
           const speedKmh = speedMs * 3.6;
           useVescStore.setState({ gpsSpeedKmh: speedKmh, gpsError: null });
         } else {
           useVescStore.setState({ gpsSpeedKmh: 0 });
         }
-      }
+      },
     );
   } catch (err) {
     console.error('[GPS STORE] watchPositionAsync error:', err);
@@ -226,7 +241,7 @@ const startAccelerometer = () => {
     const magnitude = Math.sqrt(data.x * data.x + data.y * data.y + data.z * data.z);
     const alpha = 0.08; // Stronger low-pass filter (smaller = smoother, filters road jitter)
     lastMagnitude = alpha * magnitude + (1 - alpha) * lastMagnitude;
-    
+
     // Subtract gravity (1.0G) to show net force on the device
     const netG = Math.abs(lastMagnitude - 1.0);
     // Apply a deadzone threshold of 0.05G to ignore small road noise/engine jitter
@@ -245,7 +260,8 @@ const stopAccelerometer = () => {
 
 const syncGForceTracker = () => {
   const state = useVescStore.getState();
-  const shouldRun = state.settings.use_gforce && 
+  const shouldRun =
+    state.settings.use_gforce &&
     (!state.settings.gforce_only_connected || state.connectionState === 'connected');
   if (shouldRun) {
     startAccelerometer();
@@ -289,14 +305,14 @@ export const useVescStore = create<VescState>((set, get) => ({
   },
 
   setDevices: (devices) => set({ devices }),
-  
+
   setIsScanning: (isScanning) => set({ isScanning }),
 
   setActiveEscId: (activeEscId) => set({ activeEscId }),
 
   setPolledEscIds: (polledEscIds) => {
     const history = { ...get().history };
-    polledEscIds.forEach(id => {
+    polledEscIds.forEach((id) => {
       if (!history[id]) {
         history[id] = createEmptyHistory();
       }
@@ -324,12 +340,12 @@ export const useVescStore = create<VescState>((set, get) => ({
           incomingValues.rpm,
           state.settings.motor_poles,
           state.settings.gear_ratio,
-          state.settings.wheel_diameter_mm
+          state.settings.wheel_diameter_mm,
         );
 
     // Update circular history buffer for this ESC
     const escHistory = state.history[escId] || createEmptyHistory();
-    
+
     const speedHistory = [...escHistory.speed.slice(1), speedKmh];
     const currentHistory = [...escHistory.current.slice(1), incomingValues.current_motor];
     const tempHistory = [...escHistory.temp.slice(1), incomingValues.temp_fet];
@@ -354,7 +370,7 @@ export const useVescStore = create<VescState>((set, get) => ({
       if (state.lastUpdateTime !== null) {
         const deltaMs = now - state.lastUpdateTime;
         addedDuration = deltaMs / 1000.0;
-        
+
         // delta distance = speed_kmh * delta_hours
         const deltaHours = deltaMs / (1000.0 * 3600.0);
         addedDistance = speedKmh * deltaHours;
@@ -399,9 +415,10 @@ export const useVescStore = create<VescState>((set, get) => ({
     const nextMaxPower = Math.max(state.sessionMaxPower, powerW);
 
     // Track session top speed (km/h) – only on active ESC
-    const nextTopSpeed = escId === state.activeEscId
-      ? Math.max(state.sessionTopSpeed, speedKmh)
-      : state.sessionTopSpeed;
+    const nextTopSpeed =
+      escId === state.activeEscId
+        ? Math.max(state.sessionTopSpeed, speedKmh)
+        : state.sessionTopSpeed;
 
     // Record rolling history snapshot for 5-minute average range calculations (only on active ESC)
     let updatedRollingHistory = state.rollingHistory5Min;
@@ -415,7 +432,7 @@ export const useVescStore = create<VescState>((set, get) => ({
         };
         const fiveMinutesAgo = now - 300 * 1000;
         updatedRollingHistory = [...state.rollingHistory5Min, newSnapshot].filter(
-          s => s.timestamp >= fiveMinutesAgo
+          (s) => s.timestamp >= fiveMinutesAgo,
         );
       }
     }
@@ -467,10 +484,13 @@ export const useVescStore = create<VescState>((set, get) => ({
   updateSettings: async (newSettings) => {
     const updated = { ...get().settings, ...newSettings };
     set({ settings: updated });
-    
+
     try {
       await AsyncStorage.setItem('vesc_settings', JSON.stringify(updated));
-      console.log('[STORE] Settings saved successfully:', updated.battery_cells + 'S, ' + updated.speed_unit);
+      console.log(
+        '[STORE] Settings saved successfully:',
+        updated.battery_cells + 'S, ' + updated.speed_unit,
+      );
     } catch (e) {
       console.error('[STORE] AsyncStorage save failed:', e);
       // Continue — settings are in memory even if persist fails
@@ -484,18 +504,24 @@ export const useVescStore = create<VescState>((set, get) => ({
         } else {
           stopGpsTracking();
         }
-      } catch (e) { /* not available on web */ }
+      } catch (e) {
+        /* not available on web */
+      }
     }
 
     // Handle G-Force dynamic state (web-safe)
-    try { syncGForceTracker(); } catch (e) { /* not available on web */ }
+    try {
+      syncGForceTracker();
+    } catch (e) {
+      /* not available on web */
+    }
   },
 
   loadSettings: async () => {
     try {
       const savedSettings = await AsyncStorage.getItem('vesc_settings');
       const savedOdo = await AsyncStorage.getItem('vesc_odo');
-      
+
       const loadedState: Partial<VescState> = {};
       if (savedSettings) {
         // Merge defaults FIRST to ensure all new fields exist, then saved values
@@ -503,23 +529,35 @@ export const useVescStore = create<VescState>((set, get) => ({
         const s: VescSettings = { ...DEFAULT_SETTINGS, ...parsed };
         // Ensure critical fields are valid numbers (> 0)
         if (typeof s.battery_cells !== 'number' || s.battery_cells < 1) s.battery_cells = 12;
-        if (typeof s.battery_cells_parallel !== 'number' || s.battery_cells_parallel < 1) s.battery_cells_parallel = 4;
-        if (typeof s.cell_capacity_ah !== 'number' || s.cell_capacity_ah <= 0) s.cell_capacity_ah = 4.0;
+        if (typeof s.battery_cells_parallel !== 'number' || s.battery_cells_parallel < 1)
+          s.battery_cells_parallel = 4;
+        if (typeof s.cell_capacity_ah !== 'number' || s.cell_capacity_ah <= 0)
+          s.cell_capacity_ah = 4.0;
         if (typeof s.motor_poles !== 'number' || s.motor_poles <= 0) s.motor_poles = 14;
         if (typeof s.gear_ratio !== 'number' || s.gear_ratio <= 0) s.gear_ratio = 4.2;
-        if (typeof s.wheel_diameter_mm !== 'number' || s.wheel_diameter_mm <= 0) s.wheel_diameter_mm = 107;
-        if (typeof s.temp_fet_warning !== 'number' || s.temp_fet_warning <= 0) s.temp_fet_warning = 65;
+        if (typeof s.wheel_diameter_mm !== 'number' || s.wheel_diameter_mm <= 0)
+          s.wheel_diameter_mm = 107;
+        if (typeof s.temp_fet_warning !== 'number' || s.temp_fet_warning <= 0)
+          s.temp_fet_warning = 65;
         if (typeof s.temp_fet_danger !== 'number' || s.temp_fet_danger <= 0) s.temp_fet_danger = 80;
-        if (typeof s.temp_motor_warning !== 'number' || s.temp_motor_warning <= 0) s.temp_motor_warning = 80;
-        if (typeof s.temp_motor_danger !== 'number' || s.temp_motor_danger <= 0) s.temp_motor_danger = 100;
+        if (typeof s.temp_motor_warning !== 'number' || s.temp_motor_warning <= 0)
+          s.temp_motor_warning = 80;
+        if (typeof s.temp_motor_danger !== 'number' || s.temp_motor_danger <= 0)
+          s.temp_motor_danger = 100;
         if (typeof s.current_warning !== 'number' || s.current_warning <= 0) s.current_warning = 50;
         if (typeof s.current_danger !== 'number' || s.current_danger <= 0) s.current_danger = 70;
-        if (typeof s.voltage_warning_per_cell !== 'number' || s.voltage_warning_per_cell <= 0) s.voltage_warning_per_cell = 3.4;
-        if (typeof s.voltage_danger_per_cell !== 'number' || s.voltage_danger_per_cell <= 0) s.voltage_danger_per_cell = 3.1;
+        if (typeof s.voltage_warning_per_cell !== 'number' || s.voltage_warning_per_cell <= 0)
+          s.voltage_warning_per_cell = 3.4;
+        if (typeof s.voltage_danger_per_cell !== 'number' || s.voltage_danger_per_cell <= 0)
+          s.voltage_danger_per_cell = 3.1;
         const validIndicators = Array.isArray(s.dashboard_indicators)
-          ? (s.dashboard_indicators.filter((id) => DASHBOARD_INDICATOR_IDS.includes(id as DashboardIndicatorId)) as DashboardIndicatorId[])
+          ? (s.dashboard_indicators.filter((id) =>
+              DASHBOARD_INDICATOR_IDS.includes(id as DashboardIndicatorId),
+            ) as DashboardIndicatorId[])
           : [];
-        s.dashboard_indicators = (VALID_DASHBOARD_INDICATOR_COUNTS as readonly number[]).includes(validIndicators.length)
+        s.dashboard_indicators = (VALID_DASHBOARD_INDICATOR_COUNTS as readonly number[]).includes(
+          validIndicators.length,
+        )
           ? validIndicators
           : [...DEFAULT_DASHBOARD_INDICATORS];
         loadedState.settings = s;
@@ -551,7 +589,7 @@ export const useVescStore = create<VescState>((set, get) => ({
     lastHapticFaultCode = 0;
 
     const history: Record<number, VescHistory> = {};
-    get().polledEscIds.forEach(id => {
+    get().polledEscIds.forEach((id) => {
       history[id] = createEmptyHistory();
     });
     set({
@@ -564,5 +602,4 @@ export const useVescStore = create<VescState>((set, get) => ({
       rollingHistory5Min: [],
     });
   },
-
 }));

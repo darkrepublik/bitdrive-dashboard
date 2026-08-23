@@ -2,16 +2,33 @@
 // Premium Settings cockpit for calibrating speedometer calculations (motor poles, gear ratio, wheel diameter) and safety alerts.
 
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, KeyboardAvoidingView, Platform, Alert, Switch } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TextInput,
+  Pressable,
+  KeyboardAvoidingView,
+  Platform,
+  Alert,
+  Switch,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useVescStore, VescSettings } from '../store/useVescStore';
 import { TRANSLATIONS } from '../utils/translations';
-import { DASHBOARD_INDICATOR_IDS, DashboardIndicatorId, MIN_DASHBOARD_INDICATORS, MAX_DASHBOARD_INDICATORS, VALID_DASHBOARD_INDICATOR_COUNTS } from '../utils/constants';
+import {
+  DASHBOARD_INDICATOR_IDS,
+  DashboardIndicatorId,
+  MIN_DASHBOARD_INDICATORS,
+  MAX_DASHBOARD_INDICATORS,
+  VALID_DASHBOARD_INDICATOR_COUNTS,
+} from '../utils/constants';
 import appJson from '../../app.json';
 
-const INDICATOR_LABELS: Record<DashboardIndicatorId, (t: typeof TRANSLATIONS['en']) => string> = {
+const INDICATOR_LABELS: Record<DashboardIndicatorId, (t: (typeof TRANSLATIONS)['en']) => string> = {
   battery_v: (t) => t.batteryV,
   top_speed: (t) => t.topSpeed,
   peak_power: (t) => t.peakPower,
@@ -37,19 +54,34 @@ export const SettingsScreen = () => {
   const [motorPoles, setMotorPoles] = useState(settings.motor_poles.toString());
   const [gearRatio, setGearRatio] = useState(settings.gear_ratio.toString());
   const [wheelDiameter, setWheelDiameter] = useState(settings.wheel_diameter_mm.toString());
-  const [speedUnit, setSpeedUnit] = useState<Required<VescSettings>['speed_unit']>(settings.speed_unit);
-  const [language, setLanguage] = useState<Required<VescSettings>['language']>(settings.language || 'en');
+  const [speedUnit, setSpeedUnit] = useState<Required<VescSettings>['speed_unit']>(
+    settings.speed_unit,
+  );
+  const [language, setLanguage] = useState<Required<VescSettings>['language']>(
+    settings.language || 'en',
+  );
   const [theme, setTheme] = useState<Required<VescSettings>['theme']>(settings.theme || 'dark');
   const [amoledMode, setAmoledMode] = useState(settings.amoled_mode ?? false);
   const [keepScreenAwake, setKeepScreenAwake] = useState(settings.keep_screen_awake ?? true);
   const [useGpsSpeed, setUseGpsSpeed] = useState(settings.use_gps_speed ?? false);
   const [autoRecordLogs, setAutoRecordLogs] = useState(settings.auto_record_logs ?? false);
-  const [autoConnectLastDevice, setAutoConnectLastDevice] = useState(settings.auto_connect_last_device ?? false);
+  const [autoConnectLastDevice, setAutoConnectLastDevice] = useState(
+    settings.auto_connect_last_device ?? false,
+  );
   const [useGforce, setUseGforce] = useState(settings.use_gforce ?? true);
-  const [gforceOnlyConnected, setGforceOnlyConnected] = useState(settings.gforce_only_connected ?? true);
-  const [dashboardTheme, setDashboardTheme] = useState<Required<VescSettings>['dashboard_theme']>(settings.dashboard_theme || 'pixelated');
+  const [gforceOnlyConnected, setGforceOnlyConnected] = useState(
+    settings.gforce_only_connected ?? true,
+  );
+  const [dashboardTheme, setDashboardTheme] = useState<Required<VescSettings>['dashboard_theme']>(
+    settings.dashboard_theme || 'pixelated',
+  );
   const [showThemeDropdown, setShowThemeDropdown] = useState(false);
-  const [dashboardIndicators, setDashboardIndicators] = useState<DashboardIndicatorId[]>(settings.dashboard_indicators && settings.dashboard_indicators.length >= MIN_DASHBOARD_INDICATORS ? settings.dashboard_indicators : [...DASHBOARD_INDICATOR_IDS]);
+  const [dashboardIndicators, setDashboardIndicators] = useState<DashboardIndicatorId[]>(
+    settings.dashboard_indicators &&
+      settings.dashboard_indicators.length >= MIN_DASHBOARD_INDICATORS
+      ? settings.dashboard_indicators
+      : [...DASHBOARD_INDICATOR_IDS],
+  );
 
   const [tempFetWarning, setTempFetWarning] = useState(settings.temp_fet_warning.toString());
   const [tempFetDanger, setTempFetDanger] = useState(settings.temp_fet_danger.toString());
@@ -59,10 +91,16 @@ export const SettingsScreen = () => {
   const [currentWarning, setCurrentWarning] = useState((settings.current_warning || 50).toString());
   const [currentDanger, setCurrentDanger] = useState((settings.current_danger || 70).toString());
 
-  const [voltageWarningPerCell, setVoltageWarningPerCell] = useState((settings.voltage_warning_per_cell ?? 3.4).toString());
-  const [voltageDangerPerCell, setVoltageDangerPerCell] = useState((settings.voltage_danger_per_cell ?? 3.1).toString());
+  const [voltageWarningPerCell, setVoltageWarningPerCell] = useState(
+    (settings.voltage_warning_per_cell ?? 3.4).toString(),
+  );
+  const [voltageDangerPerCell, setVoltageDangerPerCell] = useState(
+    (settings.voltage_danger_per_cell ?? 3.1).toString(),
+  );
   const [batteryCells, setBatteryCells] = useState((settings.battery_cells || 12).toString());
-  const [batteryParallel, setBatteryParallel] = useState((settings.battery_cells_parallel || 4).toString());
+  const [batteryParallel, setBatteryParallel] = useState(
+    (settings.battery_cells_parallel || 4).toString(),
+  );
   const [cellCapacity, setCellCapacity] = useState((settings.cell_capacity_ah || 4.0).toString());
 
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -70,53 +108,24 @@ export const SettingsScreen = () => {
   // Dynamic Theme Colors based on active local choice (reflects instantly in Settings UI)
   const isLight = theme === 'light';
   const isAmoled = !isLight && amoledMode;
-  const themeBg = isLight ? '#FFFFFF' : (isAmoled ? '#000000' : '#0A0A0F');
+  const themeBg = isLight ? '#FFFFFF' : isAmoled ? '#000000' : '#0A0A0F';
   const themeText = isLight ? '#000000' : '#F0F0FF';
   const themeSubText = isLight ? '#555566' : '#8888AA';
   const themeDescColor = isLight ? '#777788' : '#555577';
-  const themeBorder = isLight ? '#E2E2EC' : (isAmoled ? '#111116' : '#1C1C27');
-  const themeCardBg = isLight ? '#F5F5FA' : (isAmoled ? '#050508' : '#13131A');
-  const themeCardBorder = isLight ? '#E2E2EC' : (isAmoled ? '#1A1A24' : '#2A2A3A');
+  const themeBorder = isLight ? '#E2E2EC' : isAmoled ? '#111116' : '#1C1C27';
+  const themeCardBg = isLight ? '#F5F5FA' : isAmoled ? '#050508' : '#13131A';
+  const themeCardBorder = isLight ? '#E2E2EC' : isAmoled ? '#1A1A24' : '#2A2A3A';
 
   // Translate helpers
   const t = TRANSLATIONS[language];
 
-  // Sync local state from settings ONLY on first mount (not on every settings change)
-  const initialSyncDone = React.useRef(false);
-  useEffect(() => {
-    if (initialSyncDone.current) return;
-    initialSyncDone.current = true;
-    
-    setMotorPoles(settings.motor_poles.toString());
-    setGearRatio(settings.gear_ratio.toString());
-    setWheelDiameter(settings.wheel_diameter_mm.toString());
-    setSpeedUnit(settings.speed_unit);
-    setLanguage(settings.language || 'en');
-    setTheme(settings.theme || 'dark');
-    setAmoledMode(settings.amoled_mode ?? false);
-    setKeepScreenAwake(settings.keep_screen_awake ?? true);
-    setUseGpsSpeed(settings.use_gps_speed ?? false);
-    setAutoRecordLogs(settings.auto_record_logs ?? false);
-    setAutoConnectLastDevice(settings.auto_connect_last_device ?? false);
-    setUseGforce(settings.use_gforce ?? true);
-    setGforceOnlyConnected(settings.gforce_only_connected ?? true);
-    setDashboardTheme(settings.dashboard_theme || 'pixelated');
-    setDashboardIndicators(settings.dashboard_indicators && settings.dashboard_indicators.length >= MIN_DASHBOARD_INDICATORS ? settings.dashboard_indicators : [...DASHBOARD_INDICATOR_IDS]);
-    setTempFetWarning(settings.temp_fet_warning.toString());
-    setTempFetDanger(settings.temp_fet_danger.toString());
-    setTempMotorWarning(settings.temp_motor_warning.toString());
-    setTempMotorDanger(settings.temp_motor_danger.toString());
-    setCurrentWarning((settings.current_warning || 50).toString());
-    setCurrentDanger((settings.current_danger || 70).toString());
-    setVoltageWarningPerCell((settings.voltage_warning_per_cell ?? 3.4).toString());
-    setVoltageDangerPerCell((settings.voltage_danger_per_cell ?? 3.1).toString());
-    setBatteryCells((settings.battery_cells || 12).toString());
-    setBatteryParallel((settings.battery_cells_parallel || 4).toString());
-    setCellCapacity((settings.cell_capacity_ah || 4.0).toString());
-  }, []); // Only run on mount
-
   // Stepper helper
-  const adjustValue = (setter: React.Dispatch<React.SetStateAction<string>>, current: string, step: number, isFloat = false) => {
+  const adjustValue = (
+    setter: React.Dispatch<React.SetStateAction<string>>,
+    current: string,
+    step: number,
+    isFloat = false,
+  ) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const parsed = isFloat ? parseFloat(current) : parseInt(current, 10);
     if (isNaN(parsed)) return;
@@ -145,24 +154,40 @@ export const SettingsScreen = () => {
     const errors: string[] = [];
     if (isNaN(polesNum) || polesNum <= 0) errors.push(`Motor Poles: ${motorPoles || 'empty'}`);
     if (isNaN(ratioNum) || ratioNum <= 0) errors.push(`Gear Ratio: ${gearRatio || 'empty'}`);
-    if (isNaN(diameterNum) || diameterNum <= 0) errors.push(`Wheel Diameter: ${wheelDiameter || 'empty'}`);
-    if (isNaN(fetWarnNum) || fetWarnNum <= 0) errors.push(`FET Temp Warning: ${tempFetWarning || 'empty'}`);
-    if (isNaN(fetDangerNum) || fetDangerNum <= 0) errors.push(`FET Temp Danger: ${tempFetDanger || 'empty'}`);
-    if (isNaN(motorWarnNum) || motorWarnNum <= 0) errors.push(`Motor Temp Warning: ${tempMotorWarning || 'empty'}`);
-    if (isNaN(motorDangerNum) || motorDangerNum <= 0) errors.push(`Motor Temp Danger: ${tempMotorDanger || 'empty'}`);
-    if (isNaN(currentWarnNum) || currentWarnNum <= 0) errors.push(`Current Warning: ${currentWarning || 'empty'}`);
-    if (isNaN(currentDangerNum) || currentDangerNum <= 0) errors.push(`Current Danger: ${currentDanger || 'empty'}`);
-    if (isNaN(voltWarnPerCellNum) || voltWarnPerCellNum <= 0) errors.push(`Voltage Warning/Cell: ${voltageWarningPerCell || 'empty'}`);
-    if (isNaN(voltDangerPerCellNum) || voltDangerPerCellNum <= 0) errors.push(`Voltage Danger/Cell: ${voltageDangerPerCell || 'empty'}`);
-    if (isNaN(cellsNum) || cellsNum < 1 || cellsNum > 32) errors.push(`Battery Cells (S): ${batteryCells || 'empty'}`);
-    if (isNaN(parallelNum) || parallelNum < 1 || parallelNum > 32) errors.push(`Parallel Cells (P): ${batteryParallel || 'empty'}`);
-    if (isNaN(capacityNum) || capacityNum <= 0 || capacityNum > 20) errors.push(`Cell Capacity (Ah): ${cellCapacity || 'empty'}`);
-    if (!(VALID_DASHBOARD_INDICATOR_COUNTS as readonly number[]).includes(dashboardIndicators.length)) {
+    if (isNaN(diameterNum) || diameterNum <= 0)
+      errors.push(`Wheel Diameter: ${wheelDiameter || 'empty'}`);
+    if (isNaN(fetWarnNum) || fetWarnNum <= 0)
+      errors.push(`FET Temp Warning: ${tempFetWarning || 'empty'}`);
+    if (isNaN(fetDangerNum) || fetDangerNum <= 0)
+      errors.push(`FET Temp Danger: ${tempFetDanger || 'empty'}`);
+    if (isNaN(motorWarnNum) || motorWarnNum <= 0)
+      errors.push(`Motor Temp Warning: ${tempMotorWarning || 'empty'}`);
+    if (isNaN(motorDangerNum) || motorDangerNum <= 0)
+      errors.push(`Motor Temp Danger: ${tempMotorDanger || 'empty'}`);
+    if (isNaN(currentWarnNum) || currentWarnNum <= 0)
+      errors.push(`Current Warning: ${currentWarning || 'empty'}`);
+    if (isNaN(currentDangerNum) || currentDangerNum <= 0)
+      errors.push(`Current Danger: ${currentDanger || 'empty'}`);
+    if (isNaN(voltWarnPerCellNum) || voltWarnPerCellNum <= 0)
+      errors.push(`Voltage Warning/Cell: ${voltageWarningPerCell || 'empty'}`);
+    if (isNaN(voltDangerPerCellNum) || voltDangerPerCellNum <= 0)
+      errors.push(`Voltage Danger/Cell: ${voltageDangerPerCell || 'empty'}`);
+    if (isNaN(cellsNum) || cellsNum < 1 || cellsNum > 32)
+      errors.push(`Battery Cells (S): ${batteryCells || 'empty'}`);
+    if (isNaN(parallelNum) || parallelNum < 1 || parallelNum > 32)
+      errors.push(`Parallel Cells (P): ${batteryParallel || 'empty'}`);
+    if (isNaN(capacityNum) || capacityNum <= 0 || capacityNum > 20)
+      errors.push(`Cell Capacity (Ah): ${cellCapacity || 'empty'}`);
+    if (
+      !(VALID_DASHBOARD_INDICATOR_COUNTS as readonly number[]).includes(dashboardIndicators.length)
+    ) {
       errors.push(`${t.dashboardIndicators}: ${t.dashboardIndicatorsCountWarning}`);
     }
 
     if (errors.length > 0) {
-      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error); } catch (e) {}
+      try {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      } catch (e) {}
       Alert.alert(t.invalidSettings, errors.join('\n'));
       return;
     }
@@ -199,7 +224,9 @@ export const SettingsScreen = () => {
 
     try {
       await updateSettings(fullSettings);
-      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch (e) {}
+      try {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch (e) {}
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2000);
     } catch (err) {
@@ -209,21 +236,17 @@ export const SettingsScreen = () => {
   };
 
   const handleResetSession = () => {
-    Alert.alert(
-      t.resetSessionTitle,
-      t.resetSessionDesc,
-      [
-        { text: t.cancel, style: 'cancel' },
-        {
-          text: t.reset,
-          style: 'destructive',
-          onPress: () => {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-            resetSession();
-          },
+    Alert.alert(t.resetSessionTitle, t.resetSessionDesc, [
+      { text: t.cancel, style: 'cancel' },
+      {
+        text: t.reset,
+        style: 'destructive',
+        onPress: () => {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+          resetSession();
         },
-      ]
-    );
+      },
+    ]);
   };
 
   return (
@@ -243,22 +266,33 @@ export const SettingsScreen = () => {
           )}
         </View>
 
-        <ScrollView style={[styles.scrollView, { backgroundColor: themeBg }]} contentContainerStyle={styles.scrollContent}>
-          
+        <ScrollView
+          style={[styles.scrollView, { backgroundColor: themeBg }]}
+          contentContainerStyle={styles.scrollContent}
+        >
           {/* Section 0: Interface Preferences */}
           <View style={styles.sectionHeaderContainer}>
             <MaterialCommunityIcons name="palette-outline" size={16} color="#6C63FF" />
             <Text style={[styles.sectionTitle, { color: themeSubText }]}>{t.generalSettings}</Text>
           </View>
 
-          <View style={[styles.card, { backgroundColor: themeCardBg, borderColor: themeCardBorder }]}>
+          <View
+            style={[styles.card, { backgroundColor: themeCardBg, borderColor: themeCardBorder }]}
+          >
             {/* Language Selection */}
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.language}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.languageDesc}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.languageDesc}
+                </Text>
               </View>
-              <View style={[styles.segmentedContainer, { backgroundColor: isLight ? '#EAEAEA' : '#0A0A0F', borderColor: themeBorder }]}>
+              <View
+                style={[
+                  styles.segmentedContainer,
+                  { backgroundColor: isLight ? '#EAEAEA' : '#0A0A0F', borderColor: themeBorder },
+                ]}
+              >
                 <Pressable
                   style={[styles.segmentBtn, language === 'en' && styles.segmentBtnActive]}
                   onPress={async () => {
@@ -267,7 +301,22 @@ export const SettingsScreen = () => {
                     await updateSettings({ language: 'en' });
                   }}
                 >
-                  <Text style={[styles.segmentText, { color: isLight && language !== 'en' ? '#555566' : (language === 'en' ? '#F0F0FF' : '#444466') }, language === 'en' && styles.segmentTextActive]}>EN</Text>
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      {
+                        color:
+                          isLight && language !== 'en'
+                            ? '#555566'
+                            : language === 'en'
+                              ? '#F0F0FF'
+                              : '#444466',
+                      },
+                      language === 'en' && styles.segmentTextActive,
+                    ]}
+                  >
+                    EN
+                  </Text>
                 </Pressable>
                 <Pressable
                   style={[styles.segmentBtn, language === 'es' && styles.segmentBtnActive]}
@@ -277,7 +326,22 @@ export const SettingsScreen = () => {
                     await updateSettings({ language: 'es' });
                   }}
                 >
-                  <Text style={[styles.segmentText, { color: isLight && language !== 'es' ? '#555566' : (language === 'es' ? '#F0F0FF' : '#444466') }, language === 'es' && styles.segmentTextActive]}>ES</Text>
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      {
+                        color:
+                          isLight && language !== 'es'
+                            ? '#555566'
+                            : language === 'es'
+                              ? '#F0F0FF'
+                              : '#444466',
+                      },
+                      language === 'es' && styles.segmentTextActive,
+                    ]}
+                  >
+                    ES
+                  </Text>
                 </Pressable>
               </View>
             </View>
@@ -290,7 +354,12 @@ export const SettingsScreen = () => {
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.theme}</Text>
                 <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.themeDesc}</Text>
               </View>
-              <View style={[styles.segmentedContainer, { backgroundColor: isLight ? '#EAEAEA' : '#0A0A0F', borderColor: themeBorder }]}>
+              <View
+                style={[
+                  styles.segmentedContainer,
+                  { backgroundColor: isLight ? '#EAEAEA' : '#0A0A0F', borderColor: themeBorder },
+                ]}
+              >
                 <Pressable
                   style={[styles.segmentBtn, theme === 'dark' && styles.segmentBtnActive]}
                   onPress={async () => {
@@ -299,7 +368,15 @@ export const SettingsScreen = () => {
                     await updateSettings({ theme: 'dark' });
                   }}
                 >
-                  <Text style={[styles.segmentText, { color: theme === 'dark' ? '#F0F0FF' : (isLight ? '#555566' : '#444466') }, theme === 'dark' && styles.segmentTextActive]}>{t.themeDark}</Text>
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      { color: theme === 'dark' ? '#F0F0FF' : isLight ? '#555566' : '#444466' },
+                      theme === 'dark' && styles.segmentTextActive,
+                    ]}
+                  >
+                    {t.themeDark}
+                  </Text>
                 </Pressable>
                 <Pressable
                   style={[styles.segmentBtn, theme === 'light' && styles.segmentBtnActive]}
@@ -309,7 +386,15 @@ export const SettingsScreen = () => {
                     await updateSettings({ theme: 'light' });
                   }}
                 >
-                  <Text style={[styles.segmentText, { color: theme === 'light' ? '#F0F0FF' : (isLight ? '#555566' : '#444466') }, theme === 'light' && styles.segmentTextActive]}>{t.themeLight}</Text>
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      { color: theme === 'light' ? '#F0F0FF' : isLight ? '#555566' : '#444466' },
+                      theme === 'light' && styles.segmentTextActive,
+                    ]}
+                  >
+                    {t.themeLight}
+                  </Text>
                 </Pressable>
               </View>
             </View>
@@ -320,11 +405,16 @@ export const SettingsScreen = () => {
             <View style={[styles.settingRow, { zIndex: 1000 }]}>
               <View style={styles.labelCol}>
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.dashboardTheme}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.dashboardThemeDesc}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.dashboardThemeDesc}
+                </Text>
               </View>
               <View style={styles.dropdownWrapper}>
                 <Pressable
-                  style={[styles.dropdownHeader, { backgroundColor: isLight ? '#EAEAEA' : '#0A0A0F', borderColor: themeBorder }]}
+                  style={[
+                    styles.dropdownHeader,
+                    { backgroundColor: isLight ? '#EAEAEA' : '#0A0A0F', borderColor: themeBorder },
+                  ]}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     setShowThemeDropdown(!showThemeDropdown);
@@ -333,17 +423,27 @@ export const SettingsScreen = () => {
                   <Text style={[styles.dropdownHeaderText, { color: themeText }]}>
                     {dashboardTheme === 'pixelated' ? t.themePixelated : t.themeGt3}
                   </Text>
-                  <MaterialCommunityIcons 
-                    name={showThemeDropdown ? "chevron-up" : "chevron-down"} 
-                    size={16} 
-                    color={themeSubText} 
+                  <MaterialCommunityIcons
+                    name={showThemeDropdown ? 'chevron-up' : 'chevron-down'}
+                    size={16}
+                    color={themeSubText}
                   />
                 </Pressable>
-                
+
                 {showThemeDropdown && (
-                  <View style={[styles.dropdownList, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
+                  <View
+                    style={[
+                      styles.dropdownList,
+                      { backgroundColor: themeCardBg, borderColor: themeBorder },
+                    ]}
+                  >
                     <Pressable
-                      style={[styles.dropdownItem, dashboardTheme === 'pixelated' && { backgroundColor: isLight ? '#DCDCE6' : '#1C1C2A' }]}
+                      style={[
+                        styles.dropdownItem,
+                        dashboardTheme === 'pixelated' && {
+                          backgroundColor: isLight ? '#DCDCE6' : '#1C1C2A',
+                        },
+                      ]}
                       onPress={async () => {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                         setDashboardTheme('pixelated');
@@ -351,13 +451,20 @@ export const SettingsScreen = () => {
                         await updateSettings({ dashboard_theme: 'pixelated' });
                       }}
                     >
-                      <Text style={[styles.dropdownItemText, { color: themeText }]}>{t.themePixelated}</Text>
+                      <Text style={[styles.dropdownItemText, { color: themeText }]}>
+                        {t.themePixelated}
+                      </Text>
                       {dashboardTheme === 'pixelated' && (
                         <MaterialCommunityIcons name="check" size={14} color="#6C63FF" />
                       )}
                     </Pressable>
                     <Pressable
-                      style={[styles.dropdownItem, dashboardTheme === 'gt3' && { backgroundColor: isLight ? '#DCDCE6' : '#1C1C2A' }]}
+                      style={[
+                        styles.dropdownItem,
+                        dashboardTheme === 'gt3' && {
+                          backgroundColor: isLight ? '#DCDCE6' : '#1C1C2A',
+                        },
+                      ]}
                       onPress={async () => {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                         setDashboardTheme('gt3');
@@ -365,7 +472,9 @@ export const SettingsScreen = () => {
                         await updateSettings({ dashboard_theme: 'gt3' });
                       }}
                     >
-                      <Text style={[styles.dropdownItemText, { color: themeText }]}>{t.themeGt3}</Text>
+                      <Text style={[styles.dropdownItemText, { color: themeText }]}>
+                        {t.themeGt3}
+                      </Text>
                       {dashboardTheme === 'gt3' && (
                         <MaterialCommunityIcons name="check" size={14} color="#6C63FF" />
                       )}
@@ -380,8 +489,12 @@ export const SettingsScreen = () => {
             {/* Dashboard Indicators Selection */}
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
-                <Text style={[styles.settingLabel, { color: themeText }]}>{t.dashboardIndicators}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.dashboardIndicatorsDesc}</Text>
+                <Text style={[styles.settingLabel, { color: themeText }]}>
+                  {t.dashboardIndicators}
+                </Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.dashboardIndicatorsDesc}
+                </Text>
               </View>
             </View>
             <View style={styles.indicatorGrid}>
@@ -392,7 +505,10 @@ export const SettingsScreen = () => {
                     key={id}
                     style={[
                       styles.indicatorChip,
-                      { borderColor: themeBorder, backgroundColor: active ? '#6C63FF' : (isLight ? '#EAEAEA' : '#0A0A0F') },
+                      {
+                        borderColor: themeBorder,
+                        backgroundColor: active ? '#6C63FF' : isLight ? '#EAEAEA' : '#0A0A0F',
+                      },
                     ]}
                     onPress={async () => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -408,15 +524,28 @@ export const SettingsScreen = () => {
                       }
                       const next = active
                         ? dashboardIndicators.filter((x) => x !== id)
-                        : [...dashboardIndicators, id].sort((a, b) => DASHBOARD_INDICATOR_IDS.indexOf(a) - DASHBOARD_INDICATOR_IDS.indexOf(b));
+                        : [...dashboardIndicators, id].sort(
+                            (a, b) =>
+                              DASHBOARD_INDICATOR_IDS.indexOf(a) -
+                              DASHBOARD_INDICATOR_IDS.indexOf(b),
+                          );
                       setDashboardIndicators(next);
                       // Only persist once the selection count keeps the 3-per-row grid symmetric (3, 6, or 9)
-                      if ((VALID_DASHBOARD_INDICATOR_COUNTS as readonly number[]).includes(next.length)) {
+                      if (
+                        (VALID_DASHBOARD_INDICATOR_COUNTS as readonly number[]).includes(
+                          next.length,
+                        )
+                      ) {
                         await updateSettings({ dashboard_indicators: next });
                       }
                     }}
                   >
-                    <Text style={[styles.indicatorChipText, { color: active ? '#F0F0FF' : themeSubText }]}>
+                    <Text
+                      style={[
+                        styles.indicatorChipText,
+                        { color: active ? '#F0F0FF' : themeSubText },
+                      ]}
+                    >
                       {INDICATOR_LABELS[id](t)}
                     </Text>
                   </Pressable>
@@ -427,14 +556,23 @@ export const SettingsScreen = () => {
               style={[
                 styles.indicatorCountHint,
                 {
-                  color: (VALID_DASHBOARD_INDICATOR_COUNTS as readonly number[]).includes(dashboardIndicators.length)
-                    ? (isLight ? '#008B00' : '#00E676')
+                  color: (VALID_DASHBOARD_INDICATOR_COUNTS as readonly number[]).includes(
+                    dashboardIndicators.length,
+                  )
+                    ? isLight
+                      ? '#008B00'
+                      : '#00E676'
                     : '#FF9100',
                 },
               ]}
             >
-              {(VALID_DASHBOARD_INDICATOR_COUNTS as readonly number[]).includes(dashboardIndicators.length)
-                ? t.dashboardIndicatorsCountOk.replace('{count}', String(dashboardIndicators.length))
+              {(VALID_DASHBOARD_INDICATOR_COUNTS as readonly number[]).includes(
+                dashboardIndicators.length,
+              )
+                ? t.dashboardIndicatorsCountOk.replace(
+                    '{count}',
+                    String(dashboardIndicators.length),
+                  )
                 : t.dashboardIndicatorsCountWarning}
             </Text>
 
@@ -444,7 +582,9 @@ export const SettingsScreen = () => {
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.amoledMode}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.amoledModeDesc}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.amoledModeDesc}
+                </Text>
               </View>
               <Switch
                 value={amoledMode}
@@ -464,7 +604,9 @@ export const SettingsScreen = () => {
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.keepScreenAwake}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.keepScreenAwakeDesc}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.keepScreenAwakeDesc}
+                </Text>
               </View>
               <Switch
                 value={keepScreenAwake}
@@ -484,7 +626,9 @@ export const SettingsScreen = () => {
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.useGpsSpeed}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.useGpsSpeedDesc}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.useGpsSpeedDesc}
+                </Text>
               </View>
               <Switch
                 value={useGpsSpeed}
@@ -504,7 +648,9 @@ export const SettingsScreen = () => {
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.autoRecordLogs}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.autoRecordLogsDesc}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.autoRecordLogsDesc}
+                </Text>
               </View>
               <Switch
                 value={autoRecordLogs}
@@ -523,8 +669,12 @@ export const SettingsScreen = () => {
             {/* Auto-connect Last Device Toggle */}
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
-                <Text style={[styles.settingLabel, { color: themeText }]}>{t.autoConnectLastDevice}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.autoConnectLastDeviceDesc}</Text>
+                <Text style={[styles.settingLabel, { color: themeText }]}>
+                  {t.autoConnectLastDevice}
+                </Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.autoConnectLastDeviceDesc}
+                </Text>
               </View>
               <Switch
                 value={autoConnectLastDevice}
@@ -544,7 +694,9 @@ export const SettingsScreen = () => {
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.useGforce}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.useGforceDesc}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.useGforceDesc}
+                </Text>
               </View>
               <Switch
                 value={useGforce}
@@ -563,8 +715,12 @@ export const SettingsScreen = () => {
                 <View style={styles.divider} />
                 <View style={styles.settingRow}>
                   <View style={styles.labelCol}>
-                    <Text style={[styles.settingLabel, { color: themeText }]}>{t.gforceOnlyConnected}</Text>
-                    <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.gforceOnlyConnectedDesc}</Text>
+                    <Text style={[styles.settingLabel, { color: themeText }]}>
+                      {t.gforceOnlyConnected}
+                    </Text>
+                    <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                      {t.gforceOnlyConnectedDesc}
+                    </Text>
                   </View>
                   <Switch
                     value={gforceOnlyConnected}
@@ -579,7 +735,6 @@ export const SettingsScreen = () => {
                 </View>
               </>
             )}
-
           </View>
 
           {/* Section 1: Mechanical Speed Calibration */}
@@ -588,14 +743,23 @@ export const SettingsScreen = () => {
             <Text style={[styles.sectionTitle, { color: themeSubText }]}>{t.mechTitle}</Text>
           </View>
 
-          <View style={[styles.card, { backgroundColor: themeCardBg, borderColor: themeCardBorder }]}>
+          <View
+            style={[styles.card, { backgroundColor: themeCardBg, borderColor: themeCardBorder }]}
+          >
             {/* Speed Unit */}
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.speedUnit}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.speedUnitDesc}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.speedUnitDesc}
+                </Text>
               </View>
-              <View style={[styles.segmentedContainer, { backgroundColor: isLight ? '#EAEAEA' : '#0A0A0F', borderColor: themeBorder }]}>
+              <View
+                style={[
+                  styles.segmentedContainer,
+                  { backgroundColor: isLight ? '#EAEAEA' : '#0A0A0F', borderColor: themeBorder },
+                ]}
+              >
                 <Pressable
                   style={[styles.segmentBtn, speedUnit === 'kmh' && styles.segmentBtnActive]}
                   onPress={async () => {
@@ -604,7 +768,22 @@ export const SettingsScreen = () => {
                     await updateSettings({ speed_unit: 'kmh' });
                   }}
                 >
-                  <Text style={[styles.segmentText, { color: isLight && speedUnit !== 'kmh' ? '#555566' : (speedUnit === 'kmh' ? '#F0F0FF' : '#444466') }, speedUnit === 'kmh' && styles.segmentTextActive]}>KM/H</Text>
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      {
+                        color:
+                          isLight && speedUnit !== 'kmh'
+                            ? '#555566'
+                            : speedUnit === 'kmh'
+                              ? '#F0F0FF'
+                              : '#444466',
+                      },
+                      speedUnit === 'kmh' && styles.segmentTextActive,
+                    ]}
+                  >
+                    KM/H
+                  </Text>
                 </Pressable>
                 <Pressable
                   style={[styles.segmentBtn, speedUnit === 'mph' && styles.segmentBtnActive]}
@@ -614,7 +793,22 @@ export const SettingsScreen = () => {
                     await updateSettings({ speed_unit: 'mph' });
                   }}
                 >
-                  <Text style={[styles.segmentText, { color: isLight && speedUnit !== 'mph' ? '#555566' : (speedUnit === 'mph' ? '#F0F0FF' : '#444466') }, speedUnit === 'mph' && styles.segmentTextActive]}>MPH</Text>
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      {
+                        color:
+                          isLight && speedUnit !== 'mph'
+                            ? '#555566'
+                            : speedUnit === 'mph'
+                              ? '#F0F0FF'
+                              : '#444466',
+                      },
+                      speedUnit === 'mph' && styles.segmentTextActive,
+                    ]}
+                  >
+                    MPH
+                  </Text>
                 </Pressable>
               </View>
             </View>
@@ -625,9 +819,16 @@ export const SettingsScreen = () => {
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.motorPoles}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.motorPolesDesc}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.motorPolesDesc}
+                </Text>
               </View>
-              <View style={[styles.stepperContainer, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', borderColor: themeBorder }]}>
+              <View
+                style={[
+                  styles.stepperContainer,
+                  { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', borderColor: themeBorder },
+                ]}
+              >
                 <Pressable
                   style={[styles.stepperBtn, { backgroundColor: isLight ? '#EAEAEA' : '#1C1C27' }]}
                   onPress={() => adjustValue(setMotorPoles, motorPoles, -2)}
@@ -655,9 +856,16 @@ export const SettingsScreen = () => {
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.gearRatio}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.gearRatioDesc}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.gearRatioDesc}
+                </Text>
               </View>
-              <View style={[styles.stepperContainer, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', borderColor: themeBorder }]}>
+              <View
+                style={[
+                  styles.stepperContainer,
+                  { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', borderColor: themeBorder },
+                ]}
+              >
                 <Pressable
                   style={[styles.stepperBtn, { backgroundColor: isLight ? '#EAEAEA' : '#1C1C27' }]}
                   onPress={() => adjustValue(setGearRatio, gearRatio, -0.1, true)}
@@ -685,9 +893,16 @@ export const SettingsScreen = () => {
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.wheelDiameter}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.wheelDiameterDesc}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.wheelDiameterDesc}
+                </Text>
               </View>
-              <View style={[styles.stepperContainer, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', borderColor: themeBorder }]}>
+              <View
+                style={[
+                  styles.stepperContainer,
+                  { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', borderColor: themeBorder },
+                ]}
+              >
                 <Pressable
                   style={[styles.stepperBtn, { backgroundColor: isLight ? '#EAEAEA' : '#1C1C27' }]}
                   onPress={() => adjustValue(setWheelDiameter, wheelDiameter, -5)}
@@ -716,7 +931,9 @@ export const SettingsScreen = () => {
             <Text style={[styles.sectionTitle, { color: themeSubText }]}>{t.tempTitle}</Text>
           </View>
 
-          <View style={[styles.card, { backgroundColor: themeCardBg, borderColor: themeCardBorder }]}>
+          <View
+            style={[styles.card, { backgroundColor: themeCardBg, borderColor: themeCardBorder }]}
+          >
             {/* FET Warnings */}
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
@@ -725,7 +942,14 @@ export const SettingsScreen = () => {
               </View>
               <View style={styles.dualInputs}>
                 <TextInput
-                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: '#FFB300' }]}
+                  style={[
+                    styles.smallTextInput,
+                    {
+                      backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F',
+                      color: themeText,
+                      borderColor: '#FFB300',
+                    },
+                  ]}
                   keyboardType="number-pad"
                   value={tempFetWarning}
                   onChangeText={setTempFetWarning}
@@ -733,7 +957,14 @@ export const SettingsScreen = () => {
                   placeholderTextColor="#888"
                 />
                 <TextInput
-                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: '#FF3D5A' }]}
+                  style={[
+                    styles.smallTextInput,
+                    {
+                      backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F',
+                      color: themeText,
+                      borderColor: '#FF3D5A',
+                    },
+                  ]}
                   keyboardType="number-pad"
                   value={tempFetDanger}
                   onChangeText={setTempFetDanger}
@@ -749,11 +980,20 @@ export const SettingsScreen = () => {
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.motorTemp}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.motorTempDesc}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.motorTempDesc}
+                </Text>
               </View>
               <View style={styles.dualInputs}>
                 <TextInput
-                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: '#FFB300' }]}
+                  style={[
+                    styles.smallTextInput,
+                    {
+                      backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F',
+                      color: themeText,
+                      borderColor: '#FFB300',
+                    },
+                  ]}
                   keyboardType="number-pad"
                   value={tempMotorWarning}
                   onChangeText={setTempMotorWarning}
@@ -761,7 +1001,14 @@ export const SettingsScreen = () => {
                   placeholderTextColor="#888"
                 />
                 <TextInput
-                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: '#FF3D5A' }]}
+                  style={[
+                    styles.smallTextInput,
+                    {
+                      backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F',
+                      color: themeText,
+                      borderColor: '#FF3D5A',
+                    },
+                  ]}
                   keyboardType="number-pad"
                   value={tempMotorDanger}
                   onChangeText={setTempMotorDanger}
@@ -780,12 +1027,21 @@ export const SettingsScreen = () => {
                   {language === 'es' ? 'LÍMITE DE CORRIENTE (A)' : 'CURRENT LIMIT (A)'}
                 </Text>
                 <Text style={[styles.settingDesc, { color: themeDescColor }]}>
-                  {language === 'es' ? 'Corriente de motor (Alerta / Peligro)' : 'Motor current thresholds (Warn / Danger)'}
+                  {language === 'es'
+                    ? 'Corriente de motor (Alerta / Peligro)'
+                    : 'Motor current thresholds (Warn / Danger)'}
                 </Text>
               </View>
               <View style={styles.dualInputs}>
                 <TextInput
-                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: '#FFB300' }]}
+                  style={[
+                    styles.smallTextInput,
+                    {
+                      backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F',
+                      color: themeText,
+                      borderColor: '#FFB300',
+                    },
+                  ]}
                   keyboardType="number-pad"
                   value={currentWarning}
                   onChangeText={setCurrentWarning}
@@ -793,7 +1049,14 @@ export const SettingsScreen = () => {
                   placeholderTextColor="#888"
                 />
                 <TextInput
-                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: '#FF3D5A' }]}
+                  style={[
+                    styles.smallTextInput,
+                    {
+                      backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F',
+                      color: themeText,
+                      borderColor: '#FF3D5A',
+                    },
+                  ]}
                   keyboardType="number-pad"
                   value={currentDanger}
                   onChangeText={setCurrentDanger}
@@ -810,14 +1073,23 @@ export const SettingsScreen = () => {
             <Text style={[styles.sectionTitle, { color: themeSubText }]}>{t.elecTitle}</Text>
           </View>
 
-          <View style={[styles.card, { backgroundColor: themeCardBg, borderColor: themeCardBorder }]}>
+          <View
+            style={[styles.card, { backgroundColor: themeCardBg, borderColor: themeCardBorder }]}
+          >
             {/* Battery Cells Selection */}
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.batteryCells}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.batteryCellsDesc}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.batteryCellsDesc}
+                </Text>
               </View>
-              <View style={[styles.stepperContainer, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', borderColor: themeBorder }]}>
+              <View
+                style={[
+                  styles.stepperContainer,
+                  { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', borderColor: themeBorder },
+                ]}
+              >
                 <Pressable
                   style={[styles.stepperBtn, { backgroundColor: isLight ? '#EAEAEA' : '#1C1C27' }]}
                   onPress={() => adjustValue(setBatteryCells, batteryCells, -1)}
@@ -845,9 +1117,16 @@ export const SettingsScreen = () => {
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.batteryParallel}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.batteryParallelDesc}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.batteryParallelDesc}
+                </Text>
               </View>
-              <View style={[styles.stepperContainer, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', borderColor: themeBorder }]}>
+              <View
+                style={[
+                  styles.stepperContainer,
+                  { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', borderColor: themeBorder },
+                ]}
+              >
                 <Pressable
                   style={[styles.stepperBtn, { backgroundColor: isLight ? '#EAEAEA' : '#1C1C27' }]}
                   onPress={() => adjustValue(setBatteryParallel, batteryParallel, -1)}
@@ -875,9 +1154,16 @@ export const SettingsScreen = () => {
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.cellCapacity}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor }]}>{t.cellCapacityDesc}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.cellCapacityDesc}
+                </Text>
               </View>
-              <View style={[styles.stepperContainer, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', borderColor: themeBorder }]}>
+              <View
+                style={[
+                  styles.stepperContainer,
+                  { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', borderColor: themeBorder },
+                ]}
+              >
                 <Pressable
                   style={[styles.stepperBtn, { backgroundColor: isLight ? '#EAEAEA' : '#1C1C27' }]}
                   onPress={() => adjustValue(setCellCapacity, cellCapacity, -0.1, true)}
@@ -905,16 +1191,43 @@ export const SettingsScreen = () => {
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.lowVoltage}</Text>
-                <Text style={[styles.settingDesc, { color: themeDescColor, marginBottom: 4 }]}>{t.lowVoltageDesc}</Text>
-                <Text style={{ color: isLight ? '#008B00' : '#00E676', fontSize: 10, fontWeight: '700', fontFamily: 'monospace' }}>
+                <Text style={[styles.settingDesc, { color: themeDescColor, marginBottom: 4 }]}>
+                  {t.lowVoltageDesc}
+                </Text>
+                <Text
+                  style={{
+                    color: isLight ? '#008B00' : '#00E676',
+                    fontSize: 10,
+                    fontWeight: '700',
+                    fontFamily: 'monospace',
+                  }}
+                >
                   {t.lowVoltagePack
-                    .replace('{warn}', ((parseFloat(voltageWarningPerCell) || 0) * (parseInt(batteryCells, 10) || 12)).toFixed(1))
-                    .replace('{danger}', ((parseFloat(voltageDangerPerCell) || 0) * (parseInt(batteryCells, 10) || 12)).toFixed(1))}
+                    .replace(
+                      '{warn}',
+                      (
+                        (parseFloat(voltageWarningPerCell) || 0) *
+                        (parseInt(batteryCells, 10) || 12)
+                      ).toFixed(1),
+                    )
+                    .replace(
+                      '{danger}',
+                      (
+                        (parseFloat(voltageDangerPerCell) || 0) * (parseInt(batteryCells, 10) || 12)
+                      ).toFixed(1),
+                    )}
                 </Text>
               </View>
               <View style={styles.dualInputs}>
                 <TextInput
-                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: '#FFB300' }]}
+                  style={[
+                    styles.smallTextInput,
+                    {
+                      backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F',
+                      color: themeText,
+                      borderColor: '#FFB300',
+                    },
+                  ]}
                   keyboardType="numeric"
                   value={voltageWarningPerCell}
                   onChangeText={setVoltageWarningPerCell}
@@ -922,7 +1235,14 @@ export const SettingsScreen = () => {
                   placeholderTextColor="#888"
                 />
                 <TextInput
-                  style={[styles.smallTextInput, { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', color: themeText, borderColor: '#FF3D5A' }]}
+                  style={[
+                    styles.smallTextInput,
+                    {
+                      backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F',
+                      color: themeText,
+                      borderColor: '#FF3D5A',
+                    },
+                  ]}
                   keyboardType="numeric"
                   value={voltageDangerPerCell}
                   onChangeText={setVoltageDangerPerCell}
@@ -948,7 +1268,15 @@ export const SettingsScreen = () => {
 
           <View style={styles.statusFooter}>
             <Text style={[styles.statusFooterText, { color: themeSubText }]}>
-              {t.linkState}: <Text style={{ color: connectionState === 'connected' ? '#00E676' : '#FF3D5A', fontWeight: 'bold' }}>{connectionState.toUpperCase()}</Text>
+              {t.linkState}:{' '}
+              <Text
+                style={{
+                  color: connectionState === 'connected' ? '#00E676' : '#FF3D5A',
+                  fontWeight: 'bold',
+                }}
+              >
+                {connectionState.toUpperCase()}
+              </Text>
             </Text>
             <Text style={[styles.statusFooterText, { color: themeDescColor, fontSize: 11 }]}>
               {t.developedBy}
