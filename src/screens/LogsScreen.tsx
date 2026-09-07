@@ -58,7 +58,7 @@ export const LogsScreen = () => {
   // Reload history when recording stops (manual or auto-stop)
   const prevRecordingRef = React.useRef(isRecording);
   useEffect(() => {
-    SessionLogger.onRecordingStateChange = (recordingState) => {
+    const unsubscribe = SessionLogger.subscribe((recordingState) => {
       setIsRecording(recordingState);
       // When recording stops, refresh the history list
       if (!recordingState && prevRecordingRef.current) {
@@ -66,7 +66,8 @@ export const LogsScreen = () => {
         loadHistory();
       }
       prevRecordingRef.current = recordingState;
-    };
+    });
+    return unsubscribe;
   }, [loadHistory]);
 
   const handleRecordToggle = async () => {

@@ -61,36 +61,74 @@ class SessionLogger {
   private currentSessionId: string | null = null;
   private currentFilename: string | null = null;
   private polledEscIds: number[] = [0];
-  private _logsDirPromise: Promise<string> | null = null;
+  private listeners: Set<(isRecording: boolean) => void> = new Set();
 
   public onRecordingStateChange: (isRecording: boolean) => void = () => {};
 
+  public subscribe(listener: (isRecording: boolean) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notifyRecordingState(isRecording: boolean): void {
+    this.listeners.forEach((fn) => {
+      try {
+        fn(isRecording);
+      } catch (e) {
+        console.error('[LOGGER] Listener error:', e);
+      }
+    });
+    if (typeof this.onRecordingStateChange === 'function') {
+      try {
+        this.onRecordingStateChange(isRecording);
+      } catch (e) {}
+    }
+  }
+
   /**
    * Returns the logs directory URI.
-   * Uses app internal document directory for guaranteed write access on all Android versions.
-   * External Downloads access requires SAF on Android 10+ and is handled via sharing.
+   * Uses app internal document directory (with cache fallback) for guaranteed write access.
    */
-  private getLogsDir(): Promise<string> {
-    if (this._logsDirPromise) return this._logsDirPromise;
-    this._logsDirPromise = (async () => {
-      const dir = `${FileSystem.documentDirectory}bitdrive-logs/`;
-      try {
-        const dirInfo = await FileSystem.getInfoAsync(dir);
-        if (!dirInfo.exists) {
-          await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
-          console.log('[LOGGER] Created logs directory:', dir);
-        }
-        return dir;
-      } catch (e) {
-        console.error('[LOGGER] Failed to create logs directory:', e);
-        throw e;
+  public async getLogsDir(): Promise<string> {
+    const baseDir = FileSystem.documentDirectory || FileSystem.cacheDirectory;
+    if (!baseDir) {
+      throw new Error('FileSystem storage directory is not available');
+    }
+    const normalizedBase = baseDir.endsWith('/') ? baseDir : `${baseDir}/`;
+    const dir = `${normalizedBase}bitdrive-logs/`;
+    try {
+      const dirInfo = await FileSystem.getInfoAsync(dir);
+      if (!dirInfo.exists) {
+        await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+        console.log('[LOGGER] Created logs directory:', dir);
       }
-    })();
-    return this._logsDirPromise;
+      return dir;
+    } catch (e) {
+      console.error('[LOGGER] Failed to ensure logs directory:', e);
+      throw e;
+    }
   }
 
   public isRecording(): boolean {
     return this.isRecordingSession;
+  }
+
+  /**
+   * Writes current CSV buffer to disk
+   */
+  private async writeCsvFile(): Promise<void> {
+    if (!this.currentFilename) return;
+    try {
+      const logsDir = await this.getLogsDir();
+      const fileUri = `${logsDir}${this.currentFilename}`;
+      const csv = this.compileToCSV();
+      await FileSystem.writeAsStringAsync(fileUri, csv);
+      console.log(`[LOGGER] CSV saved: ${fileUri} (${this.currentLogs.length} rows)`);
+    } catch (e) {
+      console.error('[LOGGER] Error writing CSV file:', e);
+    }
   }
 
   /**
@@ -107,7 +145,7 @@ class SessionLogger {
     this.currentFilename = `${this.currentSessionId}.csv`;
     const initialPolledIds = useVescStore.getState().polledEscIds;
     this.polledEscIds = initialPolledIds.length > 0 ? [...initialPolledIds] : [0];
-    this.onRecordingStateChange(true);
+    this.notifyRecordingState(true);
 
     // Create an initial history entry immediately so a killed app still leaves a record
     this.upsertHistoryRecord({
@@ -118,6 +156,9 @@ class SessionLogger {
       distance: 0,
       maxPower: 0,
     }).catch((e) => console.error('[LOGGER] Failed to create initial session record:', e));
+
+    // Immediately write initial CSV with headers so the file is guaranteed to exist on disk
+    this.writeCsvFile().catch((e) => console.error('[LOGGER] Failed to write initial CSV:', e));
 
     this.checkpointIntervalId = setInterval(() => {
       this.checkpoint().catch((e) => console.error('[LOGGER] Checkpoint failed:', e));
@@ -232,18 +273,8 @@ class SessionLogger {
       console.error('[LOGGER] Failed to checkpoint session history:', e);
     }
 
-    if (this.currentLogs.length > 0) {
-      try {
-        const logsDir = await this.getLogsDir();
-        const fileUri = `${logsDir}${this.currentFilename}`;
-        await FileSystem.writeAsStringAsync(fileUri, this.compileToCSV());
-        console.log(
-          `[LOGGER] Checkpoint CSV written: ${fileUri} (${this.currentLogs.length} rows)`,
-        );
-      } catch (e) {
-        console.error('[LOGGER] Error writing checkpoint CSV:', e);
-      }
-    }
+    // Always persist CSV even if currentLogs is empty (guarantees file exists)
+    await this.writeCsvFile();
   }
 
   /**
@@ -253,7 +284,7 @@ class SessionLogger {
     if (!this.isRecordingSession) return null;
     console.log('[LOGGER] Stopping Session Recording...');
     this.isRecordingSession = false;
-    this.onRecordingStateChange(false);
+    this.notifyRecordingState(false);
 
     if (this.recordingIntervalId) {
       clearInterval(this.recordingIntervalId);
@@ -393,7 +424,9 @@ class SessionLogger {
   public async getHistory(): Promise<SessionRecord[]> {
     try {
       const rawHistory = await AsyncStorage.getItem('vesc_session_history');
-      return rawHistory ? JSON.parse(rawHistory) : [];
+      if (!rawHistory) return [];
+      const parsed = JSON.parse(rawHistory);
+      return Array.isArray(parsed) ? parsed : [];
     } catch (e) {
       console.error('[LOGGER] Failed to get session history list:', e);
       return [];
@@ -402,13 +435,23 @@ class SessionLogger {
 
   /**
    * Share/Export a specific session using OS sharing sheet.
-   * On Android also tries to copy to Downloads for user convenience.
+   * On Android also handles system share intent.
    */
   public async exportCSV(record: SessionRecord): Promise<void> {
-    const logsDir = await this.getLogsDir();
-    const fileUri = `${logsDir}${record.filename}`;
     try {
-      const fileInfo = await FileSystem.getInfoAsync(fileUri);
+      const logsDir = await this.getLogsDir();
+      const filename = record.filename || `${record.id}.csv`;
+      const fileUri = `${logsDir}${filename}`;
+
+      let fileInfo = await FileSystem.getInfoAsync(fileUri);
+      if (!fileInfo.exists) {
+        // Self-heal: recreate CSV with headers if file was lost/empty
+        console.warn(`[LOGGER] Session file missing on disk for ${record.id}, recreating...`);
+        const fallbackCsv = this.compileToCSV();
+        await FileSystem.writeAsStringAsync(fileUri, fallbackCsv);
+        fileInfo = await FileSystem.getInfoAsync(fileUri);
+      }
+
       if (!fileInfo.exists) {
         Alert.alert('Error', 'Session CSV file not found. The file may have been deleted.');
         return;
@@ -427,7 +470,7 @@ class SessionLogger {
       });
     } catch (e: any) {
       console.error('[LOGGER] Failed to export CSV:', e);
-      Alert.alert('Error', `Export error: ${e.message}`);
+      Alert.alert('Error', `Export error: ${e?.message || e}`);
     }
   }
 
@@ -440,20 +483,77 @@ class SessionLogger {
 
     if (index !== -1) {
       const record = history[index];
-      const logsDir = await this.getLogsDir();
-      const fileUri = `${logsDir}${record.filename}`;
-
       try {
+        const logsDir = await this.getLogsDir();
+        const filename = record.filename || `${record.id}.csv`;
+        const fileUri = `${logsDir}${filename}`;
         await FileSystem.deleteAsync(fileUri, { idempotent: true });
         console.log(`[LOGGER] Session file deleted: ${fileUri}`);
-
-        history.splice(index, 1);
-        await AsyncStorage.setItem('vesc_session_history', JSON.stringify(history));
       } catch (e) {
-        console.error('[LOGGER] Error deleting session file:', e);
+        console.warn(
+          '[LOGGER] Error deleting session file from disk (removing from history anyway):',
+          e,
+        );
       }
+
+      history.splice(index, 1);
+      await AsyncStorage.setItem('vesc_session_history', JSON.stringify(history));
+    }
+  }
+
+  /**
+   * Clears all session records from history and local storage
+   */
+  public async clearAllHistory(): Promise<void> {
+    try {
+      const history = await this.getHistory();
+      for (const record of history) {
+        try {
+          const logsDir = await this.getLogsDir();
+          const filename = record.filename || `${record.id}.csv`;
+          await FileSystem.deleteAsync(`${logsDir}${filename}`, { idempotent: true });
+        } catch {}
+      }
+      await AsyncStorage.removeItem('vesc_session_history');
+      console.log('[LOGGER] All session records and files cleared');
+    } catch (e) {
+      console.error('[LOGGER] Failed to clear history:', e);
     }
   }
 }
 
-export default new SessionLogger();
+const sessionLoggerInstance = new SessionLogger();
+
+// Automatically handle auto_record_logs when VESC connection state changes
+let prevConnState = useVescStore.getState().connectionState;
+let prevAutoRecord = !!useVescStore.getState().settings.auto_record_logs;
+
+useVescStore.subscribe((state) => {
+  const connState = state.connectionState;
+  const autoRecord = !!state.settings.auto_record_logs;
+
+  if (prevConnState !== 'connected' && connState === 'connected' && autoRecord) {
+    if (!sessionLoggerInstance.isRecording()) {
+      console.log('[LOGGER] Auto-recording started upon VESC connection');
+      sessionLoggerInstance.startRecording();
+    }
+  } else if (prevConnState === 'connected' && connState !== 'connected') {
+    if (sessionLoggerInstance.isRecording()) {
+      console.log('[LOGGER] Auto-recording stopped upon VESC disconnection');
+      sessionLoggerInstance.stopRecording().catch((e) => {
+        console.error('[LOGGER] Error stopping recording on disconnect:', e);
+      });
+    }
+  } else if (connState === 'connected' && !prevAutoRecord && autoRecord) {
+    if (!sessionLoggerInstance.isRecording()) {
+      console.log('[LOGGER] Auto-recording started after setting enabled while connected');
+      sessionLoggerInstance.startRecording();
+    }
+  }
+
+  prevConnState = connState;
+  prevAutoRecord = autoRecord;
+});
+
+export { SessionLogger };
+export default sessionLoggerInstance;
