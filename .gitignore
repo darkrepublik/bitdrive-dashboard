@@ -53,3 +53,9 @@ yarn-error.*
 
 # releases
 /releases/
+
+# local tooling, backups and archives
+.android_backup/
+.atl/
+*.zip
+.codegraph/

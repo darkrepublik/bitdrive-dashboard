@@ -2,6 +2,10 @@ import React from 'react';
 import { render } from '@testing-library/react-native';
 import { MinimalDashboardView } from '../components/MinimalDashboardView';
 
+jest.mock('@expo/vector-icons', () => ({
+  MaterialCommunityIcons: () => null,
+}));
+
 const baseProps = {
   speedStr: '32',
   speedUnit: 'kmh' as const,
@@ -32,7 +36,7 @@ const baseProps = {
 };
 
 describe('MinimalDashboardView', () => {
-  it('renders the approved telemetry hierarchy without invented controls', async () => {
+  it('renders symmetrical cockpit telemetry without unused controls (no sport, luces, hold to end ride)', async () => {
     const view = await render(<MinimalDashboardView {...baseProps} />);
 
     expect(view.getByText('REGEN')).toBeTruthy();
@@ -45,11 +49,16 @@ describe('MinimalDashboardView', () => {
     expect(view.getByText('38')).toBeTruthy();
     expect(view.getByText('26:30')).toBeTruthy();
     expect(view.getByText(/^8\.6/)).toBeTruthy();
-    expect(view.queryByText(/light/i)).toBeNull();
-    expect(view.queryByText(/sport/i)).toBeNull();
+    expect(view.getByTestId('minimal-battery-fill')).toBeTruthy();
+
+    // Verify removed unused controls
+    expect(view.queryByText('Sport')).toBeNull();
+    expect(view.queryByTestId('minimal-headlight-button')).toBeNull();
+    expect(view.queryByTestId('minimal-end-ride-button')).toBeNull();
+    expect(view.queryByText('Hold to End Ride')).toBeNull();
   });
 
-  it('keeps supplemental indicators in selected order and omits primary duplicates', async () => {
+  it('keeps supplemental indicators in selected order, omits corner duplicates, and maintains symmetry', async () => {
     const view = await render(
       <MinimalDashboardView
         {...baseProps}
