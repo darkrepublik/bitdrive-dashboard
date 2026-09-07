@@ -421,7 +421,11 @@ export const SettingsScreen = () => {
                   }}
                 >
                   <Text style={[styles.dropdownHeaderText, { color: themeText }]}>
-                    {dashboardTheme === 'pixelated' ? t.themePixelated : t.themeGt3}
+                    {dashboardTheme === 'pixelated'
+                      ? t.themePixelated
+                      : dashboardTheme === 'gt3'
+                        ? t.themeGt3
+                        : t.themeMinimal}
                   </Text>
                   <MaterialCommunityIcons
                     name={showThemeDropdown ? 'chevron-up' : 'chevron-down'}
@@ -440,9 +444,10 @@ export const SettingsScreen = () => {
                     <Pressable
                       style={[
                         styles.dropdownItem,
-                        dashboardTheme === 'pixelated' && {
-                          backgroundColor: isLight ? '#DCDCE6' : '#1C1C2A',
-                        },
+                        dashboardTheme === 'pixelated' &&
+                          (isLight
+                            ? styles.dropdownItemSelectedLight
+                            : styles.dropdownItemSelectedDark),
                       ]}
                       onPress={async () => {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -461,9 +466,10 @@ export const SettingsScreen = () => {
                     <Pressable
                       style={[
                         styles.dropdownItem,
-                        dashboardTheme === 'gt3' && {
-                          backgroundColor: isLight ? '#DCDCE6' : '#1C1C2A',
-                        },
+                        dashboardTheme === 'gt3' &&
+                          (isLight
+                            ? styles.dropdownItemSelectedLight
+                            : styles.dropdownItemSelectedDark),
                       ]}
                       onPress={async () => {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -476,6 +482,28 @@ export const SettingsScreen = () => {
                         {t.themeGt3}
                       </Text>
                       {dashboardTheme === 'gt3' && (
+                        <MaterialCommunityIcons name="check" size={14} color="#6C63FF" />
+                      )}
+                    </Pressable>
+                    <Pressable
+                      style={[
+                        styles.dropdownItem,
+                        dashboardTheme === 'minimal' &&
+                          (isLight
+                            ? styles.dropdownItemSelectedLight
+                            : styles.dropdownItemSelectedDark),
+                      ]}
+                      onPress={async () => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                        setDashboardTheme('minimal');
+                        setShowThemeDropdown(false);
+                        await updateSettings({ dashboard_theme: 'minimal' });
+                      }}
+                    >
+                      <Text style={[styles.dropdownItemText, { color: themeText }]}>
+                        {t.themeMinimal}
+                      </Text>
+                      {dashboardTheme === 'minimal' && (
                         <MaterialCommunityIcons name="check" size={14} color="#6C63FF" />
                       )}
                     </Pressable>
@@ -1551,6 +1579,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 6,
     borderRadius: 4,
+  },
+  dropdownItemSelectedLight: {
+    backgroundColor: '#DCDCE6',
+  },
+  dropdownItemSelectedDark: {
+    backgroundColor: '#1C1C2A',
   },
   dropdownItemText: {
     fontFamily: 'Inter',

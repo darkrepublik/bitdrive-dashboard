@@ -15,6 +15,7 @@ import { FaultBanner } from '../components/FaultBanner';
 import { SessionBar } from '../components/SessionBar';
 import { BitDriveLogo } from '../components/BitDriveLogo';
 import { Gt3DashboardView } from '../components/Gt3DashboardView';
+import { MinimalDashboardView } from '../components/MinimalDashboardView';
 import { TRANSLATIONS } from '../utils/translations';
 import { erpmToKmh, calculateRemainingRangeKm } from '../utils/speedCalculator';
 import {
@@ -23,6 +24,7 @@ import {
   kmToMi,
   whPerKmToWhPerMi,
   DASHBOARD_INDICATOR_IDS,
+  DashboardIndicatorId,
 } from '../utils/constants';
 
 // Uniform pixel size for every bottom-grid indicator value so digits line up consistently
@@ -220,6 +222,8 @@ export const DashboardScreen = () => {
   const settings = useVescStore((state) => state.settings);
   const connectionState = useVescStore((state) => state.connectionState);
   const sessionDistance = useVescStore((state) => state.sessionDistance);
+  const sessionDuration = useVescStore((state) => state.sessionDuration);
+  const odometer = useVescStore((state) => state.odo);
   const sessionMaxPower = useVescStore((state) => state.sessionMaxPower);
   const sessionTopSpeed = useVescStore((state) => state.sessionTopSpeed);
   const rollingHistory5Min = useVescStore((state) => state.rollingHistory5Min);
@@ -410,7 +414,7 @@ export const DashboardScreen = () => {
         : valueTextColor;
 
   const ALL_INDICATOR_DEFS: Record<
-    string,
+    DashboardIndicatorId,
     { label: string; value: string; unit: string; color: string }
   > = {
     battery_v: {
@@ -492,7 +496,9 @@ export const DashboardScreen = () => {
     settings.dashboard_indicators && settings.dashboard_indicators.length >= 3
       ? settings.dashboard_indicators.filter((id) => ALL_INDICATOR_DEFS[id])
       : DASHBOARD_INDICATOR_IDS;
-  const indicators = enabledIndicatorIds.map((id) => ALL_INDICATOR_DEFS[id]).filter(Boolean);
+  const indicators = enabledIndicatorIds
+    .map((id) => ({ id, ...ALL_INDICATOR_DEFS[id] }))
+    .filter(Boolean);
   const indicatorRows: (typeof indicators)[] = [];
   for (let i = 0; i < indicators.length; i += 3) {
     indicatorRows.push(indicators.slice(i, i + 3));
@@ -500,6 +506,9 @@ export const DashboardScreen = () => {
 
   const speedStr =
     settings.use_gps_speed || connectionState === 'connected' ? speedVal.toFixed(0) : '0';
+  const connected = connectionState === 'connected';
+  const livePowerWatts = connected && values ? voltage * values.current_input : 0;
+  const displayOdometer = isMph ? kmToMi(odometer) : odometer;
 
   // Dynamic pixel size calculation based on the speed box's actual measured size,
   // so the number fills all available space — including any freed up when fewer
@@ -599,7 +608,36 @@ export const DashboardScreen = () => {
       </View>
 
       {/* Full-Screen Dashboard Layout based on Theme selection */}
-      {settings.dashboard_theme === 'gt3' ? (
+      {settings.dashboard_theme === 'minimal' ? (
+        <MinimalDashboardView
+          speedStr={speedStr}
+          speedUnit={settings.speed_unit || 'kmh'}
+          regenWatts={Math.max(0, -livePowerWatts)}
+          powerWatts={Math.max(0, livePowerWatts)}
+          odometer={displayOdometer}
+          tempFet={connected ? values?.temp_fet || 0 : 0}
+          tempMotor={connected ? values?.temp_motor || 0 : 0}
+          batteryPct={connected ? batteryPct : 0}
+          displayRemainingRange={connected ? displayRemainingRange : null}
+          elapsedTime={formatUptime(Math.floor(sessionDuration))}
+          displayTrip={displayTrip}
+          connected={connected}
+          isLight={isLight}
+          isAmoled={isAmoled}
+          labels={{
+            regen: t.minimalRegen,
+            power: t.minimalPower,
+            odometer: t.minimalOdometer,
+            controller: t.minimalController,
+            motor: t.minimalMotor,
+            battery: t.minimalBattery,
+            range: t.minimalRange,
+            elapsed: t.minimalElapsed,
+            trip: t.minimalTrip,
+          }}
+          indicators={indicators}
+        />
+      ) : settings.dashboard_theme === 'gt3' ? (
         <Gt3DashboardView
           voltage={voltage}
           batteryPct={batteryPct}
@@ -673,7 +711,7 @@ export const DashboardScreen = () => {
       )}
 
       {/* Fixed session summary strip above bottom tabs */}
-      <SessionBar />
+      {settings.dashboard_theme !== 'minimal' && <SessionBar />}
     </SafeAreaView>
   );
 };

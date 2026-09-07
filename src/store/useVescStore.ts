@@ -14,6 +14,8 @@ import {
   DashboardIndicatorId,
   DEFAULT_DASHBOARD_INDICATORS,
   VALID_DASHBOARD_INDICATOR_COUNTS,
+  DashboardTheme,
+  normalizeDashboardTheme,
 } from '../utils/constants';
 import BitDriveNative from '../native/BitDriveNative';
 import * as Haptics from 'expo-haptics';
@@ -45,7 +47,7 @@ export interface VescSettings {
   auto_connect_last_device?: boolean;
   use_gforce?: boolean;
   gforce_only_connected?: boolean;
-  dashboard_theme?: 'pixelated' | 'gt3';
+  dashboard_theme?: DashboardTheme;
   dashboard_indicators?: DashboardIndicatorId[];
 }
 
@@ -550,6 +552,7 @@ export const useVescStore = create<VescState>((set, get) => ({
           s.voltage_warning_per_cell = 3.4;
         if (typeof s.voltage_danger_per_cell !== 'number' || s.voltage_danger_per_cell <= 0)
           s.voltage_danger_per_cell = 3.1;
+        s.dashboard_theme = normalizeDashboardTheme(s.dashboard_theme);
         const validIndicators = Array.isArray(s.dashboard_indicators)
           ? (s.dashboard_indicators.filter((id) =>
               DASHBOARD_INDICATOR_IDS.includes(id as DashboardIndicatorId),

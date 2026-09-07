@@ -6,6 +6,7 @@ import {
   CELL_MIN_VOLTAGE,
   CELL_MAX_VOLTAGE,
   DEFAULT_BATTERY_CELLS,
+  normalizeDashboardTheme,
 } from '../utils/constants';
 
 describe('constants — CELL voltages', () => {
@@ -89,5 +90,15 @@ describe('getPackVoltageDanger', () => {
   it('calculates total pack danger voltage', () => {
     expect(getPackVoltageDanger(12, 3.1)).toBe(37.2);
     expect(getPackVoltageDanger(20, 3.1)).toBe(62.0);
+  });
+});
+
+describe('normalizeDashboardTheme', () => {
+  it('preserves the Minimal theme when settings are loaded', () => {
+    expect(normalizeDashboardTheme('minimal')).toBe('minimal');
+  });
+
+  it('falls back to Pixelated for an unknown persisted theme', () => {
+    expect(normalizeDashboardTheme('future-theme')).toBe('pixelated');
   });
 });

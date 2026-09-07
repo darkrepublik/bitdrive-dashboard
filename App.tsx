@@ -71,7 +71,7 @@ const LightAppTheme = {
   },
 };
 
-export default function App() {
+function AppContent() {
   const settings = useVescStore((state) => state.settings);
   const isLight = settings.theme === 'light';
   const isAmoled = !isLight && (settings.amoled_mode === true);
@@ -194,7 +194,7 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <SafeAreaProvider>
+      <>
         <StatusBar style={isLight ? 'dark' : 'light'} />
         <NavigationContainer theme={activeTheme}>
           <Tab.Navigator
@@ -233,8 +233,16 @@ export default function App() {
             <Tab.Screen name="Settings" component={SettingsScreen} />
           </Tab.Navigator>
         </NavigationContainer>
-      </SafeAreaProvider>
+      </>
     </ErrorBoundary>
+  );
+}
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <AppContent />
+    </SafeAreaProvider>
   );
 }
 

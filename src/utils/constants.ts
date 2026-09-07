@@ -29,6 +29,15 @@ export const DEFAULT_WHEEL_DIAMETER_MM = 107;
 /** Default speed unit */
 export const DEFAULT_SPEED_UNIT = 'kmh' as const;
 
+export const DASHBOARD_THEMES = ['pixelated', 'gt3', 'minimal'] as const;
+export type DashboardTheme = (typeof DASHBOARD_THEMES)[number];
+
+export function normalizeDashboardTheme(value: unknown): DashboardTheme {
+  return DASHBOARD_THEMES.includes(value as DashboardTheme)
+    ? (value as DashboardTheme)
+    : 'pixelated';
+}
+
 /** Maximum history buffer samples (~60s at 20Hz) */
 export const MAX_HISTORY_SAMPLES = 1200;
 
