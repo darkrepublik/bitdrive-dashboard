@@ -435,20 +435,53 @@ export const Gt3DashboardView = React.memo(
               color={isLight ? '#D5D5DD' : '#2A2A3A'}
             />
 
-            {/* Segmented Grid sweep — Progressive digital tachometer color bands */}
+            {/* Segmented Grid sweep — Progressive digital tachometer color progression (Green -> Lime -> Yellow -> Orange -> Red) */}
             {segments.map((seg, idx) => {
               const isActive = connectionState === 'connected' && rpmProgress >= seg.p;
               let color: string;
 
               if (isActive) {
-                if (seg.p >= 0.88) {
-                  color = isCritical && flashOn ? '#FF5252' : '#FF1744'; // Redline
-                } else if (seg.p >= 0.72) {
-                  color = '#FF9100'; // High RPM Orange
-                } else if (seg.p >= 0.55) {
-                  color = '#FFD600'; // Mid RPM Yellow
+                if (isCritical && flashOn && seg.p >= 0.75) {
+                  color = '#FF5252';
                 } else {
-                  color = '#00E676'; // Normal / Powerband Green
+                  const t = Math.max(0, Math.min(1, seg.p));
+                  const toHex = (n: number) =>
+                    Math.max(0, Math.min(255, Math.round(n)))
+                      .toString(16)
+                      .padStart(2, '0')
+                      .toUpperCase();
+
+                  let r = 0;
+                  let g = 230;
+                  let b = 118;
+
+                  if (t <= 0.2) {
+                    const f = t / 0.2;
+                    r = 0 + f * (118 - 0);
+                    g = 230 + f * (255 - 230);
+                    b = 118 + f * (3 - 118);
+                  } else if (t <= 0.4) {
+                    const f = (t - 0.2) / 0.2;
+                    r = 118 + f * (255 - 118);
+                    g = 255 + f * (214 - 255);
+                    b = 3 + f * (0 - 3);
+                  } else if (t <= 0.65) {
+                    const f = (t - 0.4) / 0.25;
+                    r = 255;
+                    g = 214 + f * (145 - 214);
+                    b = 0;
+                  } else if (t <= 0.8) {
+                    const f = (t - 0.65) / 0.15;
+                    r = 255;
+                    g = 145 + f * (23 - 145);
+                    b = 0 + f * (68 - 0);
+                  } else {
+                    r = 255;
+                    g = 23;
+                    b = 68;
+                  }
+
+                  color = `#${toHex(r)}${toHex(g)}${toHex(b)}`;
                 }
               } else {
                 color = isLight ? '#E5E5ED' : '#1A1A26';
