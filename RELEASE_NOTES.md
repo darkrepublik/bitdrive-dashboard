@@ -4,7 +4,17 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.20 (code 20) - [Current]
+## 📱 Version 1.0.21 (code 21) - [Current]
+**Release Date:** October 8, 2026  
+**Type:** GT3 Digital Tachometer Visual Feedback & Dynamic RPM Color Bands
+
+### 🛠️ Changes Implemented:
+- **Progressive Digital Tachometer:** Enhanced GT3 vertical ERPM bar with authentic racing color progression (0-55% Green, 55-72% Yellow, 72-88% Orange, 88-100% Redline with critical flash).
+- **Distraction-Free Telemetry:** Pure visual color-band feedback representing ERPM percentage dynamically without numeric label clutter along the vertical gauge.
+
+---
+
+## 📱 Version 1.0.20 (code 20)
 **Release Date:** October 8, 2026  
 **Type:** GT3 Foldable Layout Fix, Dynamic Geometry & Side Border Alignment
 
