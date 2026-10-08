@@ -435,16 +435,24 @@ export const Gt3DashboardView = React.memo(
               color={isLight ? '#D5D5DD' : '#2A2A3A'}
             />
 
-            {/* Segmented Grid sweep */}
+            {/* Segmented Grid sweep — Progressive digital tachometer color bands */}
             {segments.map((seg, idx) => {
               const isActive = connectionState === 'connected' && rpmProgress >= seg.p;
-              const color = isActive
-                ? seg.p >= 0.86
-                  ? '#FF1744'
-                  : '#6C63FF'
-                : isLight
-                  ? '#E5E5ED'
-                  : '#161622';
+              let color: string;
+
+              if (isActive) {
+                if (seg.p >= 0.88) {
+                  color = isCritical && flashOn ? '#FF5252' : '#FF1744'; // Redline
+                } else if (seg.p >= 0.72) {
+                  color = '#FF9100'; // High RPM Orange
+                } else if (seg.p >= 0.55) {
+                  color = '#FFD600'; // Mid RPM Yellow
+                } else {
+                  color = '#00E676'; // Normal / Powerband Green
+                }
+              } else {
+                color = isLight ? '#E5E5ED' : '#1A1A26';
+              }
 
               const strokeWidth = isCompact ? 4.5 : 5.5;
 
