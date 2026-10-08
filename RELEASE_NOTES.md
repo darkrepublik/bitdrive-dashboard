@@ -4,7 +4,19 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.19 (code 19) - [Current]
+## 📱 Version 1.0.20 (code 20) - [Current]
+**Release Date:** October 8, 2026  
+**Type:** GT3 Foldable Layout Fix, Dynamic Geometry & Side Border Alignment
+
+### 🛠️ Changes Implemented:
+- **GT3 Foldable Layout Adaptation:** Dynamic `useWindowDimensions()` viewport metrics preventing telemetry grid overflow on compact/foldable screens (e.g., Samsung Galaxy Z Fold).
+- **Collision Elimination:** Budgeted vertical gauge container and metric cell scale, eliminating overlap between `BATTERY STATE` / battery blocks and `TEMP` / `TRIP` values.
+- **Side Margin Normalization:** Responsive horizontal padding and proportional content offsets aligning seamlessly with the top toolbar buttons and card borders.
+- **Automated Test Coverage:** Added unit test suite for `Gt3DashboardView` rendering and telemetry fidelity.
+
+---
+
+## 📱 Version 1.0.19 (code 19)
 **Release Date:** October 7, 2026  
 **Type:** Pixelated Fold Layout, Speed Readout Scaling & Release Artifacts
 
