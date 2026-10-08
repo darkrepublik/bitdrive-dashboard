@@ -7,6 +7,9 @@ import {
   CELL_MAX_VOLTAGE,
   DEFAULT_BATTERY_CELLS,
   normalizeDashboardTheme,
+  normalizeDashboardIndicators,
+  getPixelatedLayoutMetrics,
+  calculatePixelatedSpeedPixelSize,
 } from '../utils/constants';
 
 describe('constants — CELL voltages', () => {
@@ -100,5 +103,96 @@ describe('normalizeDashboardTheme', () => {
 
   it('falls back to Pixelated for an unknown persisted theme', () => {
     expect(normalizeDashboardTheme('future-theme')).toBe('pixelated');
+  });
+});
+
+describe('normalizeDashboardIndicators', () => {
+  it('keeps unique valid IDs from a legacy nine-indicator selection and caps it at six', () => {
+    expect(
+      normalizeDashboardIndicators([
+        'battery_v',
+        'top_speed',
+        'peak_power',
+        'erpm',
+        'duty_cycle',
+        'battery_a',
+        'motor_a',
+        'range',
+        'esc_temp',
+      ]),
+    ).toEqual(['battery_v', 'top_speed', 'peak_power', 'erpm', 'duty_cycle', 'battery_a']);
+  });
+
+  it('fills an invalid selection to six valid IDs while preserving its valid choices', () => {
+    expect(normalizeDashboardIndicators(['gforce', 'unknown', 'gforce'])).toEqual([
+      'gforce',
+      'battery_v',
+      'top_speed',
+      'peak_power',
+      'erpm',
+      'duty_cycle',
+    ]);
+  });
+
+  it('preserves valid three- and six-indicator selections', () => {
+    expect(normalizeDashboardIndicators(['battery_v', 'top_speed', 'peak_power'])).toEqual([
+      'battery_v',
+      'top_speed',
+      'peak_power',
+    ]);
+    expect(
+      normalizeDashboardIndicators([
+        'battery_v',
+        'top_speed',
+        'peak_power',
+        'erpm',
+        'duty_cycle',
+        'battery_a',
+      ]),
+    ).toHaveLength(6);
+  });
+
+  it('applies the requested three-or-six count without dropping existing IDs', () => {
+    expect(
+      normalizeDashboardIndicators(
+        ['battery_v', 'top_speed', 'peak_power', 'erpm', 'duty_cycle', 'battery_a'],
+        3,
+      ),
+    ).toEqual(['battery_v', 'top_speed', 'peak_power']);
+    expect(normalizeDashboardIndicators(['gforce', 'battery_pct', 'range'], 6)).toEqual([
+      'range',
+      'gforce',
+      'battery_pct',
+      'battery_v',
+      'top_speed',
+      'peak_power',
+    ]);
+  });
+});
+
+describe('Pixelated responsive layout', () => {
+  it('reduces horizontal chrome for tall narrow ratios using measured dimensions', () => {
+    expect(getPixelatedLayoutMetrics(393, 873)).toEqual({
+      isTallNarrow: true,
+      horizontalPadding: 12,
+      gridRowGap: 10,
+      batteryHeight: 40,
+    });
+  });
+
+  it('keeps the standard layout for wider aspect ratios', () => {
+    expect(getPixelatedLayoutMetrics(800, 900)).toEqual({
+      isTallNarrow: false,
+      horizontalPadding: 20,
+      gridRowGap: 16,
+      batteryHeight: 52,
+    });
+  });
+
+  it('sizes speed pixels within measured width and height even on narrow displays', () => {
+    const pixelSize = calculatePixelatedSpeedPixelSize(285, 220, 3, 22);
+    expect(pixelSize).toBeGreaterThan(0);
+    expect(pixelSize * 16).toBeLessThanOrEqual(285);
+    expect(pixelSize * 7).toBeLessThanOrEqual(220 - 22);
   });
 });

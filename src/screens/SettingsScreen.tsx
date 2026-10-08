@@ -25,6 +25,7 @@ import {
   MIN_DASHBOARD_INDICATORS,
   MAX_DASHBOARD_INDICATORS,
   VALID_DASHBOARD_INDICATOR_COUNTS,
+  normalizeDashboardIndicators,
 } from '../utils/constants';
 import appJson from '../../app.json';
 
@@ -76,11 +77,8 @@ export const SettingsScreen = () => {
     settings.dashboard_theme || 'pixelated',
   );
   const [showThemeDropdown, setShowThemeDropdown] = useState(false);
-  const [dashboardIndicators, setDashboardIndicators] = useState<DashboardIndicatorId[]>(
-    settings.dashboard_indicators &&
-      settings.dashboard_indicators.length >= MIN_DASHBOARD_INDICATORS
-      ? settings.dashboard_indicators
-      : [...DASHBOARD_INDICATOR_IDS],
+  const [dashboardIndicators, setDashboardIndicators] = useState<DashboardIndicatorId[]>(() =>
+    normalizeDashboardIndicators(settings.dashboard_indicators),
   );
 
   const [tempFetWarning, setTempFetWarning] = useState(settings.temp_fet_warning.toString());
@@ -524,6 +522,42 @@ export const SettingsScreen = () => {
                   {t.dashboardIndicatorsDesc}
                 </Text>
               </View>
+            </View>
+            <Text style={[styles.settingDesc, { color: themeDescColor, marginBottom: 8 }]}>
+              Choose 3 or 6 indicators to show on Pixelated.
+            </Text>
+            <View
+              style={[
+                styles.segmentedContainer,
+                { alignSelf: 'flex-start', backgroundColor: isLight ? '#EAEAEA' : '#0A0A0F' },
+              ]}
+            >
+              {VALID_DASHBOARD_INDICATOR_COUNTS.map((count) => (
+                <Pressable
+                  key={count}
+                  style={[
+                    styles.segmentBtn,
+                    dashboardIndicators.length === count && styles.segmentBtnActive,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: dashboardIndicators.length === count }}
+                  onPress={async () => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    const next = normalizeDashboardIndicators(dashboardIndicators, count);
+                    setDashboardIndicators(next);
+                    await updateSettings({ dashboard_indicators: next });
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      { color: dashboardIndicators.length === count ? '#F0F0FF' : themeSubText },
+                    ]}
+                  >
+                    Show {count}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
             <View style={styles.indicatorGrid}>
               {DASHBOARD_INDICATOR_IDS.map((id) => {

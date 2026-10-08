@@ -5,7 +5,14 @@
 // neon-lime speed numbers, and a borderless compact 3x2 telemetry grid.
 
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, LayoutChangeEvent } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  LayoutChangeEvent,
+  useWindowDimensions,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -25,6 +32,8 @@ import {
   whPerKmToWhPerMi,
   DASHBOARD_INDICATOR_IDS,
   DashboardIndicatorId,
+  getPixelatedLayoutMetrics,
+  calculatePixelatedSpeedPixelSize,
 } from '../utils/constants';
 
 // Uniform pixel size for every bottom-grid indicator value so digits line up consistently
@@ -217,6 +226,8 @@ const PixelText = ({ text, pixelSize = 4, color = '#FFFFFF', gap = 0.5 }: PixelT
 };
 
 export const DashboardScreen = () => {
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const pixelatedLayout = getPixelatedLayoutMetrics(windowWidth, windowHeight);
   const activeEscId = useVescStore((state) => state.activeEscId);
   const values = useVescStore((state) => state.values[activeEscId]);
   const settings = useVescStore((state) => state.settings);
@@ -363,7 +374,12 @@ export const DashboardScreen = () => {
     ];
 
     return (
-      <View style={styles.horizontalBatteryOuter}>
+      <View
+        style={[
+          styles.horizontalBatteryOuter,
+          { marginTop: pixelatedLayout.isTallNarrow ? 8 : 15, marginBottom: 5 },
+        ]}
+      >
         {colors.map((color, idx) => {
           const blockIndex = idx + 1;
           // Lit from left to right (green/full side to red/empty side)
@@ -381,6 +397,7 @@ export const DashboardScreen = () => {
                 {
                   backgroundColor: blockBg,
                   borderColor: blockBorder,
+                  height: pixelatedLayout.batteryHeight,
                 },
               ]}
             />
@@ -514,19 +531,15 @@ export const DashboardScreen = () => {
   // so the number fills all available space — including any freed up when fewer
   // indicator rows are shown — on any screen size. 3-digit speeds (100+) get a
   // smaller pixel size automatically since they need more horizontal room.
-  const speedUnitRowHeight = 22;
-
-  const maxFontHeight = (speedBoxSize.height - speedUnitRowHeight) * 0.98;
-  const maxFontWidth = speedBoxSize.width * 0.98;
+  const speedUnitRowHeight = pixelatedLayout.isTallNarrow ? 18 : 22;
 
   const numChars = speedStr.length;
-  const fontWidthUnits = numChars * 5 + (numChars - 1) * 0.5;
-
-  const pixelSizeByHeight = Math.floor(maxFontHeight / 7);
-  const pixelSizeByWidth = Math.floor(maxFontWidth / fontWidthUnits);
-
-  const speedPixelSize =
-    speedBoxSize.width === 0 ? 12 : Math.max(12, Math.min(pixelSizeByHeight, pixelSizeByWidth));
+  const speedPixelSize = calculatePixelatedSpeedPixelSize(
+    speedBoxSize.width,
+    speedBoxSize.height,
+    numChars,
+    speedUnitRowHeight,
+  );
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: themeBg }]} edges={['top']}>
@@ -668,7 +681,12 @@ export const DashboardScreen = () => {
           indicators={indicators}
         />
       ) : (
-        <View style={[styles.lcdDashboard, { backgroundColor: themeBg }]}>
+        <View
+          style={[
+            styles.lcdDashboard,
+            { backgroundColor: themeBg, paddingHorizontal: pixelatedLayout.horizontalPadding },
+          ]}
+        >
           {/* Massive Speed Display Area */}
           <View
             style={[styles.lcdSpeedBox, { backgroundColor: themeBg }]}
@@ -687,8 +705,13 @@ export const DashboardScreen = () => {
             </View>
           </View>
 
-          {/* Telemetry Grid — configurable 3-9 indicators, 3 per row */}
-          <View style={[styles.lcdGridContainer, { backgroundColor: themeBg }]}>
+          {/* Telemetry Grid — configurable 3 or 6 indicators, 3 per row */}
+          <View
+            style={[
+              styles.lcdGridContainer,
+              { backgroundColor: themeBg, rowGap: pixelatedLayout.gridRowGap },
+            ]}
+          >
             {indicatorRows.map((row, rowIdx) => (
               <View key={`grid-row-${rowIdx}`} style={styles.lcdGridRow}>
                 {row.map((indicator, colIdx) => (

@@ -75,17 +75,65 @@ export type DashboardIndicatorId = (typeof DASHBOARD_INDICATOR_IDS)[number];
 /** Minimum number of bottom-grid indicators that must remain enabled */
 export const MIN_DASHBOARD_INDICATORS = 3;
 
-/** Maximum number of bottom-grid indicators shown at once (3 per row, up to 3 rows) */
-export const MAX_DASHBOARD_INDICATORS = 9;
+/** Maximum number of bottom-grid indicators shown at once (3 per row, up to 2 rows) */
+export const MAX_DASHBOARD_INDICATORS = 6;
 
-/** Default indicator selection (first 9 of DASHBOARD_INDICATOR_IDS) */
+/** Default indicator selection (first 6 of DASHBOARD_INDICATOR_IDS) */
 export const DEFAULT_DASHBOARD_INDICATORS: DashboardIndicatorId[] = DASHBOARD_INDICATOR_IDS.slice(
   0,
   MAX_DASHBOARD_INDICATORS,
 );
 
-/** Indicator counts that preserve the 3-per-row grid symmetry (1, 2, or 3 full rows) */
-export const VALID_DASHBOARD_INDICATOR_COUNTS = [3, 6, 9] as const;
+/** Supported indicator counts preserve either one or two complete grid rows. */
+export const VALID_DASHBOARD_INDICATOR_COUNTS = [3, 6] as const;
+
+/** Normalize persisted IDs to one of the supported counts while retaining valid choices. */
+export function normalizeDashboardIndicators(
+  value: unknown,
+  requestedCount?: (typeof VALID_DASHBOARD_INDICATOR_COUNTS)[number],
+): DashboardIndicatorId[] {
+  const selected = new Set(
+    Array.isArray(value)
+      ? value.filter((id): id is DashboardIndicatorId =>
+          DASHBOARD_INDICATOR_IDS.includes(id as DashboardIndicatorId),
+        )
+      : [],
+  );
+  const uniqueSelected = DASHBOARD_INDICATOR_IDS.filter((id) => selected.has(id));
+  const targetCount = requestedCount ?? (uniqueSelected.length === 3 ? 3 : 6);
+  return DASHBOARD_INDICATOR_IDS.filter((id) => selected.has(id))
+    .concat(DASHBOARD_INDICATOR_IDS.filter((id) => !selected.has(id)))
+    .slice(0, targetCount);
+}
+
+export interface PixelatedLayoutMetrics {
+  isTallNarrow: boolean;
+  horizontalPadding: number;
+  gridRowGap: number;
+  batteryHeight: number;
+}
+
+/** Derive Pixelated spacing from the current window aspect ratio, not a device model. */
+export function getPixelatedLayoutMetrics(width: number, height: number): PixelatedLayoutMetrics {
+  const isTallNarrow = width > 0 && height > 0 && width / height < 0.55;
+  return isTallNarrow
+    ? { isTallNarrow, horizontalPadding: 12, gridRowGap: 10, batteryHeight: 40 }
+    : { isTallNarrow, horizontalPadding: 20, gridRowGap: 16, batteryHeight: 52 };
+}
+
+/** Fit a pixel-font speed value to its measured box, including narrow three-digit values. */
+export function calculatePixelatedSpeedPixelSize(
+  width: number,
+  height: number,
+  characterCount: number,
+  unitRowHeight: number,
+): number {
+  const safeCharacterCount = Math.max(1, characterCount);
+  const fontWidthUnits = safeCharacterCount * 5 + (safeCharacterCount - 1) * 0.5;
+  const pixelSizeByHeight = Math.floor((Math.max(0, height - unitRowHeight) * 0.98) / 7);
+  const pixelSizeByWidth = Math.floor((Math.max(0, width) * 0.98) / fontWidthUnits);
+  return Math.max(1, Math.min(pixelSizeByHeight, pixelSizeByWidth));
+}
 
 /**
  * Converts a km-based value (distance, speed, Wh/km) to its mile-based equivalent.

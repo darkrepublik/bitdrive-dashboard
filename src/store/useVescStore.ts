@@ -10,12 +10,11 @@ import {
   ROLLING_WINDOW_MS,
   ROLLING_SNAPSHOT_INTERVAL_MS,
   calculateBatteryPercentage,
-  DASHBOARD_INDICATOR_IDS,
   DashboardIndicatorId,
   DEFAULT_DASHBOARD_INDICATORS,
-  VALID_DASHBOARD_INDICATOR_COUNTS,
   DashboardTheme,
   normalizeDashboardTheme,
+  normalizeDashboardIndicators,
 } from '../utils/constants';
 import BitDriveNative from '../native/BitDriveNative';
 import * as Haptics from 'expo-haptics';
@@ -553,16 +552,7 @@ export const useVescStore = create<VescState>((set, get) => ({
         if (typeof s.voltage_danger_per_cell !== 'number' || s.voltage_danger_per_cell <= 0)
           s.voltage_danger_per_cell = 3.1;
         s.dashboard_theme = normalizeDashboardTheme(s.dashboard_theme);
-        const validIndicators = Array.isArray(s.dashboard_indicators)
-          ? (s.dashboard_indicators.filter((id) =>
-              DASHBOARD_INDICATOR_IDS.includes(id as DashboardIndicatorId),
-            ) as DashboardIndicatorId[])
-          : [];
-        s.dashboard_indicators = (VALID_DASHBOARD_INDICATOR_COUNTS as readonly number[]).includes(
-          validIndicators.length,
-        )
-          ? validIndicators
-          : [...DEFAULT_DASHBOARD_INDICATORS];
+        s.dashboard_indicators = normalizeDashboardIndicators(s.dashboard_indicators);
         loadedState.settings = s;
       } else {
         loadedState.settings = DEFAULT_SETTINGS;
