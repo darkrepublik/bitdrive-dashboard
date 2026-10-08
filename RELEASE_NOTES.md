@@ -4,7 +4,19 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.18 (code 19) - [Current]
+## 📱 Version 1.0.19 (code 19) - [Current]
+**Release Date:** October 7, 2026  
+**Type:** Pixelated Fold Layout, Speed Readout Scaling & Release Artifacts
+
+### 🛠️ Changes Implemented:
+- **Pixelated Fold Layout Optimization:** Responsive aspect ratio adaptation for tall and foldable displays, optimizing spacing and gaps.
+- **Enlarged Speed Readout:** Scaled speed display to maximize readability without clipping.
+- **Configurable Indicators:** Indicator count toggle between 3 and 6 lower tiles with persisted preferences.
+- **Android Release:** Release compilation with signing configuration and reproducible native build scaffold.
+
+---
+
+## 📱 Version 1.0.18 (code 18)
 **Release Date:** June 12, 2026  
 **Type:** Layout Centering, Bigger Indicators & Configurable Bottom Tiles
 
