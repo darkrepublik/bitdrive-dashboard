@@ -1,0 +1,9 @@
+<resources>
+  <string name="app_name">BitDrive Dashboard</string>
+  <string name="widget_description">BitDrive telemetry: speed, battery, temperature at a glance</string>
+  <string name="ble_notification_channel">BitDrive BLE</string>
+  <string name="ble_notification_title">Connected to VESC</string>
+  <string name="ble_notification_text">Monitoring telemetry in background</string>
+  <string name="expo_splash_screen_resize_mode" translatable="false">contain</string>
+  <string name="expo_splash_screen_status_bar_translucent" translatable="false">false</string>
+</resources>
