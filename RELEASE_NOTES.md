@@ -4,12 +4,23 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.21 (code 21) - [Current]
+## 📱 Version 1.0.22 (code 22) - [Current]
+**Release Date:** October 8, 2026  
+**Type:** GT3 Chromatic Tachometer Color Progression (Green to Red)
+
+### 🛠️ Changes Implemented:
+- **Smooth Chromatic Progression:** Upgraded GT3 vertical ERPM bar with continuous segment-by-segment color interpolation from Electric Green (`#00E676`) -> Lime (`#76FF03`) -> Yellow (`#FFD600`) -> Orange (`#FF9100`) -> Redline (`#FF1744`).
+- **Low & Mid ERPM Visual Feedback:** Recalibrated color stops across real-world eskate RPM range so acceleration dynamically illuminates multi-color progression rather than remaining solid green.
+- **Redline Critical Flashing:** Maintained flashing redline state for critical ERPM conditions (>90% duty cycle).
+
+---
+
+## 📱 Version 1.0.21 (code 21)
 **Release Date:** October 8, 2026  
 **Type:** GT3 Digital Tachometer Visual Feedback & Dynamic RPM Color Bands
 
 ### 🛠️ Changes Implemented:
-- **Progressive Digital Tachometer:** Enhanced GT3 vertical ERPM bar with authentic racing color progression (0-55% Green, 55-72% Yellow, 72-88% Orange, 88-100% Redline with critical flash).
+- **Progressive Digital Tachometer:** Enhanced GT3 vertical ERPM bar with initial color progression.
 - **Distraction-Free Telemetry:** Pure visual color-band feedback representing ERPM percentage dynamically without numeric label clutter along the vertical gauge.
 
 ---
