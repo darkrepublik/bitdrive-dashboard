@@ -260,12 +260,12 @@ export const Gt3DashboardView = React.memo(
 
         const ratio = i / numBlocks;
         let blockColor = '#00E676'; // Green
-        if (ratio > 0.8) {
-          blockColor = '#FF1744'; // Red
-        } else if (ratio > 0.6) {
-          blockColor = '#FF9100'; // Orange
-        } else if (ratio > 0.4) {
-          blockColor = '#FFD600'; // Yellow
+        if (ratio < 0.2) {
+          blockColor = '#FF1744'; // Red (0-20%)
+        } else if (ratio < 0.4) {
+          blockColor = '#FF9100'; // Orange (20-40%)
+        } else if (ratio < 0.6) {
+          blockColor = '#FFD600'; // Yellow (40-60%)
         }
 
         const isLow = batteryPct <= 20;

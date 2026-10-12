@@ -167,7 +167,8 @@ const sendWidgetUpdate = (state: ReturnType<typeof useVescStore.getState>) => {
     if (!isFinite(speedKmh)) return;
 
     const batteryCells = state.settings.battery_cells || 12;
-    const batteryPct = calculateBatteryPercentage(values.v_in, batteryCells);
+    const minCellVoltage = state.settings.voltage_danger_per_cell || 3.0;
+    const batteryPct = calculateBatteryPercentage(values.v_in, batteryCells, minCellVoltage);
 
     if (BitDriveNative && typeof BitDriveNative.updateWidgetData === 'function') {
       BitDriveNative.updateWidgetData(

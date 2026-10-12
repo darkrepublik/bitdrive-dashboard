@@ -332,7 +332,11 @@ export const DashboardScreen = () => {
   const erpmColor = getLoadColor(dutyCyclePct, isLight);
   const erpmStr = connectionState === 'connected' ? erpm.toFixed(0) : '0';
 
-  const batteryPct = calculateBatteryPercentage(voltage, settings.battery_cells);
+  const batteryPct = calculateBatteryPercentage(
+    voltage,
+    settings.battery_cells,
+    settings.voltage_danger_per_cell,
+  );
 
   // Remaining range: based on actual 5-minute rolling energy consumption rate
   const totalPackWh = calculatePackEnergyWh(
@@ -359,18 +363,18 @@ export const DashboardScreen = () => {
   const renderHorizontalBattery = () => {
     const activeBlocks = Math.ceil(batteryPct / 10);
 
-    // Color spectrum matching the physical screen from full (left) to empty (right)
+    // Color spectrum from empty (left/red) to full (right/green)
     const colors = [
-      '#00E676', // Green
-      '#76FF03', // Light Green
-      '#AEEA00', // Lime
-      '#CCFF00', // Lime-Yellow
-      '#FFD600', // Yellow
-      '#FFAB00', // Amber
-      '#FF9100', // Orange
-      '#FF6D00', // Dark Orange
-      '#FF3D5A', // Red
-      '#FF1744', // Bright Red
+      '#FF1744', // Bright Red (0-10%)
+      '#FF3D5A', // Red (10-20%)
+      '#FF6D00', // Dark Orange (20-30%)
+      '#FF9100', // Orange (30-40%)
+      '#FFAB00', // Amber (40-50%)
+      '#FFD600', // Yellow (50-60%)
+      '#CCFF00', // Lime-Yellow (60-70%)
+      '#AEEA00', // Lime (70-80%)
+      '#76FF03', // Light Green (80-90%)
+      '#00E676', // Green (90-100%)
     ];
 
     return (
@@ -382,7 +386,7 @@ export const DashboardScreen = () => {
       >
         {colors.map((color, idx) => {
           const blockIndex = idx + 1;
-          // Lit from left to right (green/full side to red/empty side)
+          // Lit from left to right (red/empty side to green/full side)
           const isLit = blockIndex <= activeBlocks && connectionState === 'connected';
 
           // Style unlit blocks with very dim colors instead of bright outlines

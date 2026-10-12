@@ -66,6 +66,16 @@ describe('calculateBatteryPercentage', () => {
     const pct12S = calculateBatteryPercentage(43.2, 12);
     expect(pct12S).toBe(50);
   });
+
+  it('calculates battery percentage with custom minCellVoltage cutoff', () => {
+    // 20S pack with 3.1V min cutoff (e.g. BMS cutoff at 62.0V, max 84.0V, span 22.0V)
+    expect(calculateBatteryPercentage(62.0, 20, 3.1)).toBe(0);
+    expect(calculateBatteryPercentage(84.0, 20, 3.1)).toBe(100);
+    // 70.4V: (70.4 - 62.0) / 22.0 = 8.4 / 22.0 = 38.18% -> 38%
+    expect(calculateBatteryPercentage(70.4, 20, 3.1)).toBe(38);
+    // Below 62V cutoff clamps to 0%
+    expect(calculateBatteryPercentage(61.0, 20, 3.1)).toBe(0);
+  });
 });
 
 describe('calculatePackEnergyWh', () => {

@@ -150,12 +150,21 @@ export function whPerKmToWhPerMi(whPerKm: number): number {
 }
 
 /**
- * Calculates battery percentage from voltage using the configured cell count.
+ * Calculates battery percentage from voltage using the configured cell count and cell cutoff range.
  */
-export function calculateBatteryPercentage(voltage: number, batteryCells: number): number {
+export function calculateBatteryPercentage(
+  voltage: number,
+  batteryCells: number,
+  minCellVoltage: number = CELL_MIN_VOLTAGE,
+  maxCellVoltage: number = CELL_MAX_VOLTAGE,
+): number {
   if (voltage <= 0 || batteryCells <= 0) return 0;
-  const minV = batteryCells * CELL_MIN_VOLTAGE;
-  const maxV = batteryCells * CELL_MAX_VOLTAGE;
+  const safeMin = minCellVoltage > 0 ? minCellVoltage : CELL_MIN_VOLTAGE;
+  const safeMax = maxCellVoltage > safeMin ? maxCellVoltage : CELL_MAX_VOLTAGE;
+  const minV = batteryCells * safeMin;
+  const maxV = batteryCells * safeMax;
+  if (voltage <= minV) return 0;
+  if (voltage >= maxV) return 100;
   const pct = (voltage - minV) / (maxV - minV);
   return Math.min(100, Math.max(0, Math.round(pct * 100)));
 }
