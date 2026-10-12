@@ -4,7 +4,18 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.22 (code 22) - [Current]
+## 📱 Version 1.0.23 (code 23) - [Current]
+**Release Date:** October 12, 2026  
+**Type:** Dynamic Battery Cutoff Floor Calibration & Battery Gauge Polarity Correction
+
+### 🛠️ Changes Implemented:
+- **Configurable Cutoff Floor:** Tied battery percentage calculation directly to the user-configured per-cell danger/cutoff voltage (`voltage_danger_per_cell`), ensuring the battery reaches 0% when the physical pack reaches BMS cutoff (e.g. 62.0V on 20S Molicel P45B) rather than a rigid 3.0V default.
+- **Battery Gauge Polarity Correction:** Corrected inverted color progression on Pixelated and GT3 segmented battery gauges. Low battery (0-20%) now displays in Red (`#FF1744`), mid-charge in Amber/Yellow, and full charge (80-100%) in Green (`#00E676`).
+- **Telemetry Consistency:** Synchronized custom cutoff floor across Pixelated, Minimal, GT3 views, DualCard voltage progress bars, and Android home widget telemetry updates.
+
+---
+
+## 📱 Version 1.0.22 (code 22)
 **Release Date:** October 8, 2026  
 **Type:** GT3 Chromatic Tachometer Color Progression (Green to Red)
 
