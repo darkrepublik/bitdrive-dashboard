@@ -95,11 +95,75 @@ export const SettingsScreen = () => {
   const [voltageDangerPerCell, setVoltageDangerPerCell] = useState(
     (settings.voltage_danger_per_cell ?? 3.1).toString(),
   );
+  const initialCells = settings.battery_cells || 12;
+  const initialDanger = settings.voltage_danger_per_cell ?? 3.1;
+  const [packCutoffVoltage, setPackCutoffVoltage] = useState(
+    (
+      settings.battery_voltage_cutoff_total ??
+      initialCells * initialDanger
+    ).toFixed(1),
+  );
   const [batteryCells, setBatteryCells] = useState((settings.battery_cells || 12).toString());
   const [batteryParallel, setBatteryParallel] = useState(
     (settings.battery_cells_parallel || 4).toString(),
   );
   const [cellCapacity, setCellCapacity] = useState((settings.cell_capacity_ah || 4.0).toString());
+
+  const handlePackCutoffChange = (text: string) => {
+    setPackCutoffVoltage(text);
+    const parsedCutoff = parseFloat(text);
+    const cells = parseInt(batteryCells, 10) || 12;
+    if (!isNaN(parsedCutoff) && parsedCutoff > 0 && cells > 0) {
+      setVoltageDangerPerCell((parsedCutoff / cells).toFixed(2));
+    }
+  };
+
+  const handleVoltageDangerChange = (text: string) => {
+    setVoltageDangerPerCell(text);
+    const parsedDanger = parseFloat(text);
+    const cells = parseInt(batteryCells, 10) || 12;
+    if (!isNaN(parsedDanger) && parsedDanger > 0 && cells > 0) {
+      setPackCutoffVoltage((parsedDanger * cells).toFixed(1));
+    }
+  };
+
+  const adjustPackCutoff = (delta: number) => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch (e) {}
+    const parsed = parseFloat(packCutoffVoltage);
+    if (isNaN(parsed)) return;
+    const newVal = Math.max(0, parsed + delta);
+    const valStr = newVal.toFixed(1);
+    setPackCutoffVoltage(valStr);
+    const cells = parseInt(batteryCells, 10) || 12;
+    if (cells > 0) {
+      setVoltageDangerPerCell((newVal / cells).toFixed(2));
+    }
+  };
+
+  const adjustBatteryCells = (step: number) => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch (e) {}
+    const parsed = parseInt(batteryCells, 10);
+    if (isNaN(parsed)) return;
+    const newCells = Math.max(1, parsed + step);
+    setBatteryCells(newCells.toString());
+    const danger = parseFloat(voltageDangerPerCell);
+    if (!isNaN(danger) && danger > 0) {
+      setPackCutoffVoltage((danger * newCells).toFixed(1));
+    }
+  };
+
+  const handleBatteryCellsChange = (text: string) => {
+    setBatteryCells(text);
+    const cells = parseInt(text, 10);
+    const danger = parseFloat(voltageDangerPerCell);
+    if (!isNaN(cells) && cells > 0 && !isNaN(danger) && danger > 0) {
+      setPackCutoffVoltage((danger * cells).toFixed(1));
+    }
+  };
 
   const [saveSuccess, setSaveSuccess] = useState(false);
 
@@ -144,9 +208,14 @@ export const SettingsScreen = () => {
     const currentDangerNum = parseFloat(currentDanger);
     const voltWarnPerCellNum = parseFloat(voltageWarningPerCell);
     const voltDangerPerCellNum = parseFloat(voltageDangerPerCell);
+    const packCutoffNum = parseFloat(packCutoffVoltage);
     const cellsNum = parseFloat(batteryCells);
     const parallelNum = parseFloat(batteryParallel);
     const capacityNum = parseFloat(cellCapacity);
+    const safePackCutoff =
+      !isNaN(packCutoffNum) && packCutoffNum > 0
+        ? packCutoffNum
+        : cellsNum * voltDangerPerCellNum;
 
     // Validate each field with specific messages
     const errors: string[] = [];
@@ -202,6 +271,7 @@ export const SettingsScreen = () => {
       temp_motor_danger: motorDangerNum,
       voltage_warning_per_cell: voltWarnPerCellNum,
       voltage_danger_per_cell: voltDangerPerCellNum,
+      battery_voltage_cutoff_total: safePackCutoff,
       current_warning: currentWarnNum,
       current_danger: currentDangerNum,
       battery_cells: cellsNum,
@@ -1154,7 +1224,7 @@ export const SettingsScreen = () => {
               >
                 <Pressable
                   style={[styles.stepperBtn, { backgroundColor: isLight ? '#EAEAEA' : '#1C1C27' }]}
-                  onPress={() => adjustValue(setBatteryCells, batteryCells, -1)}
+                  onPress={() => adjustBatteryCells(-1)}
                 >
                   <Text style={[styles.stepperBtnText, { color: themeSubText }]}>-</Text>
                 </Pressable>
@@ -1162,11 +1232,11 @@ export const SettingsScreen = () => {
                   style={[styles.textInput, { color: themeText }]}
                   keyboardType="number-pad"
                   value={batteryCells}
-                  onChangeText={setBatteryCells}
+                  onChangeText={handleBatteryCellsChange}
                 />
                 <Pressable
                   style={[styles.stepperBtn, { backgroundColor: isLight ? '#EAEAEA' : '#1C1C27' }]}
-                  onPress={() => adjustValue(setBatteryCells, batteryCells, 1)}
+                  onPress={() => adjustBatteryCells(1)}
                 >
                   <Text style={[styles.stepperBtnText, { color: themeSubText }]}>+</Text>
                 </Pressable>
@@ -1249,6 +1319,61 @@ export const SettingsScreen = () => {
 
             <View style={styles.divider} />
 
+            {/* Total Pack Cutoff Voltage (0% BMS) */}
+            <View style={styles.settingRow}>
+              <View style={styles.labelCol}>
+                <Text style={[styles.settingLabel, { color: themeText }]}>
+                  {t.packCutoffVoltage}
+                </Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor, marginBottom: 4 }]}>
+                  {t.packCutoffVoltageDesc}
+                </Text>
+                <Text
+                  style={{
+                    color: isLight ? '#008B00' : '#00E676',
+                    fontSize: 10,
+                    fontWeight: '700',
+                    fontFamily: 'monospace',
+                  }}
+                >
+                  {t.packCutoffPerCellEq.replace(
+                    '{v}',
+                    (
+                      (parseFloat(packCutoffVoltage) || 0) /
+                      (parseInt(batteryCells, 10) || 12)
+                    ).toFixed(2),
+                  )}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.stepperContainer,
+                  { backgroundColor: isLight ? '#FFFFFF' : '#0A0A0F', borderColor: themeBorder },
+                ]}
+              >
+                <Pressable
+                  style={[styles.stepperBtn, { backgroundColor: isLight ? '#EAEAEA' : '#1C1C27' }]}
+                  onPress={() => adjustPackCutoff(-0.5)}
+                >
+                  <Text style={[styles.stepperBtnText, { color: themeSubText }]}>-</Text>
+                </Pressable>
+                <TextInput
+                  style={[styles.textInput, { color: themeText, width: 55 }]}
+                  keyboardType="numeric"
+                  value={packCutoffVoltage}
+                  onChangeText={handlePackCutoffChange}
+                />
+                <Pressable
+                  style={[styles.stepperBtn, { backgroundColor: isLight ? '#EAEAEA' : '#1C1C27' }]}
+                  onPress={() => adjustPackCutoff(0.5)}
+                >
+                  <Text style={[styles.stepperBtnText, { color: themeSubText }]}>+</Text>
+                </Pressable>
+              </View>
+            </View>
+
+            <View style={styles.divider} />
+
             {/* Battery Voltage Warnings */}
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
@@ -1307,7 +1432,7 @@ export const SettingsScreen = () => {
                   ]}
                   keyboardType="numeric"
                   value={voltageDangerPerCell}
-                  onChangeText={setVoltageDangerPerCell}
+                  onChangeText={handleVoltageDangerChange}
                   placeholder="Danger"
                   placeholderTextColor="#888"
                 />

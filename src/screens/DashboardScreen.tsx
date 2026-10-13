@@ -336,6 +336,8 @@ export const DashboardScreen = () => {
     voltage,
     settings.battery_cells,
     settings.voltage_danger_per_cell,
+    undefined,
+    settings.battery_voltage_cutoff_total,
   );
 
   // Remaining range: based on actual 5-minute rolling energy consumption rate

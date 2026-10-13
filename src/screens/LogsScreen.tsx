@@ -274,7 +274,12 @@ export const LogsScreen = () => {
                   </Text>
                   <Text style={styles.chartMaxText}>
                     {t.min}:{' '}
-                    {(settings.voltage_danger_per_cell * (settings.battery_cells || 12)).toFixed(1)}{' '}
+                    {(
+                      settings.battery_voltage_cutoff_total &&
+                      settings.battery_voltage_cutoff_total > 0
+                        ? settings.battery_voltage_cutoff_total
+                        : settings.voltage_danger_per_cell * (settings.battery_cells || 12)
+                    ).toFixed(1)}{' '}
                     V
                   </Text>
                 </View>

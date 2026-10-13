@@ -31,8 +31,11 @@ export const DualCard: React.FC<DualCardProps> = ({ label, value, unit, icon, ty
     if (type === 'voltage') {
       // Dynamic voltage range based on configured battery cells
       const cells = settings.battery_cells || 12;
-      const minCellV = settings.voltage_danger_per_cell || 3.0;
-      const minV = cells * minCellV;
+      const minCellV = settings.voltage_danger_per_cell || 3.1;
+      const minV =
+        settings.battery_voltage_cutoff_total && settings.battery_voltage_cutoff_total > 0
+          ? settings.battery_voltage_cutoff_total
+          : cells * minCellV;
       const maxV = cells * 4.2;
       const progress = Math.min(1.0, Math.max(0.0, (value - minV) / (maxV - minV)));
 

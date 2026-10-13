@@ -32,6 +32,7 @@ export interface VescSettings {
   temp_motor_danger: number;
   voltage_warning_per_cell: number;
   voltage_danger_per_cell: number;
+  battery_voltage_cutoff_total?: number;
   current_warning: number;
   current_danger: number;
   battery_cells: number;
@@ -108,6 +109,7 @@ const DEFAULT_SETTINGS: VescSettings = {
   temp_motor_danger: 100,
   voltage_warning_per_cell: 3.4,
   voltage_danger_per_cell: 3.1,
+  battery_voltage_cutoff_total: 37.2,
   current_warning: 50,
   current_danger: 70,
   battery_cells: 12,
@@ -167,8 +169,15 @@ const sendWidgetUpdate = (state: ReturnType<typeof useVescStore.getState>) => {
     if (!isFinite(speedKmh)) return;
 
     const batteryCells = state.settings.battery_cells || 12;
-    const minCellVoltage = state.settings.voltage_danger_per_cell || 3.0;
-    const batteryPct = calculateBatteryPercentage(values.v_in, batteryCells, minCellVoltage);
+    const minCellVoltage = state.settings.voltage_danger_per_cell || 3.1;
+    const packCutoff = state.settings.battery_voltage_cutoff_total;
+    const batteryPct = calculateBatteryPercentage(
+      values.v_in,
+      batteryCells,
+      minCellVoltage,
+      undefined,
+      packCutoff,
+    );
 
     if (BitDriveNative && typeof BitDriveNative.updateWidgetData === 'function') {
       BitDriveNative.updateWidgetData(
@@ -550,8 +559,18 @@ export const useVescStore = create<VescState>((set, get) => ({
         if (typeof s.current_danger !== 'number' || s.current_danger <= 0) s.current_danger = 70;
         if (typeof s.voltage_warning_per_cell !== 'number' || s.voltage_warning_per_cell <= 0)
           s.voltage_warning_per_cell = 3.4;
-        if (typeof s.voltage_danger_per_cell !== 'number' || s.voltage_danger_per_cell <= 0)
+        if (typeof s.voltage_danger_per_cell !== 'number' || s.voltage_danger_per_cell <= 0) {
           s.voltage_danger_per_cell = 3.1;
+        } else if (s.voltage_danger_per_cell < 3.0) {
+          s.voltage_danger_per_cell = 3.1;
+        }
+        if (
+          typeof s.battery_voltage_cutoff_total !== 'number' ||
+          s.battery_voltage_cutoff_total <= 0
+        ) {
+          s.battery_voltage_cutoff_total =
+            (s.battery_cells || 12) * (s.voltage_danger_per_cell || 3.1);
+        }
         s.dashboard_theme = normalizeDashboardTheme(s.dashboard_theme);
         s.dashboard_indicators = normalizeDashboardIndicators(s.dashboard_indicators);
         loadedState.settings = s;

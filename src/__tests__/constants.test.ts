@@ -76,6 +76,19 @@ describe('calculateBatteryPercentage', () => {
     // Below 62V cutoff clamps to 0%
     expect(calculateBatteryPercentage(61.0, 20, 3.1)).toBe(0);
   });
+
+  it('calculates battery percentage with explicit packMinVoltage total override', () => {
+    // 20S pack with explicit 62.0V BMS cutoff override
+    // Full charge = 20 * 4.2V = 84.0V, Range = 22.0V
+    expect(calculateBatteryPercentage(62.0, 20, 3.1, 4.2, 62.0)).toBe(0);
+    expect(calculateBatteryPercentage(84.0, 20, 3.1, 4.2, 62.0)).toBe(100);
+    // At 69.6V: (69.6 - 62.0) / (84.0 - 62.0) = 7.6 / 22.0 = 34.545% -> 35%
+    expect(calculateBatteryPercentage(69.6, 20, 3.1, 4.2, 62.0)).toBe(35);
+    // At 70.4V: (70.4 - 62.0) / 22.0 = 38%
+    expect(calculateBatteryPercentage(70.4, 20, 3.1, 4.2, 62.0)).toBe(38);
+    // Below 62.0V clamps to 0%
+    expect(calculateBatteryPercentage(61.5, 20, 3.1, 4.2, 62.0)).toBe(0);
+  });
 });
 
 describe('calculatePackEnergyWh', () => {

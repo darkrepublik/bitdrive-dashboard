@@ -157,12 +157,14 @@ export function calculateBatteryPercentage(
   batteryCells: number,
   minCellVoltage: number = CELL_MIN_VOLTAGE,
   maxCellVoltage: number = CELL_MAX_VOLTAGE,
+  packMinVoltage?: number,
+  packMaxVoltage?: number,
 ): number {
   if (voltage <= 0 || batteryCells <= 0) return 0;
   const safeMin = minCellVoltage > 0 ? minCellVoltage : CELL_MIN_VOLTAGE;
   const safeMax = maxCellVoltage > safeMin ? maxCellVoltage : CELL_MAX_VOLTAGE;
-  const minV = batteryCells * safeMin;
-  const maxV = batteryCells * safeMax;
+  const minV = packMinVoltage && packMinVoltage > 0 ? packMinVoltage : batteryCells * safeMin;
+  const maxV = packMaxVoltage && packMaxVoltage > minV ? packMaxVoltage : batteryCells * safeMax;
   if (voltage <= minV) return 0;
   if (voltage >= maxV) return 100;
   const pct = (voltage - minV) / (maxV - minV);

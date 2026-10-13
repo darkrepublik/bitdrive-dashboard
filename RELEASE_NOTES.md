@@ -4,7 +4,19 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.23 (code 23) - [Current]
+## 📱 Version 1.0.24 (code 24) - [Current]
+**Release Date:** October 12, 2026  
+**Type:** Total Pack Minimum Cutoff Voltage (BMS 0%) Configuration & Real-Time Sync
+
+### 🛠️ Changes Implemented:
+- **Direct Total Pack Cutoff Configuration:** Added dedicated `VOLTAJE MÍNIMO DEL PACK (0% / BMS)` configuration in Settings, allowing riders to enter their total pack cutoff voltage directly (e.g. `62.0V` on a 20S pack) with steppers and live per-cell equivalent display.
+- **Bidirectional Voltage Synchronization:** Synchronized total pack cutoff and per-cell danger voltage bidirectionally: adjusting either one automatically updates the other in real time.
+- **Accurate State-of-Charge Calculation:** Calibrated `calculateBatteryPercentage` to compute against the pack minimum cutoff floor across all cells ($69.6\text{V} \implies 35\%$ on a 62V–84V 20S pack), preventing false high readings on battery bars.
+- **Settings Hydration & Self-Healing:** Auto-healed legacy or stale cutoff values (< 3.0V/cell) to standard safe thresholds (3.1V/cell / 62.0V total on 20S).
+
+---
+
+## 📱 Version 1.0.23 (code 23)
 **Release Date:** October 12, 2026  
 **Type:** Dynamic Battery Cutoff Floor Calibration & Battery Gauge Polarity Correction
 
