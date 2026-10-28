@@ -48,6 +48,7 @@ jest.mock('react-native-safe-area-context', () => {
   return {
     SafeAreaProvider: ({ children }: { children: React.ReactNode }) =>
       ReactModule.createElement(View, { testID: 'safe-area-provider' }, children),
+    useSafeAreaInsets: () => ({ top: 0, bottom: 24, left: 0, right: 0 }),
   };
 });
 

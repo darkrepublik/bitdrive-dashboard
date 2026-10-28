@@ -65,6 +65,18 @@ export interface VescHistory {
   voltage: number[];
 }
 
+export interface DriveModeProfile {
+  current_scale: number; // e.g. 45%
+  brake_scale: number; // e.g. 60%
+  max_watt: number; // e.g. 800 W
+}
+
+export const DEFAULT_DRIVE_MODE_PROFILES: Record<1 | 2 | 3, DriveModeProfile> = {
+  1: { current_scale: 45, brake_scale: 60, max_watt: 800 },
+  2: { current_scale: 75, brake_scale: 85, max_watt: 2200 },
+  3: { current_scale: 100, brake_scale: 100, max_watt: 1500000 },
+};
+
 interface VescState {
   connectionState: 'connected' | 'disconnected' | 'connecting' | 'error';
   devices: any[];
@@ -86,6 +98,7 @@ interface VescState {
   gpsError: 'permission_denied' | 'disabled' | null;
   gForce: number;
   driveMode: 1 | 2 | 3;
+  driveModeProfiles: Record<1 | 2 | 3, DriveModeProfile>;
   tractionControlEnabled: boolean;
   mcConfigs: Record<number, VescMcConfig>;
   appConfigs: Record<number, VescAppConfig>;
@@ -106,6 +119,7 @@ interface VescState {
   loadSettings: () => Promise<void>;
   resetSession: () => void;
   setDriveMode: (mode: 1 | 2 | 3, targetEscId?: number | 'all') => Promise<boolean>;
+  updateDriveModeProfile: (mode: 1 | 2 | 3, profile: Partial<DriveModeProfile>) => Promise<void>;
   fetchMcConfig: (escId: number) => Promise<VescMcConfig | null>;
   applyMcConfig: (
     escId: number,
@@ -308,11 +322,10 @@ export const useVescStore = create<VescState>((set, get) => ({
   connectionState: 'disconnected',
   devices: [],
   activeEscId: 0,
-  polledEscIds: [0, 1],
+  polledEscIds: [0],
   values: {},
   history: {
     0: createEmptyHistory(),
-    1: createEmptyHistory(),
   },
   rollingHistory5Min: [],
   sessionDistance: 0,
@@ -328,6 +341,7 @@ export const useVescStore = create<VescState>((set, get) => ({
   gpsError: null,
   gForce: 0,
   driveMode: 3,
+  driveModeProfiles: DEFAULT_DRIVE_MODE_PROFILES,
   tractionControlEnabled: true,
   mcConfigs: {},
   appConfigs: {},
@@ -393,13 +407,14 @@ export const useVescStore = create<VescState>((set, get) => ({
   scanCanDevices: async () => {
     try {
       const detected = await VescBLE.scanCanDevices();
-      const current = get().polledEscIds;
-      const merged = Array.from(new Set([0, ...current, ...detected])).sort((a, b) => a - b);
-      get().setPolledEscIds(merged);
+      // Keep master (0) and ONLY the actual responding CAN bus slave IDs
+      const validSlaves = detected.filter((id) => id > 0 && id < 255);
+      const activeEscs = Array.from(new Set([0, ...validSlaves])).sort((a, b) => a - b);
+      get().setPolledEscIds(activeEscs);
       if (get().connectionState === 'connected') {
-        VescBLE.startPolling(merged, 10);
+        VescBLE.startPolling(activeEscs, 10);
       }
-      return merged;
+      return activeEscs;
     } catch (e) {
       console.warn('[STORE] scanCanDevices error:', e);
       return get().polledEscIds;
@@ -660,6 +675,19 @@ export const useVescStore = create<VescState>((set, get) => ({
         }
       }
 
+      const savedProfiles = await AsyncStorage.getItem('vesc_drive_mode_profiles');
+      if (savedProfiles) {
+        try {
+          const parsedProfiles = JSON.parse(savedProfiles);
+          if (parsedProfiles && parsedProfiles[1] && parsedProfiles[2] && parsedProfiles[3]) {
+            loadedState.driveModeProfiles = {
+              ...DEFAULT_DRIVE_MODE_PROFILES,
+              ...parsedProfiles,
+            };
+          }
+        } catch (_) {}
+      }
+
       const savedTc = await AsyncStorage.getItem('vesc_tc_enabled');
       if (savedTc !== null) {
         loadedState.tractionControlEnabled = savedTc === 'true';
@@ -711,11 +739,25 @@ export const useVescStore = create<VescState>((set, get) => ({
     try {
       set({ driveMode: mode });
       await AsyncStorage.setItem('vesc_drive_mode', mode.toString());
-      const success = await VescBLE.setDriveMode(mode, targetEscId);
+      const profile = get().driveModeProfiles[mode];
+      const success = await VescBLE.setDriveMode(mode, targetEscId, profile);
       return success;
     } catch (err) {
       console.error('[STORE] Failed to set drive mode:', err);
       return false;
+    }
+  },
+
+  updateDriveModeProfile: async (mode: 1 | 2 | 3, profile: Partial<DriveModeProfile>) => {
+    const current = get().driveModeProfiles;
+    const updated = {
+      ...current,
+      [mode]: { ...current[mode], ...profile },
+    };
+    set({ driveModeProfiles: updated });
+    await AsyncStorage.setItem('vesc_drive_mode_profiles', JSON.stringify(updated)).catch(() => {});
+    if (get().driveMode === mode && get().connectionState === 'connected') {
+      await VescBLE.setDriveMode(mode, 'all', updated[mode]);
     }
   },
 

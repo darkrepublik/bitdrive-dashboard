@@ -242,10 +242,28 @@ describe('VescConfig & Protocol Extensions', () => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { useVescStore } = require('../store/useVescStore');
 
-    it('initializes with default multi-ESC support [0, 1]', () => {
+    it('initializes with default multi-ESC support [0] (master only until CAN discovery)', () => {
       const polled = useVescStore.getState().polledEscIds;
       expect(polled).toContain(0);
-      expect(polled).toContain(1);
+      expect(polled.length).toBe(1);
+    });
+
+    it('stores and updates drive mode profiles with custom limits', async () => {
+      const initialProfiles = useVescStore.getState().driveModeProfiles;
+      expect(initialProfiles[1].current_scale).toBe(45);
+      expect(initialProfiles[2].current_scale).toBe(75);
+      expect(initialProfiles[3].current_scale).toBe(100);
+
+      await useVescStore.getState().updateDriveModeProfile(1, {
+        current_scale: 50,
+        brake_scale: 65,
+        max_watt: 950,
+      });
+
+      const updated = useVescStore.getState().driveModeProfiles[1];
+      expect(updated.current_scale).toBe(50);
+      expect(updated.brake_scale).toBe(65);
+      expect(updated.max_watt).toBe(950);
     });
 
     it('allows adding and removing custom CAN slave IDs', async () => {

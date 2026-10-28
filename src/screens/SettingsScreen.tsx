@@ -29,6 +29,8 @@ import {
 } from '../utils/constants';
 import appJson from '../../app.json';
 import { VescTuningModal } from '../components/VescTuningModal';
+import { checkForAppUpdates, UpdateInfo } from '../utils/AppUpdater';
+import { UpdateModal } from '../components/UpdateModal';
 
 const INDICATOR_LABELS: Record<DashboardIndicatorId, (t: (typeof TRANSLATIONS)['en']) => string> = {
   battery_v: (t) => t.batteryV,
@@ -71,6 +73,9 @@ export const SettingsScreen = () => {
     settings.auto_connect_last_device ?? false,
   );
   const [vescTuningVisible, setVescTuningVisible] = useState(false);
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [updateModalVisible, setUpdateModalVisible] = useState(false);
   const [useGforce, setUseGforce] = useState(settings.use_gforce ?? true);
   const [gforceOnlyConnected, setGforceOnlyConnected] = useState(
     settings.gforce_only_connected ?? true,
@@ -192,6 +197,29 @@ export const SettingsScreen = () => {
     if (isNaN(parsed)) return;
     const newVal = Math.max(0, parsed + step);
     setter(isFloat ? newVal.toFixed(2) : newVal.toString());
+  };
+
+  const handleCheckUpdates = async () => {
+    setCheckingUpdates(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      const info = await checkForAppUpdates();
+      setUpdateInfo(info);
+      if (info.isAvailable) {
+        setUpdateModalVisible(true);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } else {
+        Alert.alert(t.appUpdates || 'App Updates', t.upToDate || 'BitDrive is up to date!');
+      }
+    } catch (e) {
+      console.warn('[SETTINGS] Error checking updates:', e);
+      Alert.alert(
+        t.appUpdates || 'App Updates',
+        'Could not check for updates. Check internet connection.',
+      );
+    } finally {
+      setCheckingUpdates(false);
+    }
   };
 
   const handleSave = async () => {
@@ -1465,6 +1493,52 @@ export const SettingsScreen = () => {
             </View>
           </View>
 
+          {/* Section 5: App Updates */}
+          <View style={styles.sectionHeaderContainer}>
+            <MaterialCommunityIcons name="cloud-download-outline" size={16} color="#00E676" />
+            <Text style={[styles.sectionTitle, { color: themeSubText }]}>{t.appUpdates}</Text>
+          </View>
+
+          <View
+            style={[styles.card, { backgroundColor: themeCardBg, borderColor: themeCardBorder }]}
+          >
+            <View style={styles.settingRow}>
+              <View style={styles.labelCol}>
+                <Text style={[styles.settingLabel, { color: themeText }]}>
+                  {`BitDrive v${appJson?.expo?.version || '1.0.26'}`}
+                </Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {checkingUpdates ? t.checkingUpdates : t.updateSubtitle}
+                </Text>
+              </View>
+              <Pressable
+                style={[
+                  styles.vescTuneBtn,
+                  {
+                    backgroundColor: checkingUpdates ? '#333344' : '#00E676',
+                    borderColor: '#00E676',
+                  },
+                ]}
+                disabled={checkingUpdates}
+                onPress={handleCheckUpdates}
+              >
+                <MaterialCommunityIcons
+                  name="sync"
+                  size={16}
+                  color={checkingUpdates ? '#8888AA' : '#000000'}
+                />
+                <Text
+                  style={[
+                    styles.vescTuneBtnText,
+                    { color: checkingUpdates ? '#8888AA' : '#000000' },
+                  ]}
+                >
+                  {checkingUpdates ? t.checkingUpdates : t.checkForUpdates}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+
           {/* Action Buttons */}
           <View style={styles.buttonContainer}>
             <Pressable style={styles.saveBtn} onPress={handleSave}>
@@ -1501,6 +1575,11 @@ export const SettingsScreen = () => {
       </KeyboardAvoidingView>
 
       <VescTuningModal visible={vescTuningVisible} onClose={() => setVescTuningVisible(false)} />
+      <UpdateModal
+        visible={updateModalVisible}
+        updateInfo={updateInfo}
+        onDismiss={() => setUpdateModalVisible(false)}
+      />
     </SafeAreaView>
   );
 };

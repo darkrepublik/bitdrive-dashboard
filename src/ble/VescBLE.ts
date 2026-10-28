@@ -478,8 +478,8 @@ class VescBLEManager {
    */
   public async scanCanDevices(): Promise<number[]> {
     if (this.isMockMode) {
-      console.log('[BLE] Mock mode: Discovered CAN IDs: [1, 2]');
-      return [1, 2];
+      console.log('[BLE] Mock mode: Discovered CAN IDs: [1]');
+      return [1];
     }
 
     if (!this.connectedDevice) {
@@ -707,13 +707,14 @@ class VescBLEManager {
 
   /**
    * Sets Drive Mode (Cambio 1, 2, 3) across controllers.
-   * Mode 1: 50% power / scale (Eco)
-   * Mode 2: 75% power / scale (Standard)
-   * Mode 3: 100% power / scale (Pro / Max)
+   * Mode 1: Eco (default 45% current, 800W)
+   * Mode 2: Standard (default 75% current, 2200W)
+   * Mode 3: Pro (default 100% current, unrestricted)
    */
   public async setDriveMode(
     mode: 1 | 2 | 3,
     targetEscId: number | 'all' = 'all',
+    customProfile?: { current_scale: number; brake_scale: number; max_watt: number },
   ): Promise<boolean> {
     if (this.isMockMode) {
       this.mockDriveMode = mode;
@@ -725,13 +726,29 @@ class VescBLEManager {
       throw new Error('Not connected to VESC');
     }
 
-    const scales: Record<1 | 2 | 3, { maxScale: number; minScale: number; wattMax: number }> = {
-      1: { maxScale: 0.45, minScale: 0.6, wattMax: 800 }, // Eco: 45% motor current, 800W max
-      2: { maxScale: 0.75, minScale: 0.85, wattMax: 2200 }, // Standard: 75% motor current, 2200W max
-      3: { maxScale: 1.0, minScale: 1.0, wattMax: 1500000 }, // Pro: 100% full power & wattage
+    const defaultScales: Record<
+      1 | 2 | 3,
+      { maxScale: number; minScale: number; wattMax: number }
+    > = {
+      1: { maxScale: 0.45, minScale: 0.6, wattMax: 800 },
+      2: { maxScale: 0.75, minScale: 0.85, wattMax: 2200 },
+      3: { maxScale: 1.0, minScale: 1.0, wattMax: 1500000 },
     };
 
-    const { maxScale, minScale, wattMax } = scales[mode];
+    let maxScale: number;
+    let minScale: number;
+    let wattMax: number;
+
+    if (customProfile) {
+      maxScale = Math.max(0.05, Math.min(1.0, customProfile.current_scale / 100));
+      minScale = Math.max(0.05, Math.min(1.0, customProfile.brake_scale / 100));
+      wattMax = Math.max(100, customProfile.max_watt);
+    } else {
+      const def = defaultScales[mode];
+      maxScale = def.maxScale;
+      minScale = def.minScale;
+      wattMax = def.wattMax;
+    }
 
     if (targetEscId === 'all') {
       // 1. Send to local Master ESC (with forwardCan = true)

@@ -6,7 +6,7 @@ import { ActivityIndicator, StyleSheet, View, LogBox, Text, Pressable } from 're
 
 LogBox.ignoreLogs(['SafeAreaView has been deprecated']);
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -41,6 +41,8 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { useVescStore } from './src/store/useVescStore';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { OnboardingScreen } from './src/components/OnboardingScreen';
+import { UpdateModal } from './src/components/UpdateModal';
+import { checkForAppUpdates, UpdateInfo } from './src/utils/AppUpdater';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as keepAwake from 'expo-keep-awake';
 import SessionLogger from './src/utils/SessionLogger';
@@ -72,22 +74,26 @@ const LightAppTheme = {
 };
 
 function AppContent() {
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets?.bottom || 0, 16);
   const settings = useVescStore((state) => state.settings);
   const isLight = settings.theme === 'light';
-  const isAmoled = !isLight && (settings.amoled_mode === true);
-  const activeTheme = isLight ? LightAppTheme : {
-    ...DarkAppTheme,
-    colors: {
-      ...DarkAppTheme.colors,
-      background: isAmoled ? '#000000' : '#0A0A0F',
-      card: isAmoled ? '#000000' : '#0D0D14',
-      border: isAmoled ? '#111116' : '#1C1C27',
-    },
-  };
+  const isAmoled = !isLight && settings.amoled_mode === true;
+  const activeTheme = isLight
+    ? LightAppTheme
+    : {
+        ...DarkAppTheme,
+        colors: {
+          ...DarkAppTheme.colors,
+          background: isAmoled ? '#000000' : '#0A0A0F',
+          card: isAmoled ? '#000000' : '#0D0D14',
+          border: isAmoled ? '#111116' : '#1C1C27',
+        },
+      };
 
   // Load custom fonts asynchronously
   const [fontsLoaded] = useFonts({
-    'Inter': Inter_400Regular,
+    Inter: Inter_400Regular,
     'Inter-Regular': Inter_400Regular,
     'Inter-Medium': Inter_500Medium,
     'Inter-Bold': Inter_700Bold,
@@ -96,7 +102,7 @@ function AppContent() {
     'JetBrainsMono-Regular': JetBrainsMono_400Regular,
     'JetBrainsMono-Medium': JetBrainsMono_500Medium,
     'JetBrainsMono-Bold': JetBrainsMono_700Bold,
-    'Minecraft': require('./assets/fonts/Minecraft.ttf'),
+    Minecraft: require('./assets/fonts/Minecraft.ttf'),
     'Orbitron-Regular': Orbitron_400Regular,
     'Orbitron-Bold': Orbitron_700Bold,
     'Orbitron-Black': Orbitron_900Black,
@@ -120,15 +126,37 @@ function AppContent() {
   // Onboarding first-launch state
   const [showOnboarding, setShowOnboarding] = useState<boolean | null>(null);
 
+  // In-app update check state
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [showUpdateModal, setShowUpdateModal] = useState<boolean>(false);
+
+  // Check for remote releases shortly after launch
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      try {
+        const info = await checkForAppUpdates();
+        if (info.isAvailable) {
+          setUpdateInfo(info);
+          setShowUpdateModal(true);
+        }
+      } catch (e) {
+        console.warn('[APP] Background update check failed:', e);
+      }
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, []);
+
   // Load persistent configurations from AsyncStorage on mount
   useEffect(() => {
     useVescStore.getState().loadSettings();
     // Check if onboarding has been completed
-    AsyncStorage.getItem('onboarding_done').then((val) => {
-      setShowOnboarding(val !== 'true');
-    }).catch(() => {
-      setShowOnboarding(false);
-    });
+    AsyncStorage.getItem('onboarding_done')
+      .then((val) => {
+        setShowOnboarding(val !== 'true');
+      })
+      .catch(() => {
+        setShowOnboarding(false);
+      });
   }, []);
 
   const handleOnboardingDismiss = async () => {
@@ -160,15 +188,16 @@ function AppContent() {
     if (autoRecordLogsSetting && connectionState === 'connected') {
       SessionLogger.startRecording();
     } else {
-      if (SessionLogger.isRecording() && (!autoRecordLogsSetting || connectionState !== 'connected')) {
-        SessionLogger.stopRecording().catch(err => {
+      if (
+        SessionLogger.isRecording() &&
+        (!autoRecordLogsSetting || connectionState !== 'connected')
+      ) {
+        SessionLogger.stopRecording().catch((err) => {
           console.error('[LOGGER] Failed to auto-stop recording:', err);
         });
       }
     }
   }, [connectionState, autoRecordLogsSetting]);
-
-
 
   if (!fontsLoaded && !fontTimedOut) {
     return (
@@ -213,16 +242,21 @@ function AppContent() {
                   iconName = focused ? 'cog' : 'cog-outline';
                 }
 
-                return <MaterialCommunityIcons name={iconName as any} size={size - 2} color={color} />;
+                return (
+                  <MaterialCommunityIcons name={iconName as any} size={size - 2} color={color} />
+                );
               },
               tabBarActiveTintColor: '#6C63FF',
               tabBarInactiveTintColor: isLight ? '#8888AA' : '#444466',
               tabBarStyle: [
                 styles.tabBar,
                 {
-                  backgroundColor: isLight ? '#F5F5FA' : (isAmoled ? '#000000' : '#0D0D14'),
-                  borderColor: isLight ? '#E2E2EC' : (isAmoled ? '#111116' : '#1C1C27'),
-                }
+                  backgroundColor: isLight ? '#F5F5FA' : isAmoled ? '#000000' : '#0D0D14',
+                  borderColor: isLight ? '#E2E2EC' : isAmoled ? '#111116' : '#1C1C27',
+                  height: 56 + bottomInset,
+                  paddingBottom: bottomInset,
+                  paddingTop: 8,
+                },
               ],
               tabBarLabelStyle: styles.tabBarLabel,
             })}
@@ -233,6 +267,11 @@ function AppContent() {
             <Tab.Screen name="Settings" component={SettingsScreen} />
           </Tab.Navigator>
         </NavigationContainer>
+        <UpdateModal
+          visible={showUpdateModal}
+          updateInfo={updateInfo}
+          onDismiss={() => setShowUpdateModal(false)}
+        />
       </>
     </ErrorBoundary>
   );
@@ -264,9 +303,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#0D0D14',
     borderTopWidth: 0.5,
     borderColor: '#1C1C27',
-    height: 60,
-    paddingBottom: 8,
-    paddingTop: 8,
   },
   tabBarLabel: {
     fontFamily: 'Inter',

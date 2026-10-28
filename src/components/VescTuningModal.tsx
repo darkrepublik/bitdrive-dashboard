@@ -39,6 +39,10 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
   const scanCanDevices = useVescStore((state) => state.scanCanDevices);
   const addConfiguredEscId = useVescStore((state) => state.addConfiguredEscId);
   const removeConfiguredEscId = useVescStore((state) => state.removeConfiguredEscId);
+  const driveModeProfiles = useVescStore((state) => state.driveModeProfiles);
+  const updateDriveModeProfile = useVescStore((state) => state.updateDriveModeProfile);
+  const setDriveMode = useVescStore((state) => state.setDriveMode);
+  const currentDriveMode = useVescStore((state) => state.driveMode);
 
   const lang = settings.language || 'en';
   const t = TRANSLATIONS[lang];
@@ -54,7 +58,14 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
   const [battMax, setBattMax] = useState<string>('50');
   const [battMin, setBattMin] = useState<string>('-30');
   const [tcEnabled, setTcEnabled] = useState<boolean>(true);
-  const [applyToAllEscs, setApplyToAllEscs] = useState<boolean>(false);
+  const [applyToAllEscs, setApplyToAllEscs] = useState<boolean>(true);
+
+  // Gear Mode Profile Tuning states
+  const [selectedGearMode, setSelectedGearMode] = useState<1 | 2 | 3>(1);
+  const [gearMotorScale, setGearMotorScale] = useState<string>('45');
+  const [gearBrakeScale, setGearBrakeScale] = useState<string>('60');
+  const [gearMaxWatt, setGearMaxWatt] = useState<string>('800');
+  const [gearSaveSuccess, setGearSaveSuccess] = useState<boolean>(false);
 
   // CAN scanning and custom ID entry states
   const [isScanningCan, setIsScanningCan] = useState<boolean>(false);
@@ -66,8 +77,10 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
     type: 'success' | 'error';
   } | null>(null);
 
-  // Available ESCs to target (always includes 0 and 1 so dual setups work immediately)
-  const availableEscIds = Array.from(new Set([0, 1, ...polledEscIds])).sort((a, b) => a - b);
+  // Available ESCs to target (strictly only actual detected or configured ESCs, default [0])
+  const availableEscIds = Array.from(new Set(polledEscIds.length > 0 ? polledEscIds : [0])).sort(
+    (a, b) => a - b,
+  );
 
   const handleScanCan = async () => {
     setIsScanningCan(true);
@@ -200,6 +213,54 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
     } catch (e) {
       console.error('[TUNING] Error applying config:', e);
       setStatusMessage({ text: t.vescConfigFailed, type: 'error' });
+    }
+  };
+
+  // Sync gear mode profile inputs when selected gear or store changes
+  useEffect(() => {
+    const prof = driveModeProfiles[selectedGearMode];
+    if (prof) {
+      setGearMotorScale(Math.round(prof.current_scale).toString());
+      setGearBrakeScale(Math.round(prof.brake_scale).toString());
+      setGearMaxWatt(Math.round(prof.max_watt).toString());
+    }
+  }, [selectedGearMode, driveModeProfiles]);
+
+  const handleSaveGear = async () => {
+    const mScale = parseFloat(gearMotorScale);
+    const bScale = parseFloat(gearBrakeScale);
+    const mWatts = parseFloat(gearMaxWatt);
+
+    if (
+      isNaN(mScale) ||
+      isNaN(bScale) ||
+      isNaN(mWatts) ||
+      mScale <= 0 ||
+      bScale <= 0 ||
+      mWatts <= 0
+    ) {
+      Alert.alert(t.invalidSettings, t.invalidSettingsDesc);
+      return;
+    }
+
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      await updateDriveModeProfile(selectedGearMode, {
+        current_scale: Math.min(100, Math.max(5, mScale)),
+        brake_scale: Math.min(100, Math.max(5, bScale)),
+        max_watt: mWatts,
+      });
+
+      // If active gear is this mode, re-apply it live to all ESCs
+      if (currentDriveMode === selectedGearMode) {
+        await setDriveMode(selectedGearMode, 'all');
+      }
+
+      setGearSaveSuccess(true);
+      setTimeout(() => setGearSaveSuccess(false), 2500);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (e) {
+      console.error('[TUNING] Error saving gear profile:', e);
     }
   };
 
@@ -394,14 +455,22 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
                 >
                   <MaterialCommunityIcons
                     name={applyToAllEscs ? 'checkbox-marked' : 'checkbox-blank-outline'}
-                    size={16}
-                    color={applyToAllEscs ? '#6C63FF' : themeSub}
+                    size={18}
+                    color={applyToAllEscs ? '#00E676' : themeSub}
                   />
-                  <Text
-                    style={[styles.applyAllText, { color: applyToAllEscs ? themeText : themeSub }]}
-                  >
-                    {t.allEscs} ({availableEscIds.length} ESCs)
-                  </Text>
+                  <View style={{ flex: 1, marginLeft: 8 }}>
+                    <Text
+                      style={[
+                        styles.applyAllText,
+                        { color: applyToAllEscs ? themeText : themeSub },
+                      ]}
+                    >
+                      {t.applyToAllControllers} ({availableEscIds.length} ESCs)
+                    </Text>
+                    <Text style={[styles.applyAllSubtext, { color: themeSub }]}>
+                      {t.applyToAllControllersDesc}
+                    </Text>
+                  </View>
                 </Pressable>
               )}
             </View>
@@ -442,6 +511,202 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
                   </Text>
                 </Pressable>
               </View>
+            </View>
+
+            {/* Gear Limits & Specs Tuning */}
+            <View style={[styles.card, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
+              <View style={styles.sectionTitleRow}>
+                <MaterialCommunityIcons name="speedometer" size={16} color="#00E676" />
+                <Text style={[styles.sectionHeading, { color: '#00E676' }]}>{t.gearSettings}</Text>
+              </View>
+
+              {/* Gear Tabs (ECO, STD, PRO) */}
+              <View style={styles.gearTabsRow}>
+                {([1, 2, 3] as const).map((gear) => {
+                  const isSelected = selectedGearMode === gear;
+                  const gearColor = gear === 1 ? '#00E676' : gear === 2 ? '#00D2FF' : '#FF5252';
+                  const gearLabel = gear === 1 ? t.mode1 : gear === 2 ? t.mode2 : t.mode3;
+                  return (
+                    <Pressable
+                      key={`gear-tab-${gear}`}
+                      style={[
+                        styles.gearTabBtn,
+                        {
+                          backgroundColor: isSelected ? gearColor : isLight ? '#FFFFFF' : '#1A1A2E',
+                          borderColor: isSelected ? gearColor : themeBorder,
+                        },
+                      ]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setSelectedGearMode(gear);
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.gearTabBtnText,
+                          { color: isSelected ? '#000000' : themeText },
+                        ]}
+                      >
+                        {gear} • {gearLabel}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {/* Gear Description */}
+              <View
+                style={[
+                  styles.gearDescBox,
+                  {
+                    backgroundColor: isLight ? '#EAEAF2' : '#12121E',
+                    borderColor: themeBorder,
+                  },
+                ]}
+              >
+                <Text style={[styles.gearDescText, { color: themeSub }]}>
+                  {selectedGearMode === 1
+                    ? t.gearEcoDesc
+                    : selectedGearMode === 2
+                      ? t.gearStdDesc
+                      : t.gearProDesc}
+                </Text>
+              </View>
+
+              {/* Motor Current Limit (%) */}
+              <View style={styles.fieldRow}>
+                <View style={styles.fieldLabelCol}>
+                  <Text style={[styles.fieldLabel, { color: themeText }]}>{t.gearPowerScale}</Text>
+                  <Text style={[styles.fieldDesc, { color: themeSub }]}>
+                    {`${gearMotorScale}%`}
+                  </Text>
+                </View>
+                <View style={styles.stepperContainer}>
+                  <Pressable
+                    style={[styles.stepBtn, { borderColor: themeBorder }]}
+                    onPress={() => adjustValue(setGearMotorScale, gearMotorScale, -5)}
+                  >
+                    <Text style={[styles.stepBtnText, { color: themeText }]}>-5</Text>
+                  </Pressable>
+                  <TextInput
+                    style={[
+                      styles.inputBox,
+                      { color: themeText, borderColor: themeBorder, backgroundColor: themeBg },
+                    ]}
+                    value={gearMotorScale}
+                    onChangeText={setGearMotorScale}
+                    keyboardType="numeric"
+                  />
+                  <Pressable
+                    style={[styles.stepBtn, { borderColor: themeBorder }]}
+                    onPress={() => adjustValue(setGearMotorScale, gearMotorScale, 5)}
+                  >
+                    <Text style={[styles.stepBtnText, { color: themeText }]}>+5</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              {/* Brake Current Limit (%) */}
+              <View
+                style={[
+                  styles.fieldRow,
+                  { borderTopWidth: 1, borderColor: themeBorder, paddingTop: 10 },
+                ]}
+              >
+                <View style={styles.fieldLabelCol}>
+                  <Text style={[styles.fieldLabel, { color: themeText }]}>{t.gearBrakeScale}</Text>
+                  <Text style={[styles.fieldDesc, { color: themeSub }]}>
+                    {`${gearBrakeScale}%`}
+                  </Text>
+                </View>
+                <View style={styles.stepperContainer}>
+                  <Pressable
+                    style={[styles.stepBtn, { borderColor: themeBorder }]}
+                    onPress={() => adjustValue(setGearBrakeScale, gearBrakeScale, -5)}
+                  >
+                    <Text style={[styles.stepBtnText, { color: themeText }]}>-5</Text>
+                  </Pressable>
+                  <TextInput
+                    style={[
+                      styles.inputBox,
+                      { color: themeText, borderColor: themeBorder, backgroundColor: themeBg },
+                    ]}
+                    value={gearBrakeScale}
+                    onChangeText={setGearBrakeScale}
+                    keyboardType="numeric"
+                  />
+                  <Pressable
+                    style={[styles.stepBtn, { borderColor: themeBorder }]}
+                    onPress={() => adjustValue(setGearBrakeScale, gearBrakeScale, 5)}
+                  >
+                    <Text style={[styles.stepBtnText, { color: themeText }]}>+5</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              {/* Max Wattage (W) */}
+              <View
+                style={[
+                  styles.fieldRow,
+                  { borderTopWidth: 1, borderColor: themeBorder, paddingTop: 10 },
+                ]}
+              >
+                <View style={styles.fieldLabelCol}>
+                  <Text style={[styles.fieldLabel, { color: themeText }]}>{t.gearMaxWatt}</Text>
+                  <Text style={[styles.fieldDesc, { color: themeSub }]}>{`${gearMaxWatt} W`}</Text>
+                </View>
+                <View style={styles.stepperContainer}>
+                  <Pressable
+                    style={[styles.stepBtn, { borderColor: themeBorder }]}
+                    onPress={() => adjustValue(setGearMaxWatt, gearMaxWatt, -100)}
+                  >
+                    <Text style={[styles.stepBtnText, { color: themeText }]}>-100</Text>
+                  </Pressable>
+                  <TextInput
+                    style={[
+                      styles.inputBox,
+                      {
+                        width: 76,
+                        color: themeText,
+                        borderColor: themeBorder,
+                        backgroundColor: themeBg,
+                      },
+                    ]}
+                    value={gearMaxWatt}
+                    onChangeText={setGearMaxWatt}
+                    keyboardType="numeric"
+                  />
+                  <Pressable
+                    style={[styles.stepBtn, { borderColor: themeBorder }]}
+                    onPress={() => adjustValue(setGearMaxWatt, gearMaxWatt, 100)}
+                  >
+                    <Text style={[styles.stepBtnText, { color: themeText }]}>+100</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              {/* Save Gear Limits Button */}
+              <Pressable
+                style={[
+                  styles.gearSaveBtn,
+                  { backgroundColor: gearSaveSuccess ? '#00E676' : '#6C63FF' },
+                ]}
+                onPress={handleSaveGear}
+              >
+                <MaterialCommunityIcons
+                  name={gearSaveSuccess ? 'check-bold' : 'content-save-outline'}
+                  size={16}
+                  color={gearSaveSuccess ? '#000000' : '#FFFFFF'}
+                />
+                <Text
+                  style={[
+                    styles.gearSaveBtnText,
+                    { color: gearSaveSuccess ? '#000000' : '#FFFFFF' },
+                  ]}
+                >
+                  {gearSaveSuccess ? t.gearSaved : t.saveGear}
+                </Text>
+              </Pressable>
             </View>
 
             {/* Motor Amps Section */}
@@ -823,7 +1088,57 @@ const styles = StyleSheet.create({
   applyAllText: {
     fontFamily: 'Inter',
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
+  },
+  applyAllSubtext: {
+    fontFamily: 'Inter',
+    fontSize: 10,
+    marginTop: 2,
+    lineHeight: 13,
+  },
+  gearTabsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  gearTabBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  gearTabBtnText: {
+    fontFamily: 'Inter',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+  },
+  gearDescBox: {
+    padding: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginVertical: 4,
+  },
+  gearDescText: {
+    fontFamily: 'Inter',
+    fontSize: 11,
+    lineHeight: 15,
+  },
+  gearSaveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 8,
+    marginTop: 4,
+  },
+  gearSaveBtnText: {
+    fontFamily: 'Inter',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
   escSelectorRow: {
     flexDirection: 'row',

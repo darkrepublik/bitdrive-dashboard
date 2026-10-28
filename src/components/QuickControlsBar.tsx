@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 14,
     marginHorizontal: 12,
-    marginBottom: 8,
+    marginBottom: 10,
     marginTop: 4,
     gap: 8,
   },

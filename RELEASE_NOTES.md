@@ -4,7 +4,29 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.26 (code 26) - [Current]
+## 📱 Version 1.0.27 (code 27) - [Current]
+**Release Date:** October 28, 2026  
+**Type:** Customizable Gear Specs & Tuning, Simultaneous Multi-ESC Auto-Write, Hardware CAN ID Detection & In-App GitHub Releases Updater
+
+### 🛠️ Changes Implemented:
+- **Customizable Gear Limits & Specs Tuning:**
+  - Added dedicated Gear Limits & Specs card in VESC Tuning modal with tabs for Gear 1 (ECO), Gear 2 (STD), and Gear 3 (PRO).
+  - Displays clear profile specifications and allows live customization of Motor Current Limit (%), Brake Current Limit (%), and Max Wattage (W) with AsyncStorage persistence.
+  - Automatically pushes active limits to connected ESCs immediately upon saving without requiring a controller reboot or EEPROM wear.
+- **Strict Hardware VESC CAN ID Detection:**
+  - Fixed phantom 3rd ESC issue. Removed arbitrary/hardcoded `1` fallback.
+  - The app now exclusively registers the local controller (ESC 0) and actual responding CAN IDs reported by VESC firmware via `COMM_PING_CAN`.
+- **Automatic Simultaneous Multi-ESC Writing:**
+  - Enabled "WRITE TO ALL ESCS AUTOMATICALLY" by default in VESC Tuning.
+  - Adjusting motor or battery currents applies them simultaneously across all connected master and slave controllers in a single tap without requiring manual per-ESC writes.
+- **In-App GitHub Release Updater & Dedicated Release Repo:**
+  - Created standalone public release repository (`darkrepublik/BitDrive-Release`) specifically for distributing compiled APKs/AABs without exposing app source code.
+  - Built `AppUpdater` engine and interactive `UpdateModal` dialog that checks for new releases on app startup and via manual button in Settings.
+  - Direct 1-tap download and installation of latest `.apk` release assets.
+
+---
+
+## 📱 Version 1.0.26 (code 26)
 **Release Date:** October 28, 2026  
 **Type:** BLE MTU Packet Chunking, Immediate Drive Modes & TC Sync, Dual/Multi-ESC CAN Discovery & Cockpit Layout Polish
 
