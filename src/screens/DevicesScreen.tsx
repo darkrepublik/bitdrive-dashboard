@@ -236,19 +236,19 @@ export const DevicesScreen = () => {
 
         try {
           const canIds = await VescBLE.scanCanDevices();
-          const activeEscs = [0];
-          canIds.forEach((id) => {
-            if (id > 0 && id < 255) {
-              activeEscs.push(id);
-            }
-          });
+          const currentPolled = useVescStore.getState().polledEscIds;
+          const activeEscs = Array.from(new Set([0, ...currentPolled, ...canIds])).sort(
+            (a, b) => a - b,
+          );
           console.log('[UI] Detected active ESCs:', activeEscs);
           useVescStore.getState().setPolledEscIds(activeEscs);
           VescBLE.startPolling(activeEscs, 10);
         } catch (err) {
           console.error('[UI] CAN scan error:', err);
-          useVescStore.getState().setPolledEscIds([0]);
-          VescBLE.startPolling([0], 10);
+          const currentPolled = useVescStore.getState().polledEscIds;
+          const fallback = currentPolled.length > 0 ? currentPolled : [0, 1];
+          useVescStore.getState().setPolledEscIds(fallback);
+          VescBLE.startPolling(fallback, 10);
         }
       } else if (state === 'disconnected' || state === 'error') {
         if (state === 'error') {

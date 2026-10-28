@@ -576,9 +576,6 @@ export const DashboardScreen = () => {
         </View>
       )}
 
-      {/* Quick Controls Toolbar: Drive Modes 1, 2, 3 + Traction Control + VESC Tuning */}
-      {settings.dashboard_theme !== 'minimal' && <QuickControlsBar />}
-
       {/* Full-Screen Dashboard Layout based on Theme selection */}
       {settings.dashboard_theme === 'minimal' ? (
         <MinimalDashboardView
@@ -695,6 +692,9 @@ export const DashboardScreen = () => {
           {renderHorizontalBattery()}
         </View>
       )}
+
+      {/* Quick Controls Toolbar: Drive Modes 1, 2, 3 + Traction Control + VESC Tuning */}
+      {settings.dashboard_theme !== 'minimal' && <QuickControlsBar />}
     </SafeAreaView>
   );
 };

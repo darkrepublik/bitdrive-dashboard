@@ -13,6 +13,7 @@ export const QuickControlsBar: React.FC = () => {
   const settings = useVescStore((state) => state.settings);
   const activeEscId = useVescStore((state) => state.activeEscId);
   const appConfigs = useVescStore((state) => state.appConfigs);
+  const tractionControlEnabled = useVescStore((state) => state.tractionControlEnabled);
   const driveMode = useVescStore((state) => state.driveMode || 3);
   const setDriveMode = useVescStore((state) => state.setDriveMode);
   const toggleTractionControl = useVescStore((state) => state.toggleTractionControl);
@@ -25,7 +26,7 @@ export const QuickControlsBar: React.FC = () => {
   const isAmoled = settings.amoled_mode ?? false;
 
   const activeApp = appConfigs[activeEscId] || appConfigs[0];
-  const tcEnabled = activeApp ? activeApp.tc_enabled : true;
+  const tcEnabled = activeApp !== undefined ? activeApp.tc_enabled : tractionControlEnabled;
 
   // Theming colors
   const barBg = isAmoled ? '#000000' : isLight ? '#F5F5FA' : '#0D0D16';
@@ -149,8 +150,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
+    borderWidth: 1,
+    borderRadius: 14,
+    marginHorizontal: 12,
+    marginBottom: 8,
+    marginTop: 4,
     gap: 8,
   },
   modesContainer: {

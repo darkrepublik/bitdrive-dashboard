@@ -86,6 +86,7 @@ interface VescState {
   gpsError: 'permission_denied' | 'disabled' | null;
   gForce: number;
   driveMode: 1 | 2 | 3;
+  tractionControlEnabled: boolean;
   mcConfigs: Record<number, VescMcConfig>;
   appConfigs: Record<number, VescAppConfig>;
   isConfigLoading: boolean;
@@ -96,6 +97,9 @@ interface VescState {
   setIsScanning: (scanning: boolean) => void;
   setActiveEscId: (escId: number) => void;
   setPolledEscIds: (escIds: number[]) => void;
+  addConfiguredEscId: (escId: number) => Promise<void>;
+  removeConfiguredEscId: (escId: number) => Promise<void>;
+  scanCanDevices: () => Promise<number[]>;
   updateValues: (escId: number, incomingValues: VescValues) => void;
   triggerFault: (escId: number, faultCode: number) => void;
   updateSettings: (settings: Partial<VescSettings>) => Promise<void>;
@@ -304,10 +308,11 @@ export const useVescStore = create<VescState>((set, get) => ({
   connectionState: 'disconnected',
   devices: [],
   activeEscId: 0,
-  polledEscIds: [0],
+  polledEscIds: [0, 1],
   values: {},
   history: {
     0: createEmptyHistory(),
+    1: createEmptyHistory(),
   },
   rollingHistory5Min: [],
   sessionDistance: 0,
@@ -323,6 +328,7 @@ export const useVescStore = create<VescState>((set, get) => ({
   gpsError: null,
   gForce: 0,
   driveMode: 3,
+  tractionControlEnabled: true,
   mcConfigs: {},
   appConfigs: {},
   isConfigLoading: false,
@@ -345,21 +351,59 @@ export const useVescStore = create<VescState>((set, get) => ({
   setActiveEscId: (activeEscId) => set({ activeEscId }),
 
   setPolledEscIds: (polledEscIds) => {
+    const uniqueIds = Array.from(new Set(polledEscIds)).sort((a, b) => a - b);
     const history = { ...get().history };
-    polledEscIds.forEach((id) => {
+    uniqueIds.forEach((id) => {
       if (!history[id]) {
         history[id] = createEmptyHistory();
       }
     });
 
-    // Auto-select activeEscId if not present in polledEscIds
     const currentActive = get().activeEscId;
     let nextActive = currentActive;
-    if (polledEscIds.length > 0 && !polledEscIds.includes(currentActive)) {
-      nextActive = polledEscIds[0];
+    if (uniqueIds.length > 0 && !uniqueIds.includes(currentActive)) {
+      nextActive = uniqueIds[0];
     }
 
-    set({ polledEscIds, history, activeEscId: nextActive });
+    set({ polledEscIds: uniqueIds, history, activeEscId: nextActive });
+    AsyncStorage.setItem('vesc_polled_esc_ids', JSON.stringify(uniqueIds)).catch(() => {});
+  },
+
+  addConfiguredEscId: async (escId: number) => {
+    const current = get().polledEscIds;
+    if (!current.includes(escId)) {
+      const updated = Array.from(new Set([...current, escId])).sort((a, b) => a - b);
+      get().setPolledEscIds(updated);
+      if (get().connectionState === 'connected') {
+        VescBLE.startPolling(updated, 10);
+      }
+    }
+  },
+
+  removeConfiguredEscId: async (escId: number) => {
+    if (escId === 0) return; // Master ESC 0 cannot be removed
+    const current = get().polledEscIds;
+    const updated = current.filter((id) => id !== escId);
+    get().setPolledEscIds(updated);
+    if (get().connectionState === 'connected') {
+      VescBLE.startPolling(updated, 10);
+    }
+  },
+
+  scanCanDevices: async () => {
+    try {
+      const detected = await VescBLE.scanCanDevices();
+      const current = get().polledEscIds;
+      const merged = Array.from(new Set([0, ...current, ...detected])).sort((a, b) => a - b);
+      get().setPolledEscIds(merged);
+      if (get().connectionState === 'connected') {
+        VescBLE.startPolling(merged, 10);
+      }
+      return merged;
+    } catch (e) {
+      console.warn('[STORE] scanCanDevices error:', e);
+      return get().polledEscIds;
+    }
   },
 
   updateValues: (escId, incomingValues) => {
@@ -616,6 +660,21 @@ export const useVescStore = create<VescState>((set, get) => ({
         }
       }
 
+      const savedTc = await AsyncStorage.getItem('vesc_tc_enabled');
+      if (savedTc !== null) {
+        loadedState.tractionControlEnabled = savedTc === 'true';
+      }
+
+      const savedPolledIds = await AsyncStorage.getItem('vesc_polled_esc_ids');
+      if (savedPolledIds) {
+        try {
+          const parsedIds = JSON.parse(savedPolledIds);
+          if (Array.isArray(parsedIds) && parsedIds.length > 0) {
+            loadedState.polledEscIds = Array.from(new Set([0, ...parsedIds])).sort((a, b) => a - b);
+          }
+        } catch (_) {}
+      }
+
       set(loadedState);
 
       // Start global listeners
@@ -724,20 +783,42 @@ export const useVescStore = create<VescState>((set, get) => ({
 
   setTractionControl: async (escId: number | 'all', enabled: boolean) => {
     try {
-      set({ isConfigLoading: true });
       const targetIds =
         escId === 'all' ? (get().polledEscIds.length > 0 ? get().polledEscIds : [0]) : [escId];
 
+      // Optimistic update so UI toggles instantly
+      set((state) => {
+        const nextAppConfigs = { ...state.appConfigs };
+        targetIds.forEach((id) => {
+          const existing = nextAppConfigs[id];
+          if (existing) {
+            nextAppConfigs[id] = { ...existing, tc_enabled: enabled };
+          }
+        });
+        return {
+          tractionControlEnabled: enabled,
+          appConfigs: nextAppConfigs,
+          isConfigLoading: true,
+        };
+      });
+
+      AsyncStorage.setItem('vesc_tc_enabled', enabled ? 'true' : 'false').catch(() => {});
+
       let allOk = true;
       for (const id of targetIds) {
-        const cached = get().appConfigs[id];
-        const ok = await VescBLE.writeAppConf(id, { tc_enabled: enabled }, cached?.rawBuffer);
-        if (ok) {
-          const updated = await VescBLE.readAppConf(id);
-          set((state) => ({
-            appConfigs: { ...state.appConfigs, [id]: updated },
-          }));
-        } else {
+        try {
+          const cached = get().appConfigs[id];
+          const ok = await VescBLE.writeAppConf(id, { tc_enabled: enabled }, cached?.rawBuffer);
+          if (ok) {
+            const updated = await VescBLE.readAppConf(id);
+            set((state) => ({
+              appConfigs: { ...state.appConfigs, [id]: updated },
+            }));
+          } else {
+            allOk = false;
+          }
+        } catch (subErr) {
+          console.warn(`[STORE] Failed writing APPCONF on ESC ${id}:`, subErr);
           allOk = false;
         }
       }
@@ -751,9 +832,7 @@ export const useVescStore = create<VescState>((set, get) => ({
   },
 
   toggleTractionControl: async (escId: number | 'all' = 'all') => {
-    const activeId = typeof escId === 'number' ? escId : get().activeEscId || 0;
-    const currentApp = get().appConfigs[activeId];
-    const currentVal = currentApp ? currentApp.tc_enabled : true;
+    const currentVal = get().tractionControlEnabled;
     return get().setTractionControl(escId, !currentVal);
   },
 }));

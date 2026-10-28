@@ -4,7 +4,24 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.25 (code 25) - [Current]
+## 📱 Version 1.0.26 (code 26) - [Current]
+**Release Date:** October 28, 2026  
+**Type:** BLE MTU Packet Chunking, Immediate Drive Modes & TC Sync, Dual/Multi-ESC CAN Discovery & Cockpit Layout Polish
+
+### 🛠️ Changes Implemented:
+- **BLE MTU Packet Chunking (`writeRaw`):** Solved silent packet drops on Android/iOS when sending payloads > 20 bytes. All outgoing packets (such as `COMM_SET_MCCONF_TEMP`, `COMM_SET_APPCONF`, and `COMM_SET_MCCONF`) are now automatically chunked into 20-byte ATT_MTU units with sequential pacing, ensuring VESC hardware UART ring buffers never discard commands.
+- **Immediate Drive Mode Scaling (Cambios 1, 2, 3):** Fixed drive modes not applying power changes. Now scales both motor current limits and wattage ceilings (ECO: 45% / 800W, STD: 75% / 2200W, PRO: 100% / 1500000W) with direct CAN forward routing to each connected slave controller.
+- **Traction Control Instant Toggle (`TC ON / OFF`):** Added optimistic UI updates for instant state toggle upon touch, background auto-persistence in AsyncStorage, and reliable multi-packet transmission.
+- **Dual & Multi-ESC Discovery & Management:**
+  - Guaranteed dual-ESC default availability (`[0, 1]`) in the cockpit tuning modal so slave controllers are immediately accessible even before manual scanning.
+  - Added on-demand "SCAN CAN" button with live status feedback in the VESC Tuning Modal.
+  - Added "+ AGREGAR CAN" button to manually add any custom slave CAN ID (0-254) with persistent storage.
+  - Added "Apply to All ESCs" batch mode in Tuning Modal.
+- **Ergonomic Bottom Cockpit Controls:** Moved QuickControlsBar to the bottom of the Home screen (above bottom navigation tabs) with comfortable margins (`marginBottom: 8`, `marginHorizontal: 12`, `borderRadius: 14`) to prevent accidental touches on the Home navigation button or Android system gesture bar.
+
+---
+
+## 📱 Version 1.0.25 (code 25)
 **Release Date:** October 28, 2026  
 **Type:** VESC Controller Tuning, Drive Modes (1, 2, 3), Traction Control & Clean Cockpit Layout
 

@@ -20,6 +20,12 @@ import {
   writeFloat16,
 } from '../ble/VescPacket';
 
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn().mockResolvedValue(null),
+  setItem: jest.fn().mockResolvedValue(null),
+  removeItem: jest.fn().mockResolvedValue(null),
+}));
+
 describe('VescConfig & Protocol Extensions', () => {
   describe('Float32 Auto & Float16 helpers', () => {
     it('accurately encodes and decodes float32_auto big-endian numbers', () => {
@@ -229,6 +235,35 @@ describe('VescConfig & Protocol Extensions', () => {
       expect(decoded?.cmdId).toBe(COMM_PACKET_ID.COMM_FORWARD_CAN);
       expect(decoded?.payload[0]).toBe(48); // Slave CAN ID
       expect(decoded?.payload[1]).toBe(COMM_PACKET_ID.COMM_SET_APPCONF);
+    });
+  });
+
+  describe('Zustand Store Multi-ESC Management & Tuning Controls', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { useVescStore } = require('../store/useVescStore');
+
+    it('initializes with default multi-ESC support [0, 1]', () => {
+      const polled = useVescStore.getState().polledEscIds;
+      expect(polled).toContain(0);
+      expect(polled).toContain(1);
+    });
+
+    it('allows adding and removing custom CAN slave IDs', async () => {
+      await useVescStore.getState().addConfiguredEscId(48);
+      expect(useVescStore.getState().polledEscIds).toContain(48);
+
+      await useVescStore.getState().removeConfiguredEscId(48);
+      expect(useVescStore.getState().polledEscIds).not.toContain(48);
+
+      // Ensures Master ESC 0 cannot be removed
+      await useVescStore.getState().removeConfiguredEscId(0);
+      expect(useVescStore.getState().polledEscIds).toContain(0);
+    });
+
+    it('optimistically toggles traction control state', async () => {
+      const initialTc = useVescStore.getState().tractionControlEnabled;
+      await useVescStore.getState().toggleTractionControl('all');
+      expect(useVescStore.getState().tractionControlEnabled).toBe(!initialTc);
     });
   });
 });

@@ -478,8 +478,8 @@ class VescBLEManager {
    */
   public async scanCanDevices(): Promise<number[]> {
     if (this.isMockMode) {
-      console.log('[BLE] Mock mode: Discovered CAN IDs: [2]');
-      return [2];
+      console.log('[BLE] Mock mode: Discovered CAN IDs: [1, 2]');
+      return [1, 2];
     }
 
     if (!this.connectedDevice) {
@@ -491,6 +491,7 @@ class VescBLEManager {
     return new Promise((resolve) => {
       let resolved = false;
 
+      // 3.5s timeout: CAN ping checks up to 255 addresses which takes time on physical CAN bus
       const timeoutId = setTimeout(() => {
         if (!resolved) {
           resolved = true;
@@ -498,7 +499,7 @@ class VescBLEManager {
           console.log('[BLE] CAN scan timed out.');
           resolve([]);
         }
-      }, 1500); // 1.5 second timeout
+      }, 3500);
 
       this.onCanScanResults = (canIds) => {
         if (!resolved) {
@@ -724,15 +725,16 @@ class VescBLEManager {
       throw new Error('Not connected to VESC');
     }
 
-    const scales: Record<1 | 2 | 3, { maxScale: number; minScale: number }> = {
-      1: { maxScale: 0.5, minScale: 0.6 },
-      2: { maxScale: 0.75, minScale: 0.85 },
-      3: { maxScale: 1.0, minScale: 1.0 },
+    const scales: Record<1 | 2 | 3, { maxScale: number; minScale: number; wattMax: number }> = {
+      1: { maxScale: 0.45, minScale: 0.6, wattMax: 800 }, // Eco: 45% motor current, 800W max
+      2: { maxScale: 0.75, minScale: 0.85, wattMax: 2200 }, // Standard: 75% motor current, 2200W max
+      3: { maxScale: 1.0, minScale: 1.0, wattMax: 1500000 }, // Pro: 100% full power & wattage
     };
 
-    const { maxScale, minScale } = scales[mode];
+    const { maxScale, minScale, wattMax } = scales[mode];
 
     if (targetEscId === 'all') {
+      // 1. Send to local Master ESC (with forwardCan = true)
       const packet = buildSetMcConfTemp({
         store: false,
         forwardCan: true,
@@ -740,8 +742,32 @@ class VescBLEManager {
         divideByControllers: false,
         currentMinScale: minScale,
         currentMaxScale: maxScale,
+        wattMax,
       });
       await this.writeRaw(packet);
+
+      // 2. Also explicitly forward to any known secondary CAN slave ESCs
+      const slaveIds = this.lastPolledEscIds.filter((id) => id > 0);
+      for (const slaveId of slaveIds) {
+        try {
+          const slavePkt = buildSetMcConfTemp({
+            store: false,
+            forwardCan: false,
+            ack: false,
+            divideByControllers: false,
+            currentMinScale: minScale,
+            currentMaxScale: maxScale,
+            wattMax,
+          });
+          const isLong = slavePkt[0] === 0x03;
+          const headerLen = isLong ? 3 : 2;
+          const innerData = slavePkt.slice(headerLen, slavePkt.length - 3);
+          const forwardPacket = buildForwardCan(slaveId, innerData);
+          await this.writeRaw(forwardPacket);
+        } catch (slaveErr) {
+          console.warn(`[BLE] Failed to forward drive mode to slave ${slaveId}:`, slaveErr);
+        }
+      }
     } else if (targetEscId === 0) {
       const packet = buildSetMcConfTemp({
         store: false,
@@ -750,6 +776,7 @@ class VescBLEManager {
         divideByControllers: false,
         currentMinScale: minScale,
         currentMaxScale: maxScale,
+        wattMax,
       });
       await this.writeRaw(packet);
     } else {
@@ -760,9 +787,8 @@ class VescBLEManager {
         divideByControllers: false,
         currentMinScale: minScale,
         currentMaxScale: maxScale,
+        wattMax,
       });
-      // slice off header and CRC/stop to get inner command payload [48, ...]
-      // 0x02, len, [payload], crc1, crc2, 0x03
       const isLong = setTempPkt[0] === 0x03;
       const headerLen = isLong ? 3 : 2;
       const innerData = setTempPkt.slice(headerLen, setTempPkt.length - 3);
@@ -1094,19 +1120,39 @@ class VescBLEManager {
   }
 
   /**
-   * Sends packet command raw over Bluetooth
+   * Sends packet command raw over Bluetooth.
+   * Splits packets > 20 bytes into standard BLE ATT_MTU chunks (20 bytes payload)
+   * to prevent truncation or GATT errors across all Bluetooth adapters.
    */
   private async writeRaw(packet: Uint8Array): Promise<void> {
     if (!this.connectedDevice) return;
 
-    // Encode to base64 using custom helper
-    const base64Packet = bytesToBase64(packet);
+    const CHUNK_SIZE = 20;
 
-    await this.connectedDevice.writeCharacteristicWithoutResponseForService(
-      this.activeServiceUuid,
-      this.activeRxCharUuid,
-      base64Packet,
-    );
+    if (packet.length <= CHUNK_SIZE) {
+      const base64Packet = bytesToBase64(packet);
+      await this.connectedDevice.writeCharacteristicWithoutResponseForService(
+        this.activeServiceUuid,
+        this.activeRxCharUuid,
+        base64Packet,
+      );
+      return;
+    }
+
+    // Sequentially send 20-byte chunks
+    for (let offset = 0; offset < packet.length; offset += CHUNK_SIZE) {
+      const chunk = packet.slice(offset, offset + CHUNK_SIZE);
+      const base64Chunk = bytesToBase64(chunk);
+      await this.connectedDevice.writeCharacteristicWithoutResponseForService(
+        this.activeServiceUuid,
+        this.activeRxCharUuid,
+        base64Chunk,
+      );
+      // Small pause between BLE chunks so receiver buffer doesn't overflow
+      if (offset + CHUNK_SIZE < packet.length) {
+        await new Promise((r) => setTimeout(r, 6));
+      }
+    }
   }
 
   /**

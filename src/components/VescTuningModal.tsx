@@ -36,6 +36,9 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
   const applyMcConfig = useVescStore((state) => state.applyMcConfig);
   const fetchAppConfig = useVescStore((state) => state.fetchAppConfig);
   const setTractionControl = useVescStore((state) => state.setTractionControl);
+  const scanCanDevices = useVescStore((state) => state.scanCanDevices);
+  const addConfiguredEscId = useVescStore((state) => state.addConfiguredEscId);
+  const removeConfiguredEscId = useVescStore((state) => state.removeConfiguredEscId);
 
   const lang = settings.language || 'en';
   const t = TRANSLATIONS[lang];
@@ -51,14 +54,60 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
   const [battMax, setBattMax] = useState<string>('50');
   const [battMin, setBattMin] = useState<string>('-30');
   const [tcEnabled, setTcEnabled] = useState<boolean>(true);
+  const [applyToAllEscs, setApplyToAllEscs] = useState<boolean>(false);
+
+  // CAN scanning and custom ID entry states
+  const [isScanningCan, setIsScanningCan] = useState<boolean>(false);
+  const [showAddCanDialog, setShowAddCanDialog] = useState<boolean>(false);
+  const [customCanIdInput, setCustomCanIdInput] = useState<string>('');
 
   const [statusMessage, setStatusMessage] = useState<{
     text: string;
     type: 'success' | 'error';
   } | null>(null);
 
-  // Available ESCs to target
-  const availableEscIds = Array.from(new Set([0, ...polledEscIds])).sort((a, b) => a - b);
+  // Available ESCs to target (always includes 0 and 1 so dual setups work immediately)
+  const availableEscIds = Array.from(new Set([0, 1, ...polledEscIds])).sort((a, b) => a - b);
+
+  const handleScanCan = async () => {
+    setIsScanningCan(true);
+    setStatusMessage(null);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      const detected = await scanCanDevices();
+      const slaves = detected.filter((id) => id > 0);
+      if (slaves.length > 0) {
+        setStatusMessage({
+          text: t.canScanSuccess.replace('{ids}', slaves.join(', ')),
+          type: 'success',
+        });
+        setTargetEscId(slaves[0]);
+      } else {
+        setStatusMessage({
+          text: t.canScanNone,
+          type: 'error',
+        });
+      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (e) {
+      console.warn('[TUNING] scan CAN error:', e);
+    } finally {
+      setIsScanningCan(false);
+    }
+  };
+
+  const handleAddCustomCanId = async () => {
+    const idNum = parseInt(customCanIdInput.trim(), 10);
+    if (!isNaN(idNum) && idNum >= 0 && idNum <= 254) {
+      await addConfiguredEscId(idNum);
+      setTargetEscId(idNum);
+      setCustomCanIdInput('');
+      setShowAddCanDialog(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } else {
+      Alert.alert(t.invalidSettings || 'Invalid ID', 'Please enter a valid CAN ID (0-254)');
+    }
+  };
 
   const handleReadConfig = useCallback(async () => {
     setStatusMessage(null);
@@ -126,17 +175,23 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
-      const [mcOk, appOk] = await Promise.all([
-        applyMcConfig(targetEscId, {
+      const targets = applyToAllEscs ? availableEscIds : [targetEscId];
+      let allOk = true;
+
+      for (const escId of targets) {
+        const mcOk = await applyMcConfig(escId, {
           current_max: mMax,
           current_min: mMin,
           in_current_max: bMax,
           in_current_min: bMin,
-        }),
-        setTractionControl(targetEscId, tcEnabled),
-      ]);
+        });
+        const appOk = await setTractionControl(escId, tcEnabled);
+        if (!mcOk || !appOk) {
+          allOk = false;
+        }
+      }
 
-      if (mcOk && appOk) {
+      if (allOk) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         setStatusMessage({ text: t.vescConfigApplied, type: 'success' });
       } else {
@@ -192,7 +247,92 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
           <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollContent}>
             {/* Target ESC Selector (Primary vs CAN Slaves) */}
             <View style={[styles.card, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
-              <Text style={[styles.cardTitle, { color: themeSub }]}>{t.targetEsc}</Text>
+              <View style={styles.targetEscHeaderRow}>
+                <Text style={[styles.cardTitle, { color: themeSub }]}>{t.targetEsc}</Text>
+                <View style={styles.canActionsRow}>
+                  <Pressable
+                    style={[
+                      styles.canActionBtn,
+                      {
+                        borderColor: '#6C63FF',
+                        backgroundColor: isScanningCan ? '#6C63FF33' : 'transparent',
+                      },
+                    ]}
+                    onPress={handleScanCan}
+                    disabled={isScanningCan}
+                  >
+                    {isScanningCan ? (
+                      <ActivityIndicator
+                        size="small"
+                        color="#6C63FF"
+                        style={{ transform: [{ scale: 0.7 }] }}
+                      />
+                    ) : (
+                      <MaterialCommunityIcons name="radar" size={13} color="#6C63FF" />
+                    )}
+                    <Text style={[styles.canActionBtnText, { color: '#6C63FF' }]}>
+                      {isScanningCan ? t.scanningCan : t.scanCan}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    style={[
+                      styles.canActionBtn,
+                      { borderColor: '#00D4FF', backgroundColor: 'transparent' },
+                    ]}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setShowAddCanDialog(!showAddCanDialog);
+                    }}
+                  >
+                    <MaterialCommunityIcons name="plus" size={13} color="#00D4FF" />
+                    <Text style={[styles.canActionBtnText, { color: '#00D4FF' }]}>
+                      {t.addCanId}
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              {/* Inline Add CAN ID Input */}
+              {showAddCanDialog && (
+                <View
+                  style={[
+                    styles.addCanRow,
+                    { borderColor: themeBorder, backgroundColor: isLight ? '#EAEAF2' : '#1A1A2E' },
+                  ]}
+                >
+                  <Text style={[styles.addCanLabel, { color: themeText }]}>CAN ID:</Text>
+                  <TextInput
+                    style={[
+                      styles.addCanInput,
+                      {
+                        color: themeText,
+                        borderColor: themeBorder,
+                        backgroundColor: isLight ? '#FFFFFF' : '#12121E',
+                      },
+                    ]}
+                    placeholder="e.g. 1"
+                    placeholderTextColor={themeSub}
+                    keyboardType="numeric"
+                    value={customCanIdInput}
+                    onChangeText={setCustomCanIdInput}
+                  />
+                  <Pressable
+                    style={[styles.addCanConfirmBtn, { backgroundColor: '#6C63FF' }]}
+                    onPress={handleAddCustomCanId}
+                  >
+                    <Text style={styles.addCanConfirmText}>ADD</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.addCanCancelBtn, { borderColor: themeBorder }]}
+                    onPress={() => setShowAddCanDialog(false)}
+                  >
+                    <Text style={[styles.addCanCancelText, { color: themeSub }]}>✕</Text>
+                  </Pressable>
+                </View>
+              )}
+
+              {/* ESC Buttons List */}
               <View style={styles.escSelectorRow}>
                 {availableEscIds.map((id) => (
                   <Pressable
@@ -223,9 +363,47 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
                     >
                       {id === 0 ? t.localEsc : t.slaveEsc.replace('{id}', id.toString())}
                     </Text>
+                    {id > 0 && availableEscIds.length > 2 && (
+                      <Pressable
+                        hitSlop={6}
+                        onPress={() => {
+                          removeConfiguredEscId(id);
+                          if (targetEscId === id) setTargetEscId(0);
+                        }}
+                        style={{ marginLeft: 4 }}
+                      >
+                        <MaterialCommunityIcons
+                          name="close-circle"
+                          size={13}
+                          color={targetEscId === id ? '#FFAAAA' : themeSub}
+                        />
+                      </Pressable>
+                    )}
                   </Pressable>
                 ))}
               </View>
+
+              {/* Apply to All ESCs toggle */}
+              {availableEscIds.length > 1 && (
+                <Pressable
+                  style={styles.applyAllRow}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setApplyToAllEscs(!applyToAllEscs);
+                  }}
+                >
+                  <MaterialCommunityIcons
+                    name={applyToAllEscs ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                    size={16}
+                    color={applyToAllEscs ? '#6C63FF' : themeSub}
+                  />
+                  <Text
+                    style={[styles.applyAllText, { color: applyToAllEscs ? themeText : themeSub }]}
+                  >
+                    {t.allEscs} ({availableEscIds.length} ESCs)
+                  </Text>
+                </Pressable>
+              )}
             </View>
 
             {/* Traction Control Toggle */}
@@ -561,6 +739,91 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  targetEscHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  canActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  canActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  canActionBtnText: {
+    fontFamily: 'Inter',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+  addCanRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  addCanLabel: {
+    fontFamily: 'Inter',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  addCanInput: {
+    flex: 1,
+    height: 32,
+    borderWidth: 1,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    fontFamily: 'JetBrains Mono',
+    fontSize: 12,
+  },
+  addCanConfirmBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  addCanConfirmText: {
+    fontFamily: 'Inter',
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  addCanCancelBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  addCanCancelText: {
+    fontFamily: 'Inter',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  applyAllRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 0.5,
+    borderTopColor: '#222238',
+  },
+  applyAllText: {
+    fontFamily: 'Inter',
+    fontSize: 11,
+    fontWeight: '600',
   },
   escSelectorRow: {
     flexDirection: 'row',
