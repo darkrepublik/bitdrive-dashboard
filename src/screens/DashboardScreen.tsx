@@ -19,7 +19,7 @@ import * as Haptics from 'expo-haptics';
 import { useVescStore } from '../store/useVescStore';
 import { ConnectionStatusPill } from '../components/ConnectionStatusPill';
 import { FaultBanner } from '../components/FaultBanner';
-import { SessionBar } from '../components/SessionBar';
+import { QuickControlsBar } from '../components/QuickControlsBar';
 import { BitDriveLogo } from '../components/BitDriveLogo';
 import { Gt3DashboardView } from '../components/Gt3DashboardView';
 import { MinimalDashboardView } from '../components/MinimalDashboardView';
@@ -576,61 +576,8 @@ export const DashboardScreen = () => {
         </View>
       )}
 
-      {/* Embedded Touch Action Toolbar (Hidden in Minimal cockpit theme) */}
-      {settings.dashboard_theme !== 'minimal' && (
-        <View
-          style={[
-            styles.embeddedToolbar,
-            { backgroundColor: themeCardBg, borderColor: themeBorder },
-          ]}
-        >
-          {/* Reset trip distance button */}
-          <Pressable
-            style={({ pressed }) => [
-              styles.toolbarButton,
-              {
-                backgroundColor: isLight ? '#FFFFFF' : '#11111E',
-                borderColor: isLight ? '#E2E2EC' : '#26263A',
-              },
-              pressed && styles.toolbarButtonPressed,
-            ]}
-            onPress={() => {
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-              useVescStore.getState().resetSession();
-            }}
-          >
-            <MaterialCommunityIcons name="refresh" size={14} color="#FF6D00" />
-            <Text style={[styles.toolbarButtonText, { color: '#FF9100' }]}>{t.resetTrip}</Text>
-          </Pressable>
-
-          {/* Dynamic unit switcher button */}
-          <Pressable
-            style={({ pressed }) => [
-              styles.toolbarButton,
-              {
-                backgroundColor: isLight ? '#FFFFFF' : '#11111E',
-                borderColor: isLight ? '#E2E2EC' : '#26263A',
-              },
-              pressed && styles.toolbarButtonPressed,
-            ]}
-            onPress={() => {
-              Haptics.selectionAsync();
-              useVescStore.getState().updateSettings({
-                speed_unit: isMph ? 'kmh' : 'mph',
-              });
-            }}
-          >
-            <MaterialCommunityIcons
-              name="speedometer"
-              size={14}
-              color={isLight ? '#555566' : '#A0A0C0'}
-            />
-            <Text style={[styles.toolbarButtonText, { color: isLight ? '#333344' : '#A0A0C0' }]}>
-              {isMph ? 'MPH' : 'KM/H'}
-            </Text>
-          </Pressable>
-        </View>
-      )}
+      {/* Quick Controls Toolbar: Drive Modes 1, 2, 3 + Traction Control + VESC Tuning */}
+      {settings.dashboard_theme !== 'minimal' && <QuickControlsBar />}
 
       {/* Full-Screen Dashboard Layout based on Theme selection */}
       {settings.dashboard_theme === 'minimal' ? (
@@ -748,9 +695,6 @@ export const DashboardScreen = () => {
           {renderHorizontalBattery()}
         </View>
       )}
-
-      {/* Fixed session summary strip above bottom tabs */}
-      {settings.dashboard_theme !== 'minimal' && <SessionBar />}
     </SafeAreaView>
   );
 };

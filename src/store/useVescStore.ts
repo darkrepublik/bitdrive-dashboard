@@ -3,7 +3,8 @@
 
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { VescValues } from '../ble/VescPacket';
+import { VescValues, VescMcConfig, VescAppConfig, VescMcConfTemp } from '../ble/VescPacket';
+import VescBLE from '../ble/VescBLE';
 import { erpmToKmh, erpmToSpeed } from '../utils/speedCalculator';
 import {
   MAX_HISTORY_SAMPLES,
@@ -84,6 +85,10 @@ interface VescState {
   gpsSpeedKmh: number;
   gpsError: 'permission_denied' | 'disabled' | null;
   gForce: number;
+  driveMode: 1 | 2 | 3;
+  mcConfigs: Record<number, VescMcConfig>;
+  appConfigs: Record<number, VescAppConfig>;
+  isConfigLoading: boolean;
 
   // Actions
   setConnectionState: (state: 'connected' | 'disconnected' | 'connecting' | 'error') => void;
@@ -96,6 +101,20 @@ interface VescState {
   updateSettings: (settings: Partial<VescSettings>) => Promise<void>;
   loadSettings: () => Promise<void>;
   resetSession: () => void;
+  setDriveMode: (mode: 1 | 2 | 3, targetEscId?: number | 'all') => Promise<boolean>;
+  fetchMcConfig: (escId: number) => Promise<VescMcConfig | null>;
+  applyMcConfig: (
+    escId: number,
+    currents: {
+      current_max?: number;
+      current_min?: number;
+      in_current_max?: number;
+      in_current_min?: number;
+    },
+  ) => Promise<boolean>;
+  fetchAppConfig: (escId: number) => Promise<VescAppConfig | null>;
+  setTractionControl: (escId: number | 'all', enabled: boolean) => Promise<boolean>;
+  toggleTractionControl: (escId?: number | 'all') => Promise<boolean>;
 }
 
 const DEFAULT_SETTINGS: VescSettings = {
@@ -303,6 +322,10 @@ export const useVescStore = create<VescState>((set, get) => ({
   gpsSpeedKmh: 0,
   gpsError: null,
   gForce: 0,
+  driveMode: 3,
+  mcConfigs: {},
+  appConfigs: {},
+  isConfigLoading: false,
 
   setConnectionState: (state) => {
     set({ connectionState: state });
@@ -584,6 +607,15 @@ export const useVescStore = create<VescState>((set, get) => ({
           loadedState.lastSavedOdo = parsedOdo;
         }
       }
+
+      const savedDriveMode = await AsyncStorage.getItem('vesc_drive_mode');
+      if (savedDriveMode) {
+        const modeNum = parseInt(savedDriveMode, 10);
+        if (modeNum === 1 || modeNum === 2 || modeNum === 3) {
+          loadedState.driveMode = modeNum;
+        }
+      }
+
       set(loadedState);
 
       // Start global listeners
@@ -614,5 +646,114 @@ export const useVescStore = create<VescState>((set, get) => ({
       history,
       rollingHistory5Min: [],
     });
+  },
+
+  setDriveMode: async (mode: 1 | 2 | 3, targetEscId: number | 'all' = 'all') => {
+    try {
+      set({ driveMode: mode });
+      await AsyncStorage.setItem('vesc_drive_mode', mode.toString());
+      const success = await VescBLE.setDriveMode(mode, targetEscId);
+      return success;
+    } catch (err) {
+      console.error('[STORE] Failed to set drive mode:', err);
+      return false;
+    }
+  },
+
+  fetchMcConfig: async (escId: number) => {
+    try {
+      set({ isConfigLoading: true });
+      const config = await VescBLE.readMcConf(escId);
+      set((state) => ({
+        isConfigLoading: false,
+        mcConfigs: { ...state.mcConfigs, [escId]: config },
+      }));
+      return config;
+    } catch (err) {
+      set({ isConfigLoading: false });
+      console.error(`[STORE] Failed to read MCCONF for ESC ${escId}:`, err);
+      return null;
+    }
+  },
+
+  applyMcConfig: async (
+    escId: number,
+    currents: {
+      current_max?: number;
+      current_min?: number;
+      in_current_max?: number;
+      in_current_min?: number;
+    },
+  ) => {
+    try {
+      set({ isConfigLoading: true });
+      const currentMc = get().mcConfigs[escId];
+      const success = await VescBLE.writeMcConf(escId, currents, currentMc?.rawBuffer);
+      if (success) {
+        const updated = await VescBLE.readMcConf(escId);
+        set((state) => ({
+          isConfigLoading: false,
+          mcConfigs: { ...state.mcConfigs, [escId]: updated },
+        }));
+      } else {
+        set({ isConfigLoading: false });
+      }
+      return success;
+    } catch (err) {
+      set({ isConfigLoading: false });
+      console.error(`[STORE] Failed to write MCCONF for ESC ${escId}:`, err);
+      return false;
+    }
+  },
+
+  fetchAppConfig: async (escId: number) => {
+    try {
+      set({ isConfigLoading: true });
+      const config = await VescBLE.readAppConf(escId);
+      set((state) => ({
+        isConfigLoading: false,
+        appConfigs: { ...state.appConfigs, [escId]: config },
+      }));
+      return config;
+    } catch (err) {
+      set({ isConfigLoading: false });
+      console.error(`[STORE] Failed to read APPCONF for ESC ${escId}:`, err);
+      return null;
+    }
+  },
+
+  setTractionControl: async (escId: number | 'all', enabled: boolean) => {
+    try {
+      set({ isConfigLoading: true });
+      const targetIds =
+        escId === 'all' ? (get().polledEscIds.length > 0 ? get().polledEscIds : [0]) : [escId];
+
+      let allOk = true;
+      for (const id of targetIds) {
+        const cached = get().appConfigs[id];
+        const ok = await VescBLE.writeAppConf(id, { tc_enabled: enabled }, cached?.rawBuffer);
+        if (ok) {
+          const updated = await VescBLE.readAppConf(id);
+          set((state) => ({
+            appConfigs: { ...state.appConfigs, [id]: updated },
+          }));
+        } else {
+          allOk = false;
+        }
+      }
+      set({ isConfigLoading: false });
+      return allOk;
+    } catch (err) {
+      set({ isConfigLoading: false });
+      console.error('[STORE] Failed to set traction control:', err);
+      return false;
+    }
+  },
+
+  toggleTractionControl: async (escId: number | 'all' = 'all') => {
+    const activeId = typeof escId === 'number' ? escId : get().activeEscId || 0;
+    const currentApp = get().appConfigs[activeId];
+    const currentVal = currentApp ? currentApp.tc_enabled : true;
+    return get().setTractionControl(escId, !currentVal);
   },
 }));

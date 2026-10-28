@@ -138,7 +138,7 @@ describe('SessionLogger', () => {
   });
 
   test('getHistory returns parsed array or empty array on corrupted data', async () => {
-    mockStorage['vesc_session_history'] = JSON.stringify([
+    mockStorage.vesc_session_history = JSON.stringify([
       { id: '1', filename: '1.csv', date: 'now', duration: 10, distance: 0.5, maxPower: 100 },
     ]);
 
@@ -147,13 +147,13 @@ describe('SessionLogger', () => {
     expect(history[0].id).toBe('1');
 
     // Corrupted non-array JSON
-    mockStorage['vesc_session_history'] = '{"not":"an array"}';
+    mockStorage.vesc_session_history = '{"not":"an array"}';
     const corruptedHistory = await logger.getHistory();
     expect(corruptedHistory).toEqual([]);
   });
 
   test('deleteSession removes record from history even if file deletion fails', async () => {
-    mockStorage['vesc_session_history'] = JSON.stringify([
+    mockStorage.vesc_session_history = JSON.stringify([
       {
         id: 'session_1',
         filename: 'session_1.csv',

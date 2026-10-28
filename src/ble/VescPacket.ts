@@ -1,6 +1,41 @@
 // VescPacket.ts
 // VESC BLE Protocol Encoder/Decoder with CRC16-CCITT and telemetry parser.
 
+export const COMM_PACKET_ID = {
+  COMM_FW_VERSION: 0,
+  COMM_JUMP_TO_BOOTLOADER: 1,
+  COMM_ERASE_NEW_APP: 2,
+  COMM_WRITE_NEW_APP_DATA: 3,
+  COMM_GET_VALUES: 4,
+  COMM_SET_DUTY: 5,
+  COMM_SET_CURRENT: 6,
+  COMM_SET_CURRENT_BRAKE: 7,
+  COMM_SET_RPM: 8,
+  COMM_SET_POS: 9,
+  COMM_SET_HANDBRAKE: 10,
+  COMM_SET_DETECT: 11,
+  COMM_SET_SERVO_POS: 12,
+  COMM_SET_MCCONF: 13,
+  COMM_GET_MCCONF: 14,
+  COMM_GET_MCCONF_DEFAULT: 15,
+  COMM_SET_APPCONF: 16,
+  COMM_GET_APPCONF: 17,
+  COMM_GET_APPCONF_DEFAULT: 18,
+  COMM_SAMPLE_PRINT: 19,
+  COMM_TERMINAL_CMD: 20,
+  COMM_PRINT: 21,
+  COMM_ROTOR_POSITION: 22,
+  COMM_EXPERIMENT_SAMPLE: 23,
+  COMM_DETECT_MOTOR_PARAM: 24,
+  COMM_DETECT_MOTOR_R_L: 25,
+  COMM_ALIVE: 29,
+  COMM_FORWARD_CAN: 33,
+  COMM_SET_MCCONF_TEMP: 48,
+  COMM_SET_MCCONF_TEMP_SETUP: 49,
+  COMM_PING_CAN: 62,
+  COMM_GET_MCCONF_TEMP: 91,
+} as const;
+
 export interface VescValues {
   temp_fet: number;
   temp_motor: number;
@@ -25,6 +60,86 @@ export interface VescValues {
   temp_mos3: number;
   vd: number;
   vq: number;
+}
+
+export interface VescMcConfig {
+  signature: number;
+  current_max: number; // Motor current max limit in Amps
+  current_min: number; // Motor current min/braking limit in Amps (negative)
+  in_current_max: number; // Battery current max limit in Amps
+  in_current_min: number; // Battery current min/regen limit in Amps (negative)
+  rawBuffer: Uint8Array;
+}
+
+export interface VescAppConfig {
+  signature: number;
+  app_to_use: number;
+  tc_enabled: boolean;
+  tc_max_diff: number;
+  rawBuffer: Uint8Array;
+}
+
+export interface VescMcConfTemp {
+  current_min_scale: number;
+  current_max_scale: number;
+  min_erpm: number;
+  max_erpm: number;
+  min_duty: number;
+  max_duty: number;
+  watt_min: number;
+  watt_max: number;
+  in_current_min: number;
+  in_current_max: number;
+}
+
+/**
+ * Reads a 32-bit floating point number (VESC float32_auto big-endian).
+ */
+export function readFloat32Auto(buffer: Uint8Array, offset: number): number {
+  if (offset + 4 > buffer.length) return 0;
+  const view = new DataView(buffer.buffer, buffer.byteOffset + offset, 4);
+  return view.getFloat32(0, false);
+}
+
+/**
+ * Writes a 32-bit floating point number (VESC float32_auto big-endian).
+ */
+export function writeFloat32Auto(buffer: Uint8Array, offset: number, value: number): void {
+  if (offset + 4 > buffer.length) return;
+  const view = new DataView(buffer.buffer, buffer.byteOffset + offset, 4);
+  view.setFloat32(0, value, false);
+}
+
+/**
+ * Reads a 16-bit signed integer and divides by scale.
+ */
+export function readFloat16(buffer: Uint8Array, offset: number, scale: number): number {
+  if (offset + 2 > buffer.length) return 0;
+  const view = new DataView(buffer.buffer, buffer.byteOffset + offset, 2);
+  return view.getInt16(0, false) / scale;
+}
+
+/**
+ * Writes a 16-bit signed integer multiplied by scale.
+ */
+export function writeFloat16(
+  buffer: Uint8Array,
+  offset: number,
+  value: number,
+  scale: number,
+): void {
+  if (offset + 2 > buffer.length) return;
+  const view = new DataView(buffer.buffer, buffer.byteOffset + offset, 2);
+  view.setInt16(0, Math.round(value * scale), false);
+}
+
+/**
+ * Reads an unsigned 32-bit integer big-endian.
+ */
+export function readUint32(buffer: Uint8Array, offset: number): number {
+  if (offset + 4 > buffer.length) return 0;
+  const view = new DataView(buffer.buffer, buffer.byteOffset + offset, 4);
+  return view.getUint32(0, false);
 }
 
 /**
@@ -245,5 +360,222 @@ export function parseGetValues(payload: Uint8Array): VescValues {
     temp_mos3,
     vd,
     vq,
+  };
+}
+
+/**
+ * Builds a packet to request motor configuration (COMM_GET_MCCONF = 14).
+ */
+export function buildGetMcConf(): Uint8Array {
+  return encode(COMM_PACKET_ID.COMM_GET_MCCONF);
+}
+
+/**
+ * Builds a packet to write motor configuration (COMM_SET_MCCONF = 13).
+ */
+export function buildSetMcConf(mcconfBuffer: Uint8Array): Uint8Array {
+  return encode(COMM_PACKET_ID.COMM_SET_MCCONF, mcconfBuffer);
+}
+
+/**
+ * Builds a packet to request app configuration (COMM_GET_APPCONF = 17).
+ */
+export function buildGetAppConf(): Uint8Array {
+  return encode(COMM_PACKET_ID.COMM_GET_APPCONF);
+}
+
+/**
+ * Builds a packet to write app configuration (COMM_SET_APPCONF = 16).
+ */
+export function buildSetAppConf(appconfBuffer: Uint8Array): Uint8Array {
+  return encode(COMM_PACKET_ID.COMM_SET_APPCONF, appconfBuffer);
+}
+
+/**
+ * Builds a packet to request temporary motor configuration (COMM_GET_MCCONF_TEMP = 91).
+ */
+export function buildGetMcConfTemp(): Uint8Array {
+  return encode(COMM_PACKET_ID.COMM_GET_MCCONF_TEMP);
+}
+
+/**
+ * Builds a packet to set temporary motor configuration limits (COMM_SET_MCCONF_TEMP = 48).
+ * This dynamically applies current limits, ERPM limits, watt limits, etc. across CAN or locally.
+ */
+export function buildSetMcConfTemp(options: {
+  store?: boolean;
+  forwardCan?: boolean;
+  ack?: boolean;
+  divideByControllers?: boolean;
+  currentMinScale?: number;
+  currentMaxScale?: number;
+  minErpm?: number;
+  maxErpm?: number;
+  minDuty?: number;
+  maxDuty?: number;
+  wattMin?: number;
+  wattMax?: number;
+  inCurrentMin?: number;
+  inCurrentMax?: number;
+}): Uint8Array {
+  const store = options.store ? 1 : 0;
+  const forwardCan = options.forwardCan ? 1 : 0;
+  const ack = options.ack ? 1 : 0;
+  const divideByControllers = options.divideByControllers ? 1 : 0;
+
+  const currentMinScale = options.currentMinScale ?? 1.0;
+  const currentMaxScale = options.currentMaxScale ?? 1.0;
+  const minErpm = options.minErpm ?? -100000;
+  const maxErpm = options.maxErpm ?? 100000;
+  const minDuty = options.minDuty ?? -0.95;
+  const maxDuty = options.maxDuty ?? 0.95;
+  const wattMin = options.wattMin ?? -1500000;
+  const wattMax = options.wattMax ?? 1500000;
+
+  const hasInCurrent = options.inCurrentMin !== undefined || options.inCurrentMax !== undefined;
+  const payloadLen = 4 + 8 * 4 + (hasInCurrent ? 8 : 0);
+  const data = new Uint8Array(payloadLen);
+
+  data[0] = store;
+  data[1] = forwardCan;
+  data[2] = ack;
+  data[3] = divideByControllers;
+
+  writeFloat32Auto(data, 4, currentMinScale);
+  writeFloat32Auto(data, 8, currentMaxScale);
+  writeFloat32Auto(data, 12, minErpm);
+  writeFloat32Auto(data, 16, maxErpm);
+  writeFloat32Auto(data, 20, minDuty);
+  writeFloat32Auto(data, 24, maxDuty);
+  writeFloat32Auto(data, 28, wattMin);
+  writeFloat32Auto(data, 32, wattMax);
+
+  if (hasInCurrent) {
+    writeFloat32Auto(data, 36, options.inCurrentMin ?? -60.0);
+    writeFloat32Auto(data, 40, options.inCurrentMax ?? 60.0);
+  }
+
+  return encode(COMM_PACKET_ID.COMM_SET_MCCONF_TEMP, data);
+}
+
+/**
+ * Parses VESC Motor Configuration (COMM_GET_MCCONF = 14 response).
+ * Extracts motor current limits and battery current limits.
+ */
+export function parseMcConf(payload: Uint8Array): VescMcConfig {
+  const signature = readUint32(payload, 0);
+  const current_max = readFloat32Auto(payload, 8);
+  const current_min = readFloat32Auto(payload, 12);
+  const in_current_max = readFloat32Auto(payload, 16);
+  const in_current_min = readFloat32Auto(payload, 20);
+
+  return {
+    signature,
+    current_max,
+    current_min,
+    in_current_max,
+    in_current_min,
+    rawBuffer: new Uint8Array(payload),
+  };
+}
+
+/**
+ * Returns a new mcconf buffer with updated current values, keeping the exact signature
+ * and all other parameters intact.
+ */
+export function updateMcConfCurrents(
+  rawBuffer: Uint8Array,
+  currents: {
+    current_max?: number;
+    current_min?: number;
+    in_current_max?: number;
+    in_current_min?: number;
+  },
+): Uint8Array {
+  const updated = new Uint8Array(rawBuffer);
+  if (currents.current_max !== undefined) {
+    writeFloat32Auto(updated, 8, currents.current_max);
+  }
+  if (currents.current_min !== undefined) {
+    writeFloat32Auto(updated, 12, currents.current_min);
+  }
+  if (currents.in_current_max !== undefined) {
+    writeFloat32Auto(updated, 16, currents.in_current_max);
+  }
+  if (currents.in_current_min !== undefined) {
+    writeFloat32Auto(updated, 20, currents.in_current_min);
+  }
+  return updated;
+}
+
+/**
+ * Parses VESC App Configuration (COMM_GET_APPCONF = 17 response).
+ * Reads traction control status across PPM, ADC, and Chuk controllers.
+ */
+export function parseAppConf(payload: Uint8Array): VescAppConfig {
+  const signature = readUint32(payload, 0);
+  const app_to_use = payload.length > 33 ? payload[33] : 0;
+
+  const ppmTc = payload.length > 75 ? payload[75] !== 0 : false;
+  const adcTc = payload.length > 132 ? payload[132] !== 0 : false;
+  const chukTc = payload.length > 176 ? payload[176] !== 0 : false;
+  const tc_enabled = ppmTc || adcTc || chukTc;
+
+  const tc_max_diff = payload.length > 79 ? readFloat32Auto(payload, 76) : 3000;
+
+  return {
+    signature,
+    app_to_use,
+    tc_enabled,
+    tc_max_diff,
+    rawBuffer: new Uint8Array(payload),
+  };
+}
+
+/**
+ * Returns a new appconf buffer with updated traction control status,
+ * updating PPM, ADC, and Chuk sections so it works regardless of active input app.
+ */
+export function updateAppConfTractionControl(
+  rawBuffer: Uint8Array,
+  tcEnabled: boolean,
+): Uint8Array {
+  const updated = new Uint8Array(rawBuffer);
+  const tcVal = tcEnabled ? 1 : 0;
+
+  // Update PPM
+  if (updated.length > 75) {
+    updated[74] = tcVal; // multi_esc
+    updated[75] = tcVal; // tc
+  }
+  // Update ADC
+  if (updated.length > 132) {
+    updated[131] = tcVal; // multi_esc
+    updated[132] = tcVal; // tc
+  }
+  // Update Chuk
+  if (updated.length > 176) {
+    updated[175] = tcVal; // multi_esc
+    updated[176] = tcVal; // tc
+  }
+
+  return updated;
+}
+
+/**
+ * Parses COMM_GET_MCCONF_TEMP (cmd 91) response payload.
+ */
+export function parseMcConfTemp(payload: Uint8Array): VescMcConfTemp {
+  return {
+    current_min_scale: readFloat32Auto(payload, 0),
+    current_max_scale: readFloat32Auto(payload, 4),
+    min_erpm: readFloat32Auto(payload, 8),
+    max_erpm: readFloat32Auto(payload, 12),
+    min_duty: readFloat32Auto(payload, 16),
+    max_duty: readFloat32Auto(payload, 20),
+    watt_min: readFloat32Auto(payload, 24),
+    watt_max: readFloat32Auto(payload, 28),
+    in_current_min: readFloat32Auto(payload, 32),
+    in_current_max: readFloat32Auto(payload, 36),
   };
 }

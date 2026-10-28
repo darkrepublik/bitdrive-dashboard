@@ -28,6 +28,7 @@ import {
   normalizeDashboardIndicators,
 } from '../utils/constants';
 import appJson from '../../app.json';
+import { VescTuningModal } from '../components/VescTuningModal';
 
 const INDICATOR_LABELS: Record<DashboardIndicatorId, (t: (typeof TRANSLATIONS)['en']) => string> = {
   battery_v: (t) => t.batteryV,
@@ -69,6 +70,7 @@ export const SettingsScreen = () => {
   const [autoConnectLastDevice, setAutoConnectLastDevice] = useState(
     settings.auto_connect_last_device ?? false,
   );
+  const [vescTuningVisible, setVescTuningVisible] = useState(false);
   const [useGforce, setUseGforce] = useState(settings.use_gforce ?? true);
   const [gforceOnlyConnected, setGforceOnlyConnected] = useState(
     settings.gforce_only_connected ?? true,
@@ -98,10 +100,7 @@ export const SettingsScreen = () => {
   const initialCells = settings.battery_cells || 12;
   const initialDanger = settings.voltage_danger_per_cell ?? 3.1;
   const [packCutoffVoltage, setPackCutoffVoltage] = useState(
-    (
-      settings.battery_voltage_cutoff_total ??
-      initialCells * initialDanger
-    ).toFixed(1),
+    (settings.battery_voltage_cutoff_total ?? initialCells * initialDanger).toFixed(1),
   );
   const [batteryCells, setBatteryCells] = useState((settings.battery_cells || 12).toString());
   const [batteryParallel, setBatteryParallel] = useState(
@@ -213,9 +212,7 @@ export const SettingsScreen = () => {
     const parallelNum = parseFloat(batteryParallel);
     const capacityNum = parseFloat(cellCapacity);
     const safePackCutoff =
-      !isNaN(packCutoffNum) && packCutoffNum > 0
-        ? packCutoffNum
-        : cellsNum * voltDangerPerCellNum;
+      !isNaN(packCutoffNum) && packCutoffNum > 0 ? packCutoffNum : cellsNum * voltDangerPerCellNum;
 
     // Validate each field with specific messages
     const errors: string[] = [];
@@ -1339,8 +1336,7 @@ export const SettingsScreen = () => {
                   {t.packCutoffPerCellEq.replace(
                     '{v}',
                     (
-                      (parseFloat(packCutoffVoltage) || 0) /
-                      (parseInt(batteryCells, 10) || 12)
+                      (parseFloat(packCutoffVoltage) || 0) / (parseInt(batteryCells, 10) || 12)
                     ).toFixed(2),
                   )}
                 </Text>
@@ -1440,6 +1436,35 @@ export const SettingsScreen = () => {
             </View>
           </View>
 
+          {/* Section 4: VESC Controller Tuning & Limits */}
+          <View style={styles.sectionHeaderContainer}>
+            <MaterialCommunityIcons name="lightning-bolt" size={16} color="#6C63FF" />
+            <Text style={[styles.sectionTitle, { color: themeSubText }]}>{t.vescTuning}</Text>
+          </View>
+
+          <View
+            style={[styles.card, { backgroundColor: themeCardBg, borderColor: themeCardBorder }]}
+          >
+            <View style={styles.settingRow}>
+              <View style={styles.labelCol}>
+                <Text style={[styles.settingLabel, { color: themeText }]}>{t.vescTuning}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.vescTuningDesc}
+                </Text>
+              </View>
+              <Pressable
+                style={[styles.vescTuneBtn, { backgroundColor: '#6C63FF' }]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  setVescTuningVisible(true);
+                }}
+              >
+                <MaterialCommunityIcons name="tune" size={16} color="#FFFFFF" />
+                <Text style={styles.vescTuneBtnText}>{t.vescTuning}</Text>
+              </Pressable>
+            </View>
+          </View>
+
           {/* Action Buttons */}
           <View style={styles.buttonContainer}>
             <Pressable style={styles.saveBtn} onPress={handleSave}>
@@ -1474,6 +1499,8 @@ export const SettingsScreen = () => {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <VescTuningModal visible={vescTuningVisible} onClose={() => setVescTuningVisible(false)} />
     </SafeAreaView>
   );
 };
@@ -1773,5 +1800,20 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     marginTop: 8,
+  },
+  vescTuneBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  vescTuneBtnText: {
+    fontFamily: 'Inter',
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
   },
 });

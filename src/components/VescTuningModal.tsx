@@ -1,0 +1,697 @@
+// VescTuningModal.tsx
+// Modal for viewing and editing Motor Amps, Battery Amps, and Traction Control across Primary & Slave ESCs.
+
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  Modal,
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  TextInput,
+  ScrollView,
+  ActivityIndicator,
+  Alert,
+} from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useVescStore } from '../store/useVescStore';
+import { TRANSLATIONS } from '../utils/translations';
+
+interface VescTuningModalProps {
+  visible: boolean;
+  onClose: () => void;
+}
+
+export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClose }) => {
+  const settings = useVescStore((state) => state.settings);
+  const activeEscId = useVescStore((state) => state.activeEscId);
+  const polledEscIds = useVescStore((state) => state.polledEscIds);
+  const connectionState = useVescStore((state) => state.connectionState);
+  const isConfigLoading = useVescStore((state) => state.isConfigLoading);
+  const mcConfigs = useVescStore((state) => state.mcConfigs);
+  const appConfigs = useVescStore((state) => state.appConfigs);
+
+  const fetchMcConfig = useVescStore((state) => state.fetchMcConfig);
+  const applyMcConfig = useVescStore((state) => state.applyMcConfig);
+  const fetchAppConfig = useVescStore((state) => state.fetchAppConfig);
+  const setTractionControl = useVescStore((state) => state.setTractionControl);
+
+  const lang = settings.language || 'en';
+  const t = TRANSLATIONS[lang];
+  const isLight = settings.theme === 'light';
+  const isAmoled = settings.amoled_mode ?? false;
+
+  // Selected target ESC (0 = primary, or other CAN IDs)
+  const [targetEscId, setTargetEscId] = useState<number>(activeEscId || 0);
+
+  // Form input states
+  const [motorMax, setMotorMax] = useState<string>('65');
+  const [motorMin, setMotorMin] = useState<string>('-55');
+  const [battMax, setBattMax] = useState<string>('50');
+  const [battMin, setBattMin] = useState<string>('-30');
+  const [tcEnabled, setTcEnabled] = useState<boolean>(true);
+
+  const [statusMessage, setStatusMessage] = useState<{
+    text: string;
+    type: 'success' | 'error';
+  } | null>(null);
+
+  // Available ESCs to target
+  const availableEscIds = Array.from(new Set([0, ...polledEscIds])).sort((a, b) => a - b);
+
+  const handleReadConfig = useCallback(async () => {
+    setStatusMessage(null);
+    try {
+      const [mc, app] = await Promise.all([
+        fetchMcConfig(targetEscId),
+        fetchAppConfig(targetEscId),
+      ]);
+
+      if (mc) {
+        setMotorMax(mc.current_max.toFixed(1));
+        setMotorMin(mc.current_min.toFixed(1));
+        setBattMax(mc.in_current_max.toFixed(1));
+        setBattMin(mc.in_current_min.toFixed(1));
+      }
+      if (app) {
+        setTcEnabled(app.tc_enabled);
+      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (e) {
+      console.error('[TUNING] Error reading config:', e);
+      setStatusMessage({ text: t.vescConfigFailed, type: 'error' });
+    }
+  }, [fetchMcConfig, fetchAppConfig, targetEscId, t.vescConfigFailed]);
+
+  // Load existing or cached config into form
+  useEffect(() => {
+    if (!visible) {
+      setStatusMessage(null);
+      return;
+    }
+
+    const currentMc = mcConfigs[targetEscId];
+    if (currentMc) {
+      setMotorMax(currentMc.current_max.toFixed(1));
+      setMotorMin(currentMc.current_min.toFixed(1));
+      setBattMax(currentMc.in_current_max.toFixed(1));
+      setBattMin(currentMc.in_current_min.toFixed(1));
+    }
+
+    const currentApp = appConfigs[targetEscId];
+    if (currentApp) {
+      setTcEnabled(currentApp.tc_enabled);
+    }
+
+    // Proactively read from VESC if connected
+    if (connectionState === 'connected') {
+      handleReadConfig();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, targetEscId]);
+
+  const handleApplyConfig = async () => {
+    setStatusMessage(null);
+    const mMax = parseFloat(motorMax);
+    const mMin = parseFloat(motorMin);
+    const bMax = parseFloat(battMax);
+    const bMin = parseFloat(battMin);
+
+    if (isNaN(mMax) || isNaN(mMin) || isNaN(bMax) || isNaN(bMin)) {
+      Alert.alert(t.invalidSettings, t.invalidSettingsDesc);
+      return;
+    }
+
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+      const [mcOk, appOk] = await Promise.all([
+        applyMcConfig(targetEscId, {
+          current_max: mMax,
+          current_min: mMin,
+          in_current_max: bMax,
+          in_current_min: bMin,
+        }),
+        setTractionControl(targetEscId, tcEnabled),
+      ]);
+
+      if (mcOk && appOk) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setStatusMessage({ text: t.vescConfigApplied, type: 'success' });
+      } else {
+        setStatusMessage({ text: t.vescConfigFailed, type: 'error' });
+      }
+    } catch (e) {
+      console.error('[TUNING] Error applying config:', e);
+      setStatusMessage({ text: t.vescConfigFailed, type: 'error' });
+    }
+  };
+
+  // Adjust numeric stepper helper
+  const adjustValue = (
+    setter: React.Dispatch<React.SetStateAction<string>>,
+    currentStr: string,
+    delta: number,
+  ) => {
+    Haptics.selectionAsync();
+    const curr = parseFloat(currentStr) || 0;
+    setter((curr + delta).toFixed(1));
+  };
+
+  // Theming
+  const themeBg = isAmoled ? '#000000' : isLight ? '#FFFFFF' : '#0E0E18';
+  const themeCardBg = isLight ? '#F5F5FA' : '#141424';
+  const themeBorder = isLight ? '#E2E2EC' : '#222238';
+  const themeText = isLight ? '#1A1A2E' : '#FFFFFF';
+  const themeSub = isLight ? '#666680' : '#8888AA';
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
+      <View style={styles.modalOverlay}>
+        <View
+          style={[styles.modalContainer, { backgroundColor: themeBg, borderColor: themeBorder }]}
+        >
+          {/* Header */}
+          <View style={[styles.header, { borderColor: themeBorder }]}>
+            <View style={styles.headerTitleRow}>
+              <MaterialCommunityIcons name="tune" size={20} color="#6C63FF" />
+              <Text style={[styles.headerTitle, { color: themeText }]}>{t.vescTuning}</Text>
+            </View>
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                onClose();
+              }}
+              style={styles.closeButton}
+            >
+              <MaterialCommunityIcons name="close" size={20} color={themeSub} />
+            </Pressable>
+          </View>
+
+          <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollContent}>
+            {/* Target ESC Selector (Primary vs CAN Slaves) */}
+            <View style={[styles.card, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
+              <Text style={[styles.cardTitle, { color: themeSub }]}>{t.targetEsc}</Text>
+              <View style={styles.escSelectorRow}>
+                {availableEscIds.map((id) => (
+                  <Pressable
+                    key={`esc-btn-${id}`}
+                    style={[
+                      styles.escButton,
+                      {
+                        backgroundColor:
+                          targetEscId === id ? '#6C63FF' : isLight ? '#FFFFFF' : '#1A1A2E',
+                        borderColor: targetEscId === id ? '#6C63FF' : themeBorder,
+                      },
+                    ]}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setTargetEscId(id);
+                    }}
+                  >
+                    <MaterialCommunityIcons
+                      name={id === 0 ? 'server' : 'link-variant'}
+                      size={14}
+                      color={targetEscId === id ? '#FFFFFF' : themeSub}
+                    />
+                    <Text
+                      style={[
+                        styles.escButtonText,
+                        { color: targetEscId === id ? '#FFFFFF' : themeText },
+                      ]}
+                    >
+                      {id === 0 ? t.localEsc : t.slaveEsc.replace('{id}', id.toString())}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            {/* Traction Control Toggle */}
+            <View style={[styles.card, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
+              <View style={styles.cardHeaderRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.cardTitle, { color: themeText }]}>{t.tractionControl}</Text>
+                  <Text style={[styles.cardDesc, { color: themeSub }]}>
+                    {tcEnabled ? t.tcEnabled : t.tcDisabled}
+                  </Text>
+                </View>
+                <Pressable
+                  style={[
+                    styles.tcToggleButton,
+                    {
+                      backgroundColor: tcEnabled ? '#00E676' : isLight ? '#E0E0E8' : '#2A2A3E',
+                    },
+                  ]}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setTcEnabled(!tcEnabled);
+                  }}
+                >
+                  <MaterialCommunityIcons
+                    name="shield-car"
+                    size={16}
+                    color={tcEnabled ? '#000000' : '#888899'}
+                  />
+                  <Text
+                    style={[
+                      styles.tcToggleText,
+                      { color: tcEnabled ? '#000000' : isLight ? '#333344' : '#FFFFFF' },
+                    ]}
+                  >
+                    {tcEnabled ? t.tcOn : t.tcOff}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+
+            {/* Motor Amps Section */}
+            <View style={[styles.card, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
+              <View style={styles.sectionTitleRow}>
+                <MaterialCommunityIcons name="engine" size={16} color="#FF9100" />
+                <Text style={[styles.sectionHeading, { color: '#FF9100' }]}>{t.motorAmps}</Text>
+              </View>
+
+              {/* Motor Current Max */}
+              <View style={styles.fieldRow}>
+                <View style={styles.fieldLabelCol}>
+                  <Text style={[styles.fieldLabel, { color: themeText }]}>{t.motorCurrentMax}</Text>
+                  <Text style={[styles.fieldDesc, { color: themeSub }]}>
+                    {t.motorCurrentMaxDesc}
+                  </Text>
+                </View>
+                <View style={styles.stepperContainer}>
+                  <Pressable
+                    style={[styles.stepBtn, { borderColor: themeBorder }]}
+                    onPress={() => adjustValue(setMotorMax, motorMax, -5)}
+                  >
+                    <Text style={[styles.stepBtnText, { color: themeText }]}>-5</Text>
+                  </Pressable>
+                  <TextInput
+                    style={[
+                      styles.inputBox,
+                      { color: themeText, borderColor: themeBorder, backgroundColor: themeBg },
+                    ]}
+                    value={motorMax}
+                    onChangeText={setMotorMax}
+                    keyboardType="numeric"
+                  />
+                  <Pressable
+                    style={[styles.stepBtn, { borderColor: themeBorder }]}
+                    onPress={() => adjustValue(setMotorMax, motorMax, 5)}
+                  >
+                    <Text style={[styles.stepBtnText, { color: themeText }]}>+5</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              {/* Motor Current Min (Regen) */}
+              <View
+                style={[
+                  styles.fieldRow,
+                  { borderTopWidth: 1, borderColor: themeBorder, paddingTop: 12 },
+                ]}
+              >
+                <View style={styles.fieldLabelCol}>
+                  <Text style={[styles.fieldLabel, { color: themeText }]}>{t.motorCurrentMin}</Text>
+                  <Text style={[styles.fieldDesc, { color: themeSub }]}>
+                    {t.motorCurrentMinDesc}
+                  </Text>
+                </View>
+                <View style={styles.stepperContainer}>
+                  <Pressable
+                    style={[styles.stepBtn, { borderColor: themeBorder }]}
+                    onPress={() => adjustValue(setMotorMin, motorMin, -5)}
+                  >
+                    <Text style={[styles.stepBtnText, { color: themeText }]}>-5</Text>
+                  </Pressable>
+                  <TextInput
+                    style={[
+                      styles.inputBox,
+                      { color: themeText, borderColor: themeBorder, backgroundColor: themeBg },
+                    ]}
+                    value={motorMin}
+                    onChangeText={setMotorMin}
+                    keyboardType="numeric"
+                  />
+                  <Pressable
+                    style={[styles.stepBtn, { borderColor: themeBorder }]}
+                    onPress={() => adjustValue(setMotorMin, motorMin, 5)}
+                  >
+                    <Text style={[styles.stepBtnText, { color: themeText }]}>+5</Text>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+
+            {/* Battery Amps Section */}
+            <View style={[styles.card, { backgroundColor: themeCardBg, borderColor: themeBorder }]}>
+              <View style={styles.sectionTitleRow}>
+                <MaterialCommunityIcons name="battery-charging-high" size={16} color="#00D2FF" />
+                <Text style={[styles.sectionHeading, { color: '#00D2FF' }]}>{t.batteryAmps}</Text>
+              </View>
+
+              {/* Battery Current Max */}
+              <View style={styles.fieldRow}>
+                <View style={styles.fieldLabelCol}>
+                  <Text style={[styles.fieldLabel, { color: themeText }]}>
+                    {t.batteryCurrentMax}
+                  </Text>
+                  <Text style={[styles.fieldDesc, { color: themeSub }]}>
+                    {t.batteryCurrentMaxDesc}
+                  </Text>
+                </View>
+                <View style={styles.stepperContainer}>
+                  <Pressable
+                    style={[styles.stepBtn, { borderColor: themeBorder }]}
+                    onPress={() => adjustValue(setBattMax, battMax, -5)}
+                  >
+                    <Text style={[styles.stepBtnText, { color: themeText }]}>-5</Text>
+                  </Pressable>
+                  <TextInput
+                    style={[
+                      styles.inputBox,
+                      { color: themeText, borderColor: themeBorder, backgroundColor: themeBg },
+                    ]}
+                    value={battMax}
+                    onChangeText={setBattMax}
+                    keyboardType="numeric"
+                  />
+                  <Pressable
+                    style={[styles.stepBtn, { borderColor: themeBorder }]}
+                    onPress={() => adjustValue(setBattMax, battMax, 5)}
+                  >
+                    <Text style={[styles.stepBtnText, { color: themeText }]}>+5</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              {/* Battery Current Min (Regen) */}
+              <View
+                style={[
+                  styles.fieldRow,
+                  { borderTopWidth: 1, borderColor: themeBorder, paddingTop: 12 },
+                ]}
+              >
+                <View style={styles.fieldLabelCol}>
+                  <Text style={[styles.fieldLabel, { color: themeText }]}>
+                    {t.batteryCurrentMin}
+                  </Text>
+                  <Text style={[styles.fieldDesc, { color: themeSub }]}>
+                    {t.batteryCurrentMinDesc}
+                  </Text>
+                </View>
+                <View style={styles.stepperContainer}>
+                  <Pressable
+                    style={[styles.stepBtn, { borderColor: themeBorder }]}
+                    onPress={() => adjustValue(setBattMin, battMin, -5)}
+                  >
+                    <Text style={[styles.stepBtnText, { color: themeText }]}>-5</Text>
+                  </Pressable>
+                  <TextInput
+                    style={[
+                      styles.inputBox,
+                      { color: themeText, borderColor: themeBorder, backgroundColor: themeBg },
+                    ]}
+                    value={battMin}
+                    onChangeText={setBattMin}
+                    keyboardType="numeric"
+                  />
+                  <Pressable
+                    style={[styles.stepBtn, { borderColor: themeBorder }]}
+                    onPress={() => adjustValue(setBattMin, battMin, 5)}
+                  >
+                    <Text style={[styles.stepBtnText, { color: themeText }]}>+5</Text>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+
+            {/* Status Feedback Banner */}
+            {statusMessage && (
+              <View
+                style={[
+                  styles.statusBanner,
+                  {
+                    backgroundColor: statusMessage.type === 'success' ? '#003311' : '#330011',
+                    borderColor: statusMessage.type === 'success' ? '#00E676' : '#FF3D5A',
+                  },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name={statusMessage.type === 'success' ? 'check-circle' : 'alert-circle'}
+                  size={16}
+                  color={statusMessage.type === 'success' ? '#00E676' : '#FF3D5A'}
+                />
+                <Text
+                  style={[
+                    styles.statusBannerText,
+                    { color: statusMessage.type === 'success' ? '#00E676' : '#FF3D5A' },
+                  ]}
+                >
+                  {statusMessage.text}
+                </Text>
+              </View>
+            )}
+
+            {/* Action Buttons: Read & Apply */}
+            <View style={styles.actionButtonsRow}>
+              <Pressable
+                style={[styles.actionBtn, styles.readBtn, { borderColor: '#6C63FF' }]}
+                disabled={isConfigLoading}
+                onPress={handleReadConfig}
+              >
+                {isConfigLoading ? (
+                  <ActivityIndicator size="small" color="#6C63FF" />
+                ) : (
+                  <>
+                    <MaterialCommunityIcons name="download" size={16} color="#6C63FF" />
+                    <Text style={[styles.actionBtnText, { color: '#6C63FF' }]}>
+                      {t.readFromVesc}
+                    </Text>
+                  </>
+                )}
+              </Pressable>
+
+              <Pressable
+                style={[styles.actionBtn, styles.applyBtn]}
+                disabled={isConfigLoading}
+                onPress={handleApplyConfig}
+              >
+                {isConfigLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <MaterialCommunityIcons name="check-bold" size={16} color="#FFFFFF" />
+                    <Text style={[styles.actionBtnText, { color: '#FFFFFF' }]}>
+                      {t.applyToVesc}
+                    </Text>
+                  </>
+                )}
+              </Pressable>
+            </View>
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    justifyContent: 'flex-end',
+  },
+  modalContainer: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderWidth: 1,
+    maxHeight: '90%',
+    paddingBottom: 24,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+  },
+  headerTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerTitle: {
+    fontFamily: 'Inter',
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  closeButton: {
+    padding: 6,
+  },
+  scrollArea: {
+    paddingHorizontal: 16,
+  },
+  scrollContent: {
+    paddingVertical: 16,
+    gap: 14,
+  },
+  card: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 14,
+    gap: 12,
+  },
+  cardTitle: {
+    fontFamily: 'Inter',
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  cardDesc: {
+    fontFamily: 'Inter',
+    fontSize: 11,
+    marginTop: 2,
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  escSelectorRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  escButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  escButtonText: {
+    fontFamily: 'Inter',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  tcToggleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  tcToggleText: {
+    fontFamily: 'Inter',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  sectionHeading: {
+    fontFamily: 'Inter',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  fieldRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  fieldLabelCol: {
+    flex: 1,
+  },
+  fieldLabel: {
+    fontFamily: 'Inter',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  fieldDesc: {
+    fontFamily: 'Inter',
+    fontSize: 10,
+    marginTop: 2,
+  },
+  stepperContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  stepBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 6,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepBtnText: {
+    fontFamily: 'JetBrains Mono',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  inputBox: {
+    width: 60,
+    height: 36,
+    borderRadius: 6,
+    borderWidth: 1,
+    textAlign: 'center',
+    fontFamily: 'JetBrains Mono',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  statusBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  statusBannerText: {
+    fontFamily: 'Inter',
+    fontSize: 11,
+    fontWeight: '600',
+    flex: 1,
+  },
+  actionButtonsRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 4,
+    marginBottom: 16,
+  },
+  actionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  readBtn: {
+    borderWidth: 1.5,
+    backgroundColor: 'transparent',
+  },
+  applyBtn: {
+    backgroundColor: '#6C63FF',
+  },
+  actionBtnText: {
+    fontFamily: 'Inter',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+});

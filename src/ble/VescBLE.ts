@@ -9,6 +9,21 @@ import {
   buildPingCan,
   parseGetValues,
   VescValues,
+  VescMcConfig,
+  VescAppConfig,
+  VescMcConfTemp,
+  buildGetMcConf,
+  buildSetMcConf,
+  buildGetAppConf,
+  buildSetAppConf,
+  buildGetMcConfTemp,
+  buildSetMcConfTemp,
+  parseMcConf,
+  updateMcConfCurrents,
+  parseAppConf,
+  updateAppConfTractionControl,
+  parseMcConfTemp,
+  COMM_PACKET_ID,
 } from './VescPacket';
 import { useVescStore } from '../store/useVescStore';
 import BitDriveNative from '../native/BitDriveNative';
@@ -137,6 +152,57 @@ class VescBLEManager {
   private mockBatteryVoltage = 50.4; // 12S battery fully charged
   private simulatedFaultTriggered = false;
   private faultTriggerTimer: NodeJS.Timeout | null = null;
+
+  // Pending configuration request promises
+  private pendingMcConfRequests = new Map<
+    number,
+    { resolve: (val: VescMcConfig) => void; reject: (err: any) => void; timer: NodeJS.Timeout }
+  >();
+  private pendingAppConfRequests = new Map<
+    number,
+    { resolve: (val: VescAppConfig) => void; reject: (err: any) => void; timer: NodeJS.Timeout }
+  >();
+  private pendingMcConfTempRequests = new Map<
+    number,
+    { resolve: (val: VescMcConfTemp) => void; reject: (err: any) => void; timer: NodeJS.Timeout }
+  >();
+
+  // Mock configs
+  private mockMcConfigs: Record<number, VescMcConfig> = {
+    0: {
+      signature: 1065524471,
+      current_max: 65.0,
+      current_min: -55.0,
+      in_current_max: 50.0,
+      in_current_min: -30.0,
+      rawBuffer: new Uint8Array(200),
+    },
+    2: {
+      signature: 1065524471,
+      current_max: 65.0,
+      current_min: -55.0,
+      in_current_max: 50.0,
+      in_current_min: -30.0,
+      rawBuffer: new Uint8Array(200),
+    },
+  };
+  private mockAppConfigs: Record<number, VescAppConfig> = {
+    0: {
+      signature: 12345678,
+      app_to_use: 3,
+      tc_enabled: true,
+      tc_max_diff: 3000,
+      rawBuffer: new Uint8Array(250),
+    },
+    2: {
+      signature: 12345678,
+      app_to_use: 3,
+      tc_enabled: true,
+      tc_max_diff: 3000,
+      rawBuffer: new Uint8Array(250),
+    },
+  };
+  private mockDriveMode: 1 | 2 | 3 = 3;
 
   constructor() {
     try {
@@ -456,6 +522,308 @@ class VescBLEManager {
   }
 
   /**
+   * Reads motor configuration (Motor Amps, Battery Amps) from ESC (local ID 0 or CAN slave ID).
+   */
+  public async readMcConf(escId: number): Promise<VescMcConfig> {
+    if (this.isMockMode) {
+      const cfg = this.mockMcConfigs[escId] || {
+        signature: 1065524471,
+        current_max: 60.0,
+        current_min: -50.0,
+        in_current_max: 45.0,
+        in_current_min: -25.0,
+        rawBuffer: new Uint8Array(200),
+      };
+      return { ...cfg };
+    }
+
+    if (!this.connectedDevice) {
+      throw new Error('Not connected to VESC');
+    }
+
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pendingMcConfRequests.delete(escId);
+        reject(new Error(`Timed out reading MCCONF from ESC ${escId}`));
+      }, 3000);
+
+      this.pendingMcConfRequests.set(escId, { resolve, reject, timer });
+
+      const packet =
+        escId === 0
+          ? buildGetMcConf()
+          : buildForwardCan(escId, new Uint8Array([COMM_PACKET_ID.COMM_GET_MCCONF]));
+
+      this.writeRaw(packet).catch((err) => {
+        clearTimeout(timer);
+        this.pendingMcConfRequests.delete(escId);
+        reject(err);
+      });
+    });
+  }
+
+  /**
+   * Writes modified motor configuration (Motor Amps, Battery Amps) to ESC.
+   * If baseBuffer is omitted, it reads the current config first to preserve signature and other settings.
+   */
+  public async writeMcConf(
+    escId: number,
+    currents: {
+      current_max?: number;
+      current_min?: number;
+      in_current_max?: number;
+      in_current_min?: number;
+    },
+    baseBuffer?: Uint8Array,
+  ): Promise<boolean> {
+    if (this.isMockMode) {
+      const existing = this.mockMcConfigs[escId] || {
+        signature: 1065524471,
+        current_max: 60.0,
+        current_min: -50.0,
+        in_current_max: 45.0,
+        in_current_min: -25.0,
+        rawBuffer: new Uint8Array(200),
+      };
+      if (currents.current_max !== undefined) existing.current_max = currents.current_max;
+      if (currents.current_min !== undefined) existing.current_min = currents.current_min;
+      if (currents.in_current_max !== undefined) existing.in_current_max = currents.in_current_max;
+      if (currents.in_current_min !== undefined) existing.in_current_min = currents.in_current_min;
+      this.mockMcConfigs[escId] = existing;
+      console.log(`[MOCK BLE] Updated MCCONF for ESC ${escId}:`, currents);
+      return true;
+    }
+
+    if (!this.connectedDevice) {
+      throw new Error('Not connected to VESC');
+    }
+
+    let buffer = baseBuffer;
+    if (!buffer) {
+      const currentConfig = await this.readMcConf(escId);
+      buffer = currentConfig.rawBuffer;
+    }
+
+    const updatedBuffer = updateMcConfCurrents(buffer, currents);
+
+    const packet =
+      escId === 0
+        ? buildSetMcConf(updatedBuffer)
+        : buildForwardCan(
+            escId,
+            new Uint8Array([COMM_PACKET_ID.COMM_SET_MCCONF, ...updatedBuffer]),
+          );
+
+    await this.writeRaw(packet);
+    return true;
+  }
+
+  /**
+   * Reads App Configuration (Traction Control) from ESC.
+   */
+  public async readAppConf(escId: number): Promise<VescAppConfig> {
+    if (this.isMockMode) {
+      const cfg = this.mockAppConfigs[escId] || {
+        signature: 12345678,
+        app_to_use: 3,
+        tc_enabled: true,
+        tc_max_diff: 3000,
+        rawBuffer: new Uint8Array(250),
+      };
+      return { ...cfg };
+    }
+
+    if (!this.connectedDevice) {
+      throw new Error('Not connected to VESC');
+    }
+
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pendingAppConfRequests.delete(escId);
+        reject(new Error(`Timed out reading APPCONF from ESC ${escId}`));
+      }, 3000);
+
+      this.pendingAppConfRequests.set(escId, { resolve, reject, timer });
+
+      const packet =
+        escId === 0
+          ? buildGetAppConf()
+          : buildForwardCan(escId, new Uint8Array([COMM_PACKET_ID.COMM_GET_APPCONF]));
+
+      this.writeRaw(packet).catch((err) => {
+        clearTimeout(timer);
+        this.pendingAppConfRequests.delete(escId);
+        reject(err);
+      });
+    });
+  }
+
+  /**
+   * Writes modified App Configuration (Traction Control) to ESC.
+   */
+  public async writeAppConf(
+    escId: number,
+    options: { tc_enabled: boolean },
+    baseBuffer?: Uint8Array,
+  ): Promise<boolean> {
+    if (this.isMockMode) {
+      const existing = this.mockAppConfigs[escId] || {
+        signature: 12345678,
+        app_to_use: 3,
+        tc_enabled: true,
+        tc_max_diff: 3000,
+        rawBuffer: new Uint8Array(250),
+      };
+      existing.tc_enabled = options.tc_enabled;
+      this.mockAppConfigs[escId] = existing;
+      console.log(`[MOCK BLE] Updated Traction Control on ESC ${escId} to ${options.tc_enabled}`);
+      return true;
+    }
+
+    if (!this.connectedDevice) {
+      throw new Error('Not connected to VESC');
+    }
+
+    let buffer = baseBuffer;
+    if (!buffer) {
+      const currentApp = await this.readAppConf(escId);
+      buffer = currentApp.rawBuffer;
+    }
+
+    const updatedBuffer = updateAppConfTractionControl(buffer, options.tc_enabled);
+
+    const packet =
+      escId === 0
+        ? buildSetAppConf(updatedBuffer)
+        : buildForwardCan(
+            escId,
+            new Uint8Array([COMM_PACKET_ID.COMM_SET_APPCONF, ...updatedBuffer]),
+          );
+
+    await this.writeRaw(packet);
+    return true;
+  }
+
+  /**
+   * Sets Drive Mode (Cambio 1, 2, 3) across controllers.
+   * Mode 1: 50% power / scale (Eco)
+   * Mode 2: 75% power / scale (Standard)
+   * Mode 3: 100% power / scale (Pro / Max)
+   */
+  public async setDriveMode(
+    mode: 1 | 2 | 3,
+    targetEscId: number | 'all' = 'all',
+  ): Promise<boolean> {
+    if (this.isMockMode) {
+      this.mockDriveMode = mode;
+      console.log(`[MOCK BLE] Drive Mode set to ${mode} (target: ${targetEscId})`);
+      return true;
+    }
+
+    if (!this.connectedDevice) {
+      throw new Error('Not connected to VESC');
+    }
+
+    const scales: Record<1 | 2 | 3, { maxScale: number; minScale: number }> = {
+      1: { maxScale: 0.5, minScale: 0.6 },
+      2: { maxScale: 0.75, minScale: 0.85 },
+      3: { maxScale: 1.0, minScale: 1.0 },
+    };
+
+    const { maxScale, minScale } = scales[mode];
+
+    if (targetEscId === 'all') {
+      const packet = buildSetMcConfTemp({
+        store: false,
+        forwardCan: true,
+        ack: false,
+        divideByControllers: false,
+        currentMinScale: minScale,
+        currentMaxScale: maxScale,
+      });
+      await this.writeRaw(packet);
+    } else if (targetEscId === 0) {
+      const packet = buildSetMcConfTemp({
+        store: false,
+        forwardCan: false,
+        ack: false,
+        divideByControllers: false,
+        currentMinScale: minScale,
+        currentMaxScale: maxScale,
+      });
+      await this.writeRaw(packet);
+    } else {
+      const setTempPkt = buildSetMcConfTemp({
+        store: false,
+        forwardCan: false,
+        ack: false,
+        divideByControllers: false,
+        currentMinScale: minScale,
+        currentMaxScale: maxScale,
+      });
+      // slice off header and CRC/stop to get inner command payload [48, ...]
+      // 0x02, len, [payload], crc1, crc2, 0x03
+      const isLong = setTempPkt[0] === 0x03;
+      const headerLen = isLong ? 3 : 2;
+      const innerData = setTempPkt.slice(headerLen, setTempPkt.length - 3);
+      const forwardPacket = buildForwardCan(targetEscId, innerData);
+      await this.writeRaw(forwardPacket);
+    }
+
+    return true;
+  }
+
+  /**
+   * Reads COMM_GET_MCCONF_TEMP (91) from ESC.
+   */
+  public async readMcConfTemp(escId: number): Promise<VescMcConfTemp> {
+    if (this.isMockMode) {
+      const scales: Record<1 | 2 | 3, { maxScale: number; minScale: number }> = {
+        1: { maxScale: 0.5, minScale: 0.6 },
+        2: { maxScale: 0.75, minScale: 0.85 },
+        3: { maxScale: 1.0, minScale: 1.0 },
+      };
+      const { maxScale, minScale } = scales[this.mockDriveMode];
+      return {
+        current_min_scale: minScale,
+        current_max_scale: maxScale,
+        min_erpm: -100000,
+        max_erpm: 100000,
+        min_duty: -0.95,
+        max_duty: 0.95,
+        watt_min: -1500000,
+        watt_max: 1500000,
+        in_current_min: -30.0,
+        in_current_max: 50.0,
+      };
+    }
+
+    if (!this.connectedDevice) {
+      throw new Error('Not connected to VESC');
+    }
+
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pendingMcConfTempRequests.delete(escId);
+        reject(new Error(`Timed out reading MCCONF_TEMP from ESC ${escId}`));
+      }, 3000);
+
+      this.pendingMcConfTempRequests.set(escId, { resolve, reject, timer });
+
+      const packet =
+        escId === 0
+          ? buildGetMcConfTemp()
+          : buildForwardCan(escId, new Uint8Array([COMM_PACKET_ID.COMM_GET_MCCONF_TEMP]));
+
+      this.writeRaw(packet).catch((err) => {
+        clearTimeout(timer);
+        this.pendingMcConfTempRequests.delete(escId);
+        reject(err);
+      });
+    });
+  }
+
+  /**
    * Disconnect current active device (intentional)
    */
   public disconnect(): void {
@@ -602,7 +970,7 @@ class VescBLEManager {
         const { cmdId, payload } = decoded;
 
         // Check if local ESC telemetry (COMM_GET_VALUES = 4)
-        if (cmdId === 4) {
+        if (cmdId === COMM_PACKET_ID.COMM_GET_VALUES) {
           try {
             const values = parseGetValues(payload);
             this.onValues(0, values); // Local ESC is ID 0
@@ -613,13 +981,55 @@ class VescBLEManager {
             console.error('[BLE] Failed to parse local VESC telemetry:', err);
           }
         }
+        // Check if COMM_GET_MCCONF response (14) - Local ESC (ID 0)
+        else if (cmdId === COMM_PACKET_ID.COMM_GET_MCCONF) {
+          try {
+            const mcConfig = parseMcConf(payload);
+            const req = this.pendingMcConfRequests.get(0);
+            if (req) {
+              clearTimeout(req.timer);
+              this.pendingMcConfRequests.delete(0);
+              req.resolve(mcConfig);
+            }
+          } catch (err) {
+            console.error('[BLE] Failed to parse local COMM_GET_MCCONF:', err);
+          }
+        }
+        // Check if COMM_GET_APPCONF response (17) - Local ESC (ID 0)
+        else if (cmdId === COMM_PACKET_ID.COMM_GET_APPCONF) {
+          try {
+            const appConfig = parseAppConf(payload);
+            const req = this.pendingAppConfRequests.get(0);
+            if (req) {
+              clearTimeout(req.timer);
+              this.pendingAppConfRequests.delete(0);
+              req.resolve(appConfig);
+            }
+          } catch (err) {
+            console.error('[BLE] Failed to parse local COMM_GET_APPCONF:', err);
+          }
+        }
+        // Check if COMM_GET_MCCONF_TEMP response (91) - Local ESC (ID 0)
+        else if (cmdId === COMM_PACKET_ID.COMM_GET_MCCONF_TEMP) {
+          try {
+            const tempConf = parseMcConfTemp(payload);
+            const req = this.pendingMcConfTempRequests.get(0);
+            if (req) {
+              clearTimeout(req.timer);
+              this.pendingMcConfTempRequests.delete(0);
+              req.resolve(tempConf);
+            }
+          } catch (err) {
+            console.error('[BLE] Failed to parse local COMM_GET_MCCONF_TEMP:', err);
+          }
+        }
         // Check if CAN forwarded response (COMM_FORWARD_CAN = 33)
-        else if (cmdId === 33 && payload.length >= 2) {
+        else if (cmdId === COMM_PACKET_ID.COMM_FORWARD_CAN && payload.length >= 2) {
           const senderCanId = payload[0];
           const innerCmdId = payload[1];
           const innerPayload = payload.slice(2);
 
-          if (innerCmdId === 4) {
+          if (innerCmdId === COMM_PACKET_ID.COMM_GET_VALUES) {
             try {
               const values = parseGetValues(innerPayload);
               this.onValues(senderCanId, values);
@@ -629,10 +1039,49 @@ class VescBLEManager {
             } catch (err) {
               console.error(`[BLE] Failed to parse CAN ESC ${senderCanId} telemetry:`, err);
             }
+          } else if (innerCmdId === COMM_PACKET_ID.COMM_GET_MCCONF) {
+            try {
+              const mcConfig = parseMcConf(innerPayload);
+              const req = this.pendingMcConfRequests.get(senderCanId);
+              if (req) {
+                clearTimeout(req.timer);
+                this.pendingMcConfRequests.delete(senderCanId);
+                req.resolve(mcConfig);
+              }
+            } catch (err) {
+              console.error(`[BLE] Failed to parse CAN ESC ${senderCanId} COMM_GET_MCCONF:`, err);
+            }
+          } else if (innerCmdId === COMM_PACKET_ID.COMM_GET_APPCONF) {
+            try {
+              const appConfig = parseAppConf(innerPayload);
+              const req = this.pendingAppConfRequests.get(senderCanId);
+              if (req) {
+                clearTimeout(req.timer);
+                this.pendingAppConfRequests.delete(senderCanId);
+                req.resolve(appConfig);
+              }
+            } catch (err) {
+              console.error(`[BLE] Failed to parse CAN ESC ${senderCanId} COMM_GET_APPCONF:`, err);
+            }
+          } else if (innerCmdId === COMM_PACKET_ID.COMM_GET_MCCONF_TEMP) {
+            try {
+              const tempConf = parseMcConfTemp(innerPayload);
+              const req = this.pendingMcConfTempRequests.get(senderCanId);
+              if (req) {
+                clearTimeout(req.timer);
+                this.pendingMcConfTempRequests.delete(senderCanId);
+                req.resolve(tempConf);
+              }
+            } catch (err) {
+              console.error(
+                `[BLE] Failed to parse CAN ESC ${senderCanId} COMM_GET_MCCONF_TEMP:`,
+                err,
+              );
+            }
           }
         }
         // Check if COMM_PING_CAN response (62)
-        else if (cmdId === 62) {
+        else if (cmdId === COMM_PACKET_ID.COMM_PING_CAN) {
           const canIds = Array.from(payload);
           console.log('[BLE] Discovered CAN IDs from packet:', canIds);
           this.onCanScanResults(canIds);

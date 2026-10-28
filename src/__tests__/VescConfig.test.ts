@@ -1,0 +1,234 @@
+import {
+  COMM_PACKET_ID,
+  encode,
+  decode,
+  buildForwardCan,
+  buildGetMcConf,
+  buildSetMcConf,
+  buildGetAppConf,
+  buildSetAppConf,
+  buildGetMcConfTemp,
+  buildSetMcConfTemp,
+  parseMcConf,
+  updateMcConfCurrents,
+  parseAppConf,
+  updateAppConfTractionControl,
+  parseMcConfTemp,
+  readFloat32Auto,
+  writeFloat32Auto,
+  readFloat16,
+  writeFloat16,
+} from '../ble/VescPacket';
+
+describe('VescConfig & Protocol Extensions', () => {
+  describe('Float32 Auto & Float16 helpers', () => {
+    it('accurately encodes and decodes float32_auto big-endian numbers', () => {
+      const buffer = new Uint8Array(16);
+      const testNumbers = [0.0, 55.5, -45.25, 120.0];
+
+      testNumbers.forEach((val, idx) => {
+        writeFloat32Auto(buffer, idx * 4, val);
+      });
+
+      testNumbers.forEach((val, idx) => {
+        const decoded = readFloat32Auto(buffer, idx * 4);
+        expect(decoded).toBeCloseTo(val, 2);
+      });
+    });
+
+    it('accurately encodes and decodes float16 scaled numbers', () => {
+      const buffer = new Uint8Array(4);
+      writeFloat16(buffer, 0, 3.456, 1000);
+      expect(readFloat16(buffer, 0, 1000)).toBeCloseTo(3.456, 3);
+    });
+  });
+
+  describe('MCCONF (Motor Configuration)', () => {
+    it('builds COMM_GET_MCCONF packet', () => {
+      const packet = buildGetMcConf();
+      const decoded = decode(packet);
+      expect(decoded).not.toBeNull();
+      expect(decoded?.cmdId).toBe(COMM_PACKET_ID.COMM_GET_MCCONF);
+    });
+
+    it('builds COMM_SET_MCCONF packet with payload', () => {
+      const dummyBuf = new Uint8Array([0x10, 0x20, 0x30, 0x40]);
+      const packet = buildSetMcConf(dummyBuf);
+      const decoded = decode(packet);
+      expect(decoded).not.toBeNull();
+      expect(decoded?.cmdId).toBe(COMM_PACKET_ID.COMM_SET_MCCONF);
+      expect(Array.from(decoded!.payload)).toEqual([0x10, 0x20, 0x30, 0x40]);
+    });
+
+    it('parses MCCONF payload and extracts motor and battery currents', () => {
+      const buffer = new Uint8Array(60);
+      // Signature at 0..3
+      buffer[0] = 0x3f;
+      buffer[1] = 0x86;
+      buffer[2] = 0x54;
+      buffer[3] = 0x17;
+
+      // write currents
+      writeFloat32Auto(buffer, 8, 65.0); // current_max
+      writeFloat32Auto(buffer, 12, -55.0); // current_min
+      writeFloat32Auto(buffer, 16, 50.0); // in_current_max
+      writeFloat32Auto(buffer, 20, -30.0); // in_current_min
+
+      const config = parseMcConf(buffer);
+      expect(config.current_max).toBeCloseTo(65.0, 2);
+      expect(config.current_min).toBeCloseTo(-55.0, 2);
+      expect(config.in_current_max).toBeCloseTo(50.0, 2);
+      expect(config.in_current_min).toBeCloseTo(-30.0, 2);
+    });
+
+    it('updates MCCONF currents while preserving signature and other data', () => {
+      const buffer = new Uint8Array(60);
+      buffer[0] = 0xaa;
+      buffer[1] = 0xbb;
+      buffer[2] = 0xcc;
+      buffer[3] = 0xdd;
+      buffer[4] = 2; // pwm_mode
+      writeFloat32Auto(buffer, 8, 50.0);
+
+      const updated = updateMcConfCurrents(buffer, {
+        current_max: 80.0,
+        in_current_max: 60.0,
+      });
+
+      // Signature preserved
+      expect(updated[0]).toBe(0xaa);
+      expect(updated[1]).toBe(0xbb);
+      expect(updated[4]).toBe(2);
+
+      const config = parseMcConf(updated);
+      expect(config.current_max).toBeCloseTo(80.0, 2);
+      expect(config.in_current_max).toBeCloseTo(60.0, 2);
+    });
+  });
+
+  describe('APPCONF (Application Configuration & Traction Control)', () => {
+    it('builds COMM_GET_APPCONF packet', () => {
+      const packet = buildGetAppConf();
+      const decoded = decode(packet);
+      expect(decoded).not.toBeNull();
+      expect(decoded?.cmdId).toBe(COMM_PACKET_ID.COMM_GET_APPCONF);
+    });
+
+    it('builds COMM_SET_APPCONF packet with payload', () => {
+      const dummyBuf = new Uint8Array([0x01, 0x02, 0x03]);
+      const packet = buildSetAppConf(dummyBuf);
+      const decoded = decode(packet);
+      expect(decoded).not.toBeNull();
+      expect(decoded?.cmdId).toBe(COMM_PACKET_ID.COMM_SET_APPCONF);
+      expect(Array.from(decoded!.payload)).toEqual([0x01, 0x02, 0x03]);
+    });
+
+    it('parses traction control status from APPCONF', () => {
+      const buffer = new Uint8Array(200);
+      buffer[75] = 1; // ppm tc enabled
+      buffer[132] = 1; // adc tc enabled
+
+      const appConfig = parseAppConf(buffer);
+      expect(appConfig.tc_enabled).toBe(true);
+    });
+
+    it('updates traction control in APPCONF across PPM, ADC, and Chuk', () => {
+      const buffer = new Uint8Array(200);
+      buffer[75] = 0;
+      buffer[132] = 0;
+      buffer[176] = 0;
+
+      const enabledBuffer = updateAppConfTractionControl(buffer, true);
+      expect(enabledBuffer[75]).toBe(1);
+      expect(enabledBuffer[132]).toBe(1);
+      expect(enabledBuffer[176]).toBe(1);
+      expect(parseAppConf(enabledBuffer).tc_enabled).toBe(true);
+
+      const disabledBuffer = updateAppConfTractionControl(enabledBuffer, false);
+      expect(disabledBuffer[75]).toBe(0);
+      expect(disabledBuffer[132]).toBe(0);
+      expect(disabledBuffer[176]).toBe(0);
+      expect(parseAppConf(disabledBuffer).tc_enabled).toBe(false);
+    });
+  });
+
+  describe('Drive Modes & COMM_SET_MCCONF_TEMP', () => {
+    it('builds COMM_SET_MCCONF_TEMP packet with drive mode scaling', () => {
+      const packet = buildSetMcConfTemp({
+        store: false,
+        forwardCan: true,
+        ack: false,
+        divideByControllers: false,
+        currentMinScale: 0.85,
+        currentMaxScale: 0.75,
+        inCurrentMin: -25.0,
+        inCurrentMax: 45.0,
+      });
+
+      const decoded = decode(packet);
+      expect(decoded).not.toBeNull();
+      expect(decoded?.cmdId).toBe(COMM_PACKET_ID.COMM_SET_MCCONF_TEMP);
+
+      const payload = decoded!.payload;
+      expect(payload[0]).toBe(0); // store: false
+      expect(payload[1]).toBe(1); // forwardCan: true
+      expect(payload[2]).toBe(0); // ack: false
+
+      expect(readFloat32Auto(payload, 4)).toBeCloseTo(0.85, 2); // currentMinScale
+      expect(readFloat32Auto(payload, 8)).toBeCloseTo(0.75, 2); // currentMaxScale
+      expect(readFloat32Auto(payload, 36)).toBeCloseTo(-25.0, 2); // inCurrentMin
+      expect(readFloat32Auto(payload, 40)).toBeCloseTo(45.0, 2); // inCurrentMax
+    });
+
+    it('builds COMM_GET_MCCONF_TEMP packet', () => {
+      const packet = buildGetMcConfTemp();
+      const decoded = decode(packet);
+      expect(decoded).not.toBeNull();
+      expect(decoded?.cmdId).toBe(COMM_PACKET_ID.COMM_GET_MCCONF_TEMP);
+    });
+
+    it('parses COMM_GET_MCCONF_TEMP response payload', () => {
+      const payload = new Uint8Array(44);
+      writeFloat32Auto(payload, 0, 0.8); // current_min_scale
+      writeFloat32Auto(payload, 4, 0.75); // current_max_scale
+      writeFloat32Auto(payload, 8, -50000); // min_erpm
+      writeFloat32Auto(payload, 12, 60000); // max_erpm
+      writeFloat32Auto(payload, 16, -0.9); // min_duty
+      writeFloat32Auto(payload, 20, 0.9); // max_duty
+      writeFloat32Auto(payload, 24, -1000000); // watt_min
+      writeFloat32Auto(payload, 28, 1200000); // watt_max
+      writeFloat32Auto(payload, 32, -35.0); // in_current_min
+      writeFloat32Auto(payload, 36, 55.0); // in_current_max
+
+      const tempConf = parseMcConfTemp(payload);
+      expect(tempConf.current_min_scale).toBeCloseTo(0.8, 2);
+      expect(tempConf.current_max_scale).toBeCloseTo(0.75, 2);
+      expect(tempConf.in_current_min).toBeCloseTo(-35.0, 2);
+      expect(tempConf.in_current_max).toBeCloseTo(55.0, 2);
+    });
+  });
+
+  describe('CAN Bus Multi-ESC Forwarding for slave controllers', () => {
+    it('wraps COMM_GET_MCCONF in COMM_FORWARD_CAN for slave ESC ID 2', () => {
+      const innerCmd = new Uint8Array([COMM_PACKET_ID.COMM_GET_MCCONF]);
+      const canPacket = buildForwardCan(2, innerCmd);
+      const decoded = decode(canPacket);
+
+      expect(decoded).not.toBeNull();
+      expect(decoded?.cmdId).toBe(COMM_PACKET_ID.COMM_FORWARD_CAN);
+      expect(decoded?.payload[0]).toBe(2); // Slave CAN ID
+      expect(decoded?.payload[1]).toBe(COMM_PACKET_ID.COMM_GET_MCCONF);
+    });
+
+    it('wraps COMM_SET_APPCONF in COMM_FORWARD_CAN for slave ESC ID 48', () => {
+      const dummyApp = new Uint8Array([COMM_PACKET_ID.COMM_SET_APPCONF, 0x12, 0x34]);
+      const canPacket = buildForwardCan(48, dummyApp);
+      const decoded = decode(canPacket);
+
+      expect(decoded).not.toBeNull();
+      expect(decoded?.cmdId).toBe(COMM_PACKET_ID.COMM_FORWARD_CAN);
+      expect(decoded?.payload[0]).toBe(48); // Slave CAN ID
+      expect(decoded?.payload[1]).toBe(COMM_PACKET_ID.COMM_SET_APPCONF);
+    });
+  });
+});

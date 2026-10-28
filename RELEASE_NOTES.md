@@ -4,7 +4,21 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.24 (code 24) - [Current]
+## 📱 Version 1.0.25 (code 25) - [Current]
+**Release Date:** October 28, 2026  
+**Type:** VESC Controller Tuning, Drive Modes (1, 2, 3), Traction Control & Clean Cockpit Layout
+
+### 🛠️ Changes Implemented:
+- **Drive Mode Selector (Cambios 1, 2, 3):** Added instantaneous drive mode buttons (`1 ECO` 50%, `2 STD` 75%, `3 PRO` 100%) to Home/Dashboard using `COMM_SET_MCCONF_TEMP` broadcast across master and CAN slave controllers.
+- **Traction Control (TC ON / OFF):** Implemented read, write, and quick-toggle functions for VESC Traction Control across PPM, ADC, and Chuk control paths for primary and CAN slave controllers.
+- **Motor & Battery Current Limits (Amps):** Added support to read and modify `l_current_max` (Motor Amps), `l_current_min` (Braking Amps), `l_in_current_max` (Battery Amps), and `l_in_current_min` (Battery Regen Amps) across both Primary (ESC 0) and CAN slave controllers (`COMM_FORWARD_CAN`).
+- **VESC Tuning Cockpit Modal:** Interactive modal with precision steppers and direct numeric inputs to view, calibrate, read from VESC, and apply settings with live success/error feedback.
+- **Clean Dashboard Home Layout:** Removed the legacy top bar (reset trip) and bottom bar (distance) to make ample space for the Quick Controls bar while maximizing the speed gauge and telemetry viewport.
+- **Settings Integration:** Added a dedicated "VESC CONTROLLER TUNING" section in Settings for complete controller parameter access.
+
+---
+
+## 📱 Version 1.0.24 (code 24)
 **Release Date:** October 12, 2026  
 **Type:** Total Pack Minimum Cutoff Voltage (BMS 0%) Configuration & Real-Time Sync
 
