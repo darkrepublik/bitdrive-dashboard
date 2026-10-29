@@ -119,6 +119,9 @@ class VescBLEManager {
   private activeRxCharUuid = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
   private activeTxCharUuid = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
 
+  // BLE Write Queue to serialize outgoing chunks and prevent packet interleaving
+  private writeQueue: Promise<void> = Promise.resolve();
+
   // Polling states
   private pollingIntervalId: NodeJS.Timeout | null = null;
   private mockIntervalId: NodeJS.Timeout | null = null;
@@ -617,6 +620,8 @@ class VescBLEManager {
           );
 
     await this.writeRaw(packet);
+    // Allow VESC flash storage a short moment to persist before next commands
+    await new Promise((r) => setTimeout(r, 80));
     return true;
   }
 
@@ -703,6 +708,8 @@ class VescBLEManager {
           );
 
     await this.writeRaw(packet);
+    // Allow VESC flash storage a short moment to persist before next commands
+    await new Promise((r) => setTimeout(r, 80));
     return true;
   }
 
@@ -754,8 +761,11 @@ class VescBLEManager {
       wattMax = def.wattMax;
     }
 
-    let minErpm = -100000;
-    let maxErpm = 100000;
+    // Unrestricted VESC hardware limits (HW_LIM_ERPM up to 250,000, max duty cycle 98%)
+    let minErpm = -250000;
+    let maxErpm = 250000;
+    let minDuty = -0.98;
+    let maxDuty = 0.98;
 
     if (speedLimitKmh > 0) {
       const poles =
@@ -780,7 +790,7 @@ class VescBLEManager {
     if (this.isMockMode) {
       this.mockDriveMode = mode;
       console.log(
-        `[MOCK BLE] Drive Mode set to ${mode} (target: ${targetEscId}, speedLimit: ${speedLimitKmh > 0 ? speedLimitKmh + ' km/h (' + maxErpm + ' ERPM)' : 'unrestricted'})`,
+        `[MOCK BLE] Drive Mode set to ${mode} (target: ${targetEscId}, speedLimit: ${speedLimitKmh > 0 ? speedLimitKmh + ' km/h (' + maxErpm + ' ERPM)' : 'unrestricted (250k ERPM)'})`,
       );
       return true;
     }
@@ -801,6 +811,8 @@ class VescBLEManager {
         wattMax,
         minErpm,
         maxErpm,
+        minDuty,
+        maxDuty,
       });
       await this.writeRaw(packet);
 
@@ -818,6 +830,8 @@ class VescBLEManager {
             wattMax,
             minErpm,
             maxErpm,
+            minDuty,
+            maxDuty,
           });
           const isLong = slavePkt[0] === 0x03;
           const headerLen = isLong ? 3 : 2;
@@ -839,6 +853,8 @@ class VescBLEManager {
         wattMax,
         minErpm,
         maxErpm,
+        minDuty,
+        maxDuty,
       });
       await this.writeRaw(packet);
     } else {
@@ -852,6 +868,8 @@ class VescBLEManager {
         wattMax,
         minErpm,
         maxErpm,
+        minDuty,
+        maxDuty,
       });
       const isLong = setTempPkt[0] === 0x03;
       const headerLen = isLong ? 3 : 2;
@@ -1185,10 +1203,19 @@ class VescBLEManager {
 
   /**
    * Sends packet command raw over Bluetooth.
-   * Splits packets > 20 bytes into standard BLE ATT_MTU chunks (20 bytes payload)
-   * to prevent truncation or GATT errors across all Bluetooth adapters.
+   * Serializes all outgoing BLE packets in a strict FIFO queue so that
+   * multi-chunk commands (e.g. COMM_SET_APPCONF or COMM_SET_MCCONF) are never
+   * interleaved with telemetry polling packets.
    */
   private async writeRaw(packet: Uint8Array): Promise<void> {
+    const nextWrite = this.writeQueue.then(async () => {
+      await this.executeWriteRaw(packet);
+    });
+    this.writeQueue = nextWrite.catch(() => {});
+    return nextWrite;
+  }
+
+  private async executeWriteRaw(packet: Uint8Array): Promise<void> {
     if (!this.connectedDevice) return;
 
     const CHUNK_SIZE = 20;

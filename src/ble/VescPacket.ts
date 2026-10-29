@@ -425,10 +425,10 @@ export function buildSetMcConfTemp(options: {
 
   const currentMinScale = options.currentMinScale ?? 1.0;
   const currentMaxScale = options.currentMaxScale ?? 1.0;
-  const minErpm = options.minErpm ?? -100000;
-  const maxErpm = options.maxErpm ?? 100000;
-  const minDuty = options.minDuty ?? -0.95;
-  const maxDuty = options.maxDuty ?? 0.95;
+  const minErpm = options.minErpm ?? -250000;
+  const maxErpm = options.maxErpm ?? 250000;
+  const minDuty = options.minDuty ?? -0.98;
+  const maxDuty = options.maxDuty ?? 0.98;
   const wattMin = options.wattMin ?? -1500000;
   const wattMax = options.wattMax ?? 1500000;
 

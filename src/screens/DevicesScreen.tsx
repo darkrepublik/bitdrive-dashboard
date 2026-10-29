@@ -250,6 +250,13 @@ export const DevicesScreen = () => {
           useVescStore.getState().setPolledEscIds(fallback);
           VescBLE.startPolling(fallback, 10);
         }
+
+        // Automatically push active drive mode (gear limits) and sync Traction Control on connect
+        try {
+          await useVescStore.getState().syncHardwareOnConnect();
+        } catch (syncErr) {
+          console.warn('[UI] Hardware parameter sync on connect failed:', syncErr);
+        }
       } else if (state === 'disconnected' || state === 'error') {
         if (state === 'error') {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);

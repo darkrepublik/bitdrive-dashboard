@@ -4,7 +4,25 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.28 (code 28) - [Current]
+## 📱 Version 1.0.29 (code 29) - [Current]
+**Release Date:** October 29, 2026  
+**Type:** Auto-Push Hardware Parameters on Connect, Unrestricted PRO Mode Fix & Traction Control BLE Queue Serialization
+
+### 🛠️ Changes Implemented:
+- **Automatic Hardware Parameter Push on Connect:**
+  - Upon establishing connection to the VESC controller (initial link or auto-reconnect), the app automatically pushes the active gear mode's parameters (current %, brake %, wattage, and top speed/ERPM limit) to Master ESC 0 and all detected CAN bus slaves via `COMM_SET_MCCONF_TEMP`.
+  - Eliminates the need to open the VESC Tuning modal or manually re-select the mode to activate saved parameters.
+- **Unrestricted PRO Mode (Mode 3) Limits Removal:**
+  - Removed artificial 100,000 ERPM cap and 95% duty cycle ceiling when in unrestricted mode (`max_speed === 0`).
+  - Unrestricted ERPM now scales to full VESC hardware limit (`250,000 ERPM`) and `98%` duty cycle (`0.98`), providing 100% full motor power and top speed without throttle cutoff.
+- **Traction Control (TC) Fix & BLE Queue Serialization:**
+  - Added a strict FIFO Promise queue (`writeQueue`) in `VescBLE.writeRaw` to eliminate packet collision and interleaving between multi-chunk payloads (like 305-byte `COMM_SET_APPCONF`) and high-frequency telemetry polling packets (`COMM_GET_VALUES`).
+  - Targeted Traction Control updates directly to Master ESC 0 (which hosts the active throttle application and CAN motor current distribution), avoiding unresponsive slave CAN requests and timeouts.
+  - Implemented pre-fetching of APPCONF on connection and instant optimistic toggling for seamless UI response.
+
+---
+
+## 📱 Version 1.0.28 (code 28)
 **Release Date:** October 28, 2026  
 **Type:** Top Speed Limit in Drive Modes / Gear Tuning, Real-time ERPM Limit Transmission & Multi-ESC Sync
 

@@ -182,6 +182,10 @@ describe('VescConfig & Protocol Extensions', () => {
 
       expect(readFloat32Auto(payload, 4)).toBeCloseTo(0.85, 2); // currentMinScale
       expect(readFloat32Auto(payload, 8)).toBeCloseTo(0.75, 2); // currentMaxScale
+      expect(readFloat32Auto(payload, 12)).toBeCloseTo(-250000, 0); // minErpm (unrestricted default)
+      expect(readFloat32Auto(payload, 16)).toBeCloseTo(250000, 0); // maxErpm (unrestricted default)
+      expect(readFloat32Auto(payload, 20)).toBeCloseTo(-0.98, 2); // minDuty
+      expect(readFloat32Auto(payload, 24)).toBeCloseTo(0.98, 2); // maxDuty
       expect(readFloat32Auto(payload, 36)).toBeCloseTo(-25.0, 2); // inCurrentMin
       expect(readFloat32Auto(payload, 40)).toBeCloseTo(45.0, 2); // inCurrentMax
     });
@@ -298,6 +302,10 @@ describe('VescConfig & Protocol Extensions', () => {
       const initialTc = useVescStore.getState().tractionControlEnabled;
       await useVescStore.getState().toggleTractionControl('all');
       expect(useVescStore.getState().tractionControlEnabled).toBe(!initialTc);
+    });
+
+    it('synchronizes hardware parameters on connect', async () => {
+      await expect(useVescStore.getState().syncHardwareOnConnect()).resolves.not.toThrow();
     });
   });
 });

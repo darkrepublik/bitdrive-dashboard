@@ -134,6 +134,7 @@ interface VescState {
   fetchAppConfig: (escId: number) => Promise<VescAppConfig | null>;
   setTractionControl: (escId: number | 'all', enabled: boolean) => Promise<boolean>;
   toggleTractionControl: (escId?: number | 'all') => Promise<boolean>;
+  syncHardwareOnConnect: () => Promise<void>;
 }
 
 const DEFAULT_SETTINGS: VescSettings = {
@@ -837,18 +838,16 @@ export const useVescStore = create<VescState>((set, get) => ({
 
   setTractionControl: async (escId: number | 'all', enabled: boolean) => {
     try {
-      const targetIds =
-        escId === 'all' ? (get().polledEscIds.length > 0 ? get().polledEscIds : [0]) : [escId];
+      // Traction control is an input application feature managed by Master ESC 0
+      const targetId = escId === 'all' ? 0 : escId;
 
       // Optimistic update so UI toggles instantly
       set((state) => {
         const nextAppConfigs = { ...state.appConfigs };
-        targetIds.forEach((id) => {
-          const existing = nextAppConfigs[id];
-          if (existing) {
-            nextAppConfigs[id] = { ...existing, tc_enabled: enabled };
-          }
-        });
+        const existing = nextAppConfigs[targetId];
+        if (existing) {
+          nextAppConfigs[targetId] = { ...existing, tc_enabled: enabled };
+        }
         return {
           tractionControlEnabled: enabled,
           appConfigs: nextAppConfigs,
@@ -858,26 +857,35 @@ export const useVescStore = create<VescState>((set, get) => ({
 
       AsyncStorage.setItem('vesc_tc_enabled', enabled ? 'true' : 'false').catch(() => {});
 
-      let allOk = true;
-      for (const id of targetIds) {
+      // Ensure we have the base buffer for ESC 0
+      let baseBuffer = get().appConfigs[targetId]?.rawBuffer;
+      if (!baseBuffer) {
         try {
-          const cached = get().appConfigs[id];
-          const ok = await VescBLE.writeAppConf(id, { tc_enabled: enabled }, cached?.rawBuffer);
-          if (ok) {
-            const updated = await VescBLE.readAppConf(id);
-            set((state) => ({
-              appConfigs: { ...state.appConfigs, [id]: updated },
-            }));
-          } else {
-            allOk = false;
-          }
-        } catch (subErr) {
-          console.warn(`[STORE] Failed writing APPCONF on ESC ${id}:`, subErr);
-          allOk = false;
+          const fetched = await VescBLE.readAppConf(targetId);
+          baseBuffer = fetched.rawBuffer;
+          set((s) => ({
+            appConfigs: { ...s.appConfigs, [targetId]: fetched },
+          }));
+        } catch (readErr) {
+          console.warn(`[STORE] Could not pre-read APPCONF on ESC ${targetId}:`, readErr);
         }
       }
-      set({ isConfigLoading: false });
-      return allOk;
+
+      const ok = await VescBLE.writeAppConf(targetId, { tc_enabled: enabled }, baseBuffer);
+      if (ok) {
+        set((state) => {
+          const current = state.appConfigs[targetId];
+          return {
+            isConfigLoading: false,
+            appConfigs: current
+              ? { ...state.appConfigs, [targetId]: { ...current, tc_enabled: enabled } }
+              : state.appConfigs,
+          };
+        });
+      } else {
+        set({ isConfigLoading: false });
+      }
+      return ok;
     } catch (err) {
       set({ isConfigLoading: false });
       console.error('[STORE] Failed to set traction control:', err);
@@ -888,5 +896,37 @@ export const useVescStore = create<VescState>((set, get) => ({
   toggleTractionControl: async (escId: number | 'all' = 'all') => {
     const currentVal = get().tractionControlEnabled;
     return get().setTractionControl(escId, !currentVal);
+  },
+
+  syncHardwareOnConnect: async () => {
+    try {
+      console.log('[STORE] Synchronizing hardware parameters on connect...');
+      const state = get();
+      const currentMode = state.driveMode || 3;
+      const profile = state.driveModeProfiles[currentMode];
+      const settings = state.settings;
+
+      // 1. Establish drive mode / gear limits on VESC RAM immediately
+      await VescBLE.setDriveMode(currentMode, 'all', profile, {
+        motor_poles: settings.motor_poles,
+        gear_ratio: settings.gear_ratio,
+        wheel_diameter_mm: settings.wheel_diameter_mm,
+      });
+      console.log(`[STORE] Hardware gear mode ${currentMode} parameters established`);
+
+      // 2. Pre-fetch Master ESC 0 App Configuration (TC)
+      try {
+        const appCfg = await VescBLE.readAppConf(0);
+        set((s) => ({
+          appConfigs: { ...s.appConfigs, [0]: appCfg },
+          tractionControlEnabled: appCfg.tc_enabled,
+        }));
+        console.log('[STORE] Pre-fetched APPCONF for ESC 0, TC is:', appCfg.tc_enabled);
+      } catch (appErr) {
+        console.warn('[STORE] Could not pre-fetch APPCONF on connect:', appErr);
+      }
+    } catch (err) {
+      console.warn('[STORE] syncHardwareOnConnect error:', err);
+    }
   },
 }));
