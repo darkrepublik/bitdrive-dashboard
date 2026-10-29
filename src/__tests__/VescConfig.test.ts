@@ -248,22 +248,38 @@ describe('VescConfig & Protocol Extensions', () => {
       expect(polled.length).toBe(1);
     });
 
-    it('stores and updates drive mode profiles with custom limits', async () => {
+    it('stores and updates drive mode profiles with custom limits including top speed', async () => {
       const initialProfiles = useVescStore.getState().driveModeProfiles;
       expect(initialProfiles[1].current_scale).toBe(45);
+      expect(initialProfiles[1].max_speed).toBe(25);
       expect(initialProfiles[2].current_scale).toBe(75);
+      expect(initialProfiles[2].max_speed).toBe(45);
       expect(initialProfiles[3].current_scale).toBe(100);
+      expect(initialProfiles[3].max_speed).toBe(0);
 
       await useVescStore.getState().updateDriveModeProfile(1, {
         current_scale: 50,
         brake_scale: 65,
         max_watt: 950,
+        max_speed: 30,
       });
 
       const updated = useVescStore.getState().driveModeProfiles[1];
       expect(updated.current_scale).toBe(50);
       expect(updated.brake_scale).toBe(65);
       expect(updated.max_watt).toBe(950);
+      expect(updated.max_speed).toBe(30);
+
+      // Update gear 2 and gear 3 top speeds
+      await useVescStore.getState().updateDriveModeProfile(2, {
+        max_speed: 40,
+      });
+      expect(useVescStore.getState().driveModeProfiles[2].max_speed).toBe(40);
+
+      await useVescStore.getState().updateDriveModeProfile(3, {
+        max_speed: 65,
+      });
+      expect(useVescStore.getState().driveModeProfiles[3].max_speed).toBe(65);
     });
 
     it('allows adding and removing custom CAN slave IDs', async () => {

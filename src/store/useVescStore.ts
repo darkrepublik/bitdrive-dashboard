@@ -69,12 +69,13 @@ export interface DriveModeProfile {
   current_scale: number; // e.g. 45%
   brake_scale: number; // e.g. 60%
   max_watt: number; // e.g. 800 W
+  max_speed: number; // km/h, 0 for unrestricted
 }
 
 export const DEFAULT_DRIVE_MODE_PROFILES: Record<1 | 2 | 3, DriveModeProfile> = {
-  1: { current_scale: 45, brake_scale: 60, max_watt: 800 },
-  2: { current_scale: 75, brake_scale: 85, max_watt: 2200 },
-  3: { current_scale: 100, brake_scale: 100, max_watt: 1500000 },
+  1: { current_scale: 45, brake_scale: 60, max_watt: 800, max_speed: 25 },
+  2: { current_scale: 75, brake_scale: 85, max_watt: 2200, max_speed: 45 },
+  3: { current_scale: 100, brake_scale: 100, max_watt: 1500000, max_speed: 0 },
 };
 
 interface VescState {
@@ -681,8 +682,9 @@ export const useVescStore = create<VescState>((set, get) => ({
           const parsedProfiles = JSON.parse(savedProfiles);
           if (parsedProfiles && parsedProfiles[1] && parsedProfiles[2] && parsedProfiles[3]) {
             loadedState.driveModeProfiles = {
-              ...DEFAULT_DRIVE_MODE_PROFILES,
-              ...parsedProfiles,
+              1: { ...DEFAULT_DRIVE_MODE_PROFILES[1], ...parsedProfiles[1] },
+              2: { ...DEFAULT_DRIVE_MODE_PROFILES[2], ...parsedProfiles[2] },
+              3: { ...DEFAULT_DRIVE_MODE_PROFILES[3], ...parsedProfiles[3] },
             };
           }
         } catch (_) {}
@@ -740,7 +742,12 @@ export const useVescStore = create<VescState>((set, get) => ({
       set({ driveMode: mode });
       await AsyncStorage.setItem('vesc_drive_mode', mode.toString());
       const profile = get().driveModeProfiles[mode];
-      const success = await VescBLE.setDriveMode(mode, targetEscId, profile);
+      const settings = get().settings;
+      const success = await VescBLE.setDriveMode(mode, targetEscId, profile, {
+        motor_poles: settings.motor_poles,
+        gear_ratio: settings.gear_ratio,
+        wheel_diameter_mm: settings.wheel_diameter_mm,
+      });
       return success;
     } catch (err) {
       console.error('[STORE] Failed to set drive mode:', err);
@@ -757,7 +764,12 @@ export const useVescStore = create<VescState>((set, get) => ({
     set({ driveModeProfiles: updated });
     await AsyncStorage.setItem('vesc_drive_mode_profiles', JSON.stringify(updated)).catch(() => {});
     if (get().driveMode === mode && get().connectionState === 'connected') {
-      await VescBLE.setDriveMode(mode, 'all', updated[mode]);
+      const settings = get().settings;
+      await VescBLE.setDriveMode(mode, 'all', updated[mode], {
+        motor_poles: settings.motor_poles,
+        gear_ratio: settings.gear_ratio,
+        wheel_diameter_mm: settings.wheel_diameter_mm,
+      });
     }
   },
 

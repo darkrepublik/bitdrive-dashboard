@@ -170,6 +170,8 @@ export const TRANSLATIONS = {
     gearPowerScale: 'MOTOR CURRENT LIMIT (%)',
     gearBrakeScale: 'BRAKE CURRENT LIMIT (%)',
     gearMaxWatt: 'MAX WATTAGE (W)',
+    gearMaxSpeed: 'TOP SPEED LIMIT',
+    gearUnlimitedSpeed: 'No limit (Off)',
     saveGear: 'SAVE GEAR LIMITS',
     gearSaved: 'Gear limits saved successfully!',
     gearEcoDesc: 'Eco profile: Soft acceleration, lower power ceiling to maximize range.',
@@ -381,6 +383,8 @@ export const TRANSLATIONS = {
     gearPowerScale: 'LÍMITE CORRIENTE MOTOR (%)',
     gearBrakeScale: 'LÍMITE FRENO REGEN (%)',
     gearMaxWatt: 'POTENCIA MÁXIMA (W)',
+    gearMaxSpeed: 'VELOCIDAD TOPE',
+    gearUnlimitedSpeed: 'Sin límite (Desactivado)',
     saveGear: 'GUARDAR LÍMITES DEL MODO',
     gearSaved: '¡Límites del modo guardados con éxito!',
     gearEcoDesc:

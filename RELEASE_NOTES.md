@@ -4,7 +4,25 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.27 (code 27) - [Current]
+## 📱 Version 1.0.28 (code 28) - [Current]
+**Release Date:** October 28, 2026  
+**Type:** Top Speed Limit in Drive Modes / Gear Tuning, Real-time ERPM Limit Transmission & Multi-ESC Sync
+
+### 🛠️ Changes Implemented:
+- **Top Speed Limit for All Drive Modes (Gears 1, 2, 3):**
+  - Added dedicated Top Speed Limit (Velocidad Tope) control to each gear profile (ECO, STD, PRO) in the VESC Tuning modal.
+  - Steppers (-5 / +5) and direct numeric input support with live unit indicators (KM/H or MPH).
+  - Setting the speed limit to `0` cleanly represents unrestricted mode (`Sin límite / No limit (Off)`).
+  - Configurable default limits: Gear 1 (ECO: 25 km/h), Gear 2 (STD: 45 km/h), Gear 3 (PRO: 0 / unrestricted).
+- **Real-Time ERPM Calculation & Multi-Controller Forwarding:**
+  - Dynamic conversion between linear speed (km/h) and electrical RPM (ERPM) based on user-configured motor poles, gear ratio, and wheel diameter.
+  - Limits are encoded into temporary motor configurations (`COMM_SET_MCCONF_TEMP`) and applied instantly over BLE to Master (ESC 0) and forwarded via CAN bus to all slave controllers without requiring power cycling or flash writes.
+- **Mock Telemetry Speed Capping:**
+  - Realistic mock telemetry simulator now enforces the active gear's speed limit for testing in simulator environments.
+
+---
+
+## 📱 Version 1.0.27 (code 27)
 **Release Date:** October 28, 2026  
 **Type:** Customizable Gear Specs & Tuning, Simultaneous Multi-ESC Auto-Write, Hardware CAN ID Detection & In-App GitHub Releases Updater
 

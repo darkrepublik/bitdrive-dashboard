@@ -26,6 +26,7 @@ import {
   COMM_PACKET_ID,
 } from './VescPacket';
 import { useVescStore } from '../store/useVescStore';
+import { kmhToErpm } from '../utils/speedCalculator';
 import BitDriveNative from '../native/BitDriveNative';
 
 export interface BleDevice {
@@ -714,30 +715,33 @@ class VescBLEManager {
   public async setDriveMode(
     mode: 1 | 2 | 3,
     targetEscId: number | 'all' = 'all',
-    customProfile?: { current_scale: number; brake_scale: number; max_watt: number },
+    customProfile?: {
+      current_scale: number;
+      brake_scale: number;
+      max_watt: number;
+      max_speed?: number;
+    },
+    mechanicalSettings?: {
+      motor_poles: number;
+      gear_ratio: number;
+      wheel_diameter_mm: number;
+    },
   ): Promise<boolean> {
-    if (this.isMockMode) {
-      this.mockDriveMode = mode;
-      console.log(`[MOCK BLE] Drive Mode set to ${mode} (target: ${targetEscId})`);
-      return true;
-    }
-
-    if (!this.connectedDevice) {
-      throw new Error('Not connected to VESC');
-    }
-
     const defaultScales: Record<
       1 | 2 | 3,
-      { maxScale: number; minScale: number; wattMax: number }
+      { maxScale: number; minScale: number; wattMax: number; maxSpeed: number }
     > = {
-      1: { maxScale: 0.45, minScale: 0.6, wattMax: 800 },
-      2: { maxScale: 0.75, minScale: 0.85, wattMax: 2200 },
-      3: { maxScale: 1.0, minScale: 1.0, wattMax: 1500000 },
+      1: { maxScale: 0.45, minScale: 0.6, wattMax: 800, maxSpeed: 25 },
+      2: { maxScale: 0.75, minScale: 0.85, wattMax: 2200, maxSpeed: 45 },
+      3: { maxScale: 1.0, minScale: 1.0, wattMax: 1500000, maxSpeed: 0 },
     };
 
     let maxScale: number;
     let minScale: number;
     let wattMax: number;
+    const speedLimitKmh = customProfile
+      ? customProfile.max_speed ?? 0
+      : defaultScales[mode].maxSpeed;
 
     if (customProfile) {
       maxScale = Math.max(0.05, Math.min(1.0, customProfile.current_scale / 100));
@@ -750,6 +754,41 @@ class VescBLEManager {
       wattMax = def.wattMax;
     }
 
+    let minErpm = -100000;
+    let maxErpm = 100000;
+
+    if (speedLimitKmh > 0) {
+      const poles =
+        mechanicalSettings?.motor_poles ||
+        useVescStore.getState().settings.motor_poles ||
+        14;
+      const ratio =
+        mechanicalSettings?.gear_ratio ||
+        useVescStore.getState().settings.gear_ratio ||
+        4.2;
+      const wheel =
+        mechanicalSettings?.wheel_diameter_mm ||
+        useVescStore.getState().settings.wheel_diameter_mm ||
+        107;
+      const calculatedErpm = kmhToErpm(speedLimitKmh, poles, ratio, wheel);
+      if (calculatedErpm > 0) {
+        maxErpm = calculatedErpm;
+        minErpm = -calculatedErpm;
+      }
+    }
+
+    if (this.isMockMode) {
+      this.mockDriveMode = mode;
+      console.log(
+        `[MOCK BLE] Drive Mode set to ${mode} (target: ${targetEscId}, speedLimit: ${speedLimitKmh > 0 ? speedLimitKmh + ' km/h (' + maxErpm + ' ERPM)' : 'unrestricted'})`,
+      );
+      return true;
+    }
+
+    if (!this.connectedDevice) {
+      throw new Error('Not connected to VESC');
+    }
+
     if (targetEscId === 'all') {
       // 1. Send to local Master ESC (with forwardCan = true)
       const packet = buildSetMcConfTemp({
@@ -760,6 +799,8 @@ class VescBLEManager {
         currentMinScale: minScale,
         currentMaxScale: maxScale,
         wattMax,
+        minErpm,
+        maxErpm,
       });
       await this.writeRaw(packet);
 
@@ -775,6 +816,8 @@ class VescBLEManager {
             currentMinScale: minScale,
             currentMaxScale: maxScale,
             wattMax,
+            minErpm,
+            maxErpm,
           });
           const isLong = slavePkt[0] === 0x03;
           const headerLen = isLong ? 3 : 2;
@@ -794,6 +837,8 @@ class VescBLEManager {
         currentMinScale: minScale,
         currentMaxScale: maxScale,
         wattMax,
+        minErpm,
+        maxErpm,
       });
       await this.writeRaw(packet);
     } else {
@@ -805,6 +850,8 @@ class VescBLEManager {
         currentMinScale: minScale,
         currentMaxScale: maxScale,
         wattMax,
+        minErpm,
+        maxErpm,
       });
       const isLong = setTempPkt[0] === 0x03;
       const headerLen = isLong ? 3 : 2;
@@ -1307,6 +1354,13 @@ class VescBLEManager {
         targetSpeedKmh = 21 - progress * 21;
         motorCurrent = -22;
         batteryCurrent = motorCurrent * 0.4;
+      }
+
+      // Cap simulated speed if current drive mode profile has a top speed limit
+      const currentMode = (this.mockDriveMode || useVescStore.getState().driveMode || 3) as 1 | 2 | 3;
+      const currentProfile = useVescStore.getState().driveModeProfiles[currentMode];
+      if (currentProfile && currentProfile.max_speed > 0) {
+        targetSpeedKmh = Math.min(targetSpeedKmh, currentProfile.max_speed);
       }
 
       // Convert speed to RPM using the ACTUAL user-configured settings

@@ -17,6 +17,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useVescStore } from '../store/useVescStore';
 import { TRANSLATIONS } from '../utils/translations';
+import { KM_TO_MI } from '../utils/constants';
 
 interface VescTuningModalProps {
   visible: boolean;
@@ -48,6 +49,8 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
   const t = TRANSLATIONS[lang];
   const isLight = settings.theme === 'light';
   const isAmoled = settings.amoled_mode ?? false;
+  const isMph = settings.speed_unit === 'mph';
+  const speedUnitLabel = isMph ? 'mph' : 'km/h';
 
   // Selected target ESC (0 = primary, or other CAN IDs)
   const [targetEscId, setTargetEscId] = useState<number>(activeEscId || 0);
@@ -65,6 +68,7 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
   const [gearMotorScale, setGearMotorScale] = useState<string>('45');
   const [gearBrakeScale, setGearBrakeScale] = useState<string>('60');
   const [gearMaxWatt, setGearMaxWatt] = useState<string>('800');
+  const [gearMaxSpeed, setGearMaxSpeed] = useState<string>('25');
   const [gearSaveSuccess, setGearSaveSuccess] = useState<boolean>(false);
 
   // CAN scanning and custom ID entry states
@@ -223,25 +227,37 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
       setGearMotorScale(Math.round(prof.current_scale).toString());
       setGearBrakeScale(Math.round(prof.brake_scale).toString());
       setGearMaxWatt(Math.round(prof.max_watt).toString());
+      const speedVal = prof.max_speed
+        ? isMph
+          ? Math.round(prof.max_speed * KM_TO_MI)
+          : Math.round(prof.max_speed)
+        : 0;
+      setGearMaxSpeed(speedVal.toString());
     }
-  }, [selectedGearMode, driveModeProfiles]);
+  }, [selectedGearMode, driveModeProfiles, isMph]);
 
   const handleSaveGear = async () => {
     const mScale = parseFloat(gearMotorScale);
     const bScale = parseFloat(gearBrakeScale);
     const mWatts = parseFloat(gearMaxWatt);
+    const mSpeedRaw = parseFloat(gearMaxSpeed);
 
     if (
       isNaN(mScale) ||
       isNaN(bScale) ||
       isNaN(mWatts) ||
+      isNaN(mSpeedRaw) ||
       mScale <= 0 ||
       bScale <= 0 ||
-      mWatts <= 0
+      mWatts <= 0 ||
+      mSpeedRaw < 0
     ) {
       Alert.alert(t.invalidSettings, t.invalidSettingsDesc);
       return;
     }
+
+    const mSpeedKmh =
+      isMph && mSpeedRaw > 0 ? Math.round(mSpeedRaw / KM_TO_MI) : Math.round(mSpeedRaw);
 
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -249,6 +265,7 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
         current_scale: Math.min(100, Math.max(5, mScale)),
         brake_scale: Math.min(100, Math.max(5, bScale)),
         max_watt: mWatts,
+        max_speed: mSpeedKmh,
       });
 
       // If active gear is this mode, re-apply it live to all ESCs
@@ -681,6 +698,63 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
                     onPress={() => adjustValue(setGearMaxWatt, gearMaxWatt, 100)}
                   >
                     <Text style={[styles.stepBtnText, { color: themeText }]}>+100</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              {/* Top Speed Limit */}
+              <View
+                style={[
+                  styles.fieldRow,
+                  { borderTopWidth: 1, borderColor: themeBorder, paddingTop: 10 },
+                ]}
+              >
+                <View style={styles.fieldLabelCol}>
+                  <Text style={[styles.fieldLabel, { color: themeText }]}>
+                    {`${t.gearMaxSpeed} (${speedUnitLabel.toUpperCase()})`}
+                  </Text>
+                  <Text style={[styles.fieldDesc, { color: themeSub }]}>
+                    {parseFloat(gearMaxSpeed) === 0 || gearMaxSpeed === '0'
+                      ? t.gearUnlimitedSpeed
+                      : `${gearMaxSpeed} ${speedUnitLabel}`}
+                  </Text>
+                </View>
+                <View style={styles.stepperContainer}>
+                  <Pressable
+                    style={[styles.stepBtn, { borderColor: themeBorder }]}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      const curr = parseFloat(gearMaxSpeed) || 0;
+                      const next = Math.max(0, curr - 5);
+                      setGearMaxSpeed(next.toString());
+                    }}
+                  >
+                    <Text style={[styles.stepBtnText, { color: themeText }]}>-5</Text>
+                  </Pressable>
+                  <TextInput
+                    style={[
+                      styles.inputBox,
+                      {
+                        width: 76,
+                        color: themeText,
+                        borderColor: themeBorder,
+                        backgroundColor: themeBg,
+                      },
+                    ]}
+                    value={gearMaxSpeed}
+                    onChangeText={setGearMaxSpeed}
+                    keyboardType="numeric"
+                  />
+                  <Pressable
+                    style={[styles.stepBtn, { borderColor: themeBorder }]}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      const curr = parseFloat(gearMaxSpeed) || 0;
+                      const next = curr + 5;
+                      setGearMaxSpeed(next.toString());
+                    }}
+                  >
+                    <Text style={[styles.stepBtnText, { color: themeText }]}>+5</Text>
                   </Pressable>
                 </View>
               </View>
