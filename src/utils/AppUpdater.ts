@@ -42,8 +42,59 @@ export function compareVersions(v1: string, v2: string): number {
   return 0;
 }
 
+async function fetchRepoRelease(repo: string): Promise<UpdateInfo | null> {
+  try {
+    const response = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+      headers: {
+        Accept: 'application/vnd.github.v3+json',
+      },
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const data = await response.json();
+    const tagName: string = data.tag_name || '';
+    const cleanLatest = tagName.replace(/^v/, '').trim();
+
+    if (!cleanLatest) return null;
+
+    const isNewer = compareVersions(cleanLatest, CURRENT_APP_VERSION) > 0;
+
+    // Locate .apk asset if present
+    let apkUrl: string | null = null;
+    if (Array.isArray(data.assets)) {
+      const apkAsset = data.assets.find(
+        (a: any) =>
+          typeof a.name === 'string' &&
+          a.name.toLowerCase().endsWith('.apk') &&
+          typeof a.browser_download_url === 'string',
+      );
+      if (apkAsset) {
+        apkUrl = apkAsset.browser_download_url;
+      }
+    }
+
+    return {
+      isAvailable: isNewer,
+      currentVersion: CURRENT_APP_VERSION,
+      latestVersion: cleanLatest,
+      releaseName: data.name || `v${cleanLatest}`,
+      releaseNotes: data.body || '',
+      releaseUrl: data.html_url || `https://github.com/${repo}/releases/tag/${tagName}`,
+      apkDownloadUrl: apkUrl,
+      publishedAt: data.published_at || '',
+    };
+  } catch (err) {
+    console.warn(`[AppUpdater] Failed checking updates on ${repo}:`, err);
+    return null;
+  }
+}
+
 /**
  * Checks GitHub Releases API for the latest release in the public release repository.
+ * Queries all provider repositories in parallel asynchronously.
  */
 export async function checkForAppUpdates(): Promise<UpdateInfo> {
   const defaultInfo: UpdateInfo = {
@@ -59,56 +110,24 @@ export async function checkForAppUpdates(): Promise<UpdateInfo> {
 
   const reposToCheck = [RELEASE_REPO, FALLBACK_RELEASE_REPO];
 
-  for (const repo of reposToCheck) {
-    try {
-      const response = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
-        headers: {
-          Accept: 'application/vnd.github.v3+json',
-        },
-      });
+  // Request all release providers concurrently
+  const results = await Promise.allSettled(
+    reposToCheck.map((repo) => fetchRepoRelease(repo)),
+  );
 
-      if (!response.ok) {
-        continue;
+  let bestUpdate: UpdateInfo | null = null;
+  for (const r of results) {
+    if (r.status === 'fulfilled' && r.value) {
+      if (
+        !bestUpdate ||
+        compareVersions(r.value.latestVersion, bestUpdate.latestVersion) > 0
+      ) {
+        bestUpdate = r.value;
       }
-
-      const data = await response.json();
-      const tagName: string = data.tag_name || '';
-      const cleanLatest = tagName.replace(/^v/, '').trim();
-
-      if (!cleanLatest) continue;
-
-      const isNewer = compareVersions(cleanLatest, CURRENT_APP_VERSION) > 0;
-
-      // Locate .apk asset if present
-      let apkUrl: string | null = null;
-      if (Array.isArray(data.assets)) {
-        const apkAsset = data.assets.find(
-          (a: any) =>
-            typeof a.name === 'string' &&
-            a.name.toLowerCase().endsWith('.apk') &&
-            typeof a.browser_download_url === 'string',
-        );
-        if (apkAsset) {
-          apkUrl = apkAsset.browser_download_url;
-        }
-      }
-
-      return {
-        isAvailable: isNewer,
-        currentVersion: CURRENT_APP_VERSION,
-        latestVersion: cleanLatest,
-        releaseName: data.name || `v${cleanLatest}`,
-        releaseNotes: data.body || '',
-        releaseUrl: data.html_url || `https://github.com/${repo}/releases/tag/${tagName}`,
-        apkDownloadUrl: apkUrl,
-        publishedAt: data.published_at || '',
-      };
-    } catch (err) {
-      console.warn(`[AppUpdater] Failed checking updates on ${repo}:`, err);
     }
   }
 
-  return defaultInfo;
+  return bestUpdate || defaultInfo;
 }
 
 /**

@@ -3,6 +3,7 @@
 // On web/iOS, gracefully degrades to no-op stubs.
 
 import { Platform, NativeModules } from 'react-native';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 
 interface BitDriveNativeInterface {
   startBackgroundService(): void;
@@ -33,9 +34,17 @@ const noop: BitDriveNativeInterface = {
   },
 };
 
-const BitDriveNative: BitDriveNativeInterface = NativeModules.BitDriveNative || noop;
+let nativeModule: BitDriveNativeInterface | null = null;
+try {
+  nativeModule = requireOptionalNativeModule<BitDriveNativeInterface>('BitDriveNative');
+} catch {
+  // Graceful fallback for environments without Expo Modules (tests/web)
+}
 
-if (NativeModules.BitDriveNative) {
+const BitDriveNative: BitDriveNativeInterface =
+  nativeModule || NativeModules.BitDriveNative || noop;
+
+if (nativeModule || NativeModules.BitDriveNative) {
   console.log('[BitDriveNative] Native module loaded');
 } else {
   console.log('[BitDriveNative] Native module not available, using no-op');
