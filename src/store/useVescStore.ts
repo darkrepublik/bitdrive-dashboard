@@ -802,13 +802,38 @@ export const useVescStore = create<VescState>((set, get) => ({
     try {
       set({ isConfigLoading: true });
       const currentMc = get().mcConfigs[escId];
-      const success = await VescBLE.writeMcConf(escId, currents, currentMc?.rawBuffer);
+      const success = await VescBLE.writeMcConf(
+        escId,
+        currents,
+        currentMc?.rawBuffer,
+        currentMc ? { current_max: currentMc.current_max, current_min: currentMc.current_min } : undefined,
+      );
       if (success) {
-        const updated = await VescBLE.readMcConf(escId);
-        set((state) => ({
-          isConfigLoading: false,
-          mcConfigs: { ...state.mcConfigs, [escId]: updated },
-        }));
+        set((state) => {
+          const prev = state.mcConfigs[escId];
+          return {
+            isConfigLoading: false,
+            mcConfigs: {
+              ...state.mcConfigs,
+              [escId]: prev
+                ? {
+                    ...prev,
+                    current_max: currents.current_max ?? prev.current_max,
+                    current_min: currents.current_min ?? prev.current_min,
+                    in_current_max: currents.in_current_max ?? prev.in_current_max,
+                    in_current_min: currents.in_current_min ?? prev.in_current_min,
+                  }
+                : {
+                    signature: 0,
+                    current_max: currents.current_max ?? 65.0,
+                    current_min: currents.current_min ?? -55.0,
+                    in_current_max: currents.in_current_max ?? 50.0,
+                    in_current_min: currents.in_current_min ?? -30.0,
+                    rawBuffer: new Uint8Array(0),
+                  },
+            },
+          };
+        });
       } else {
         set({ isConfigLoading: false });
       }

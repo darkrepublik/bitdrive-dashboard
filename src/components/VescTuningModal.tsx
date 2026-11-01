@@ -202,8 +202,16 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
           in_current_max: bMax,
           in_current_min: bMin,
         });
-        const appOk = await setTractionControl(escId, tcEnabled);
-        if (!mcOk || !appOk) {
+        if (!mcOk) {
+          allOk = false;
+        }
+      }
+
+      // Only update Traction Control on Master ESC 0 if its state actually changed
+      const currentTc = appConfigs[0]?.tc_enabled;
+      if (currentTc !== undefined && tcEnabled !== currentTc) {
+        const appOk = await setTractionControl(0, tcEnabled);
+        if (!appOk) {
           allOk = false;
         }
       }
@@ -971,6 +979,25 @@ export const VescTuningModal: React.FC<VescTuningModalProps> = ({ visible, onClo
                 </Text>
               </View>
             )}
+
+            {/* RAM Temporary Safe Indicator Notice */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                marginTop: 2,
+                marginBottom: 8,
+                paddingHorizontal: 6,
+              }}
+            >
+              <MaterialCommunityIcons name="shield-check" size={14} color="#00E676" />
+              <Text style={{ fontSize: 11, color: themeSub, flex: 1 }}>
+                {lang === 'es'
+                  ? 'Ajustes aplicados temporalmente en RAM (seguro, sin re-escritura ni reseteo de Flash).'
+                  : 'Limits applied temporarily in RAM (safe, no Flash rewriting or reset risk).'}
+              </Text>
+            </View>
 
             {/* Action Buttons: Read & Apply */}
             <View style={styles.actionButtonsRow}>

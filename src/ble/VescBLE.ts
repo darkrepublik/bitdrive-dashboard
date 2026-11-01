@@ -568,8 +568,9 @@ class VescBLEManager {
   }
 
   /**
-   * Writes modified motor configuration (Motor Amps, Battery Amps) to ESC.
-   * If baseBuffer is omitted, it reads the current config first to preserve signature and other settings.
+   * Applies temporary motor configuration limits (Motor Amps, Battery Amps) to ESC in RAM.
+   * Uses COMM_SET_MCCONF_TEMP (store: false) to prevent flashing EEPROM and avoid resetting
+   * controller configuration to factory defaults.
    */
   public async writeMcConf(
     escId: number,
@@ -580,6 +581,7 @@ class VescBLEManager {
       in_current_min?: number;
     },
     baseBuffer?: Uint8Array,
+    baseMcConf?: { current_max: number; current_min: number },
   ): Promise<boolean> {
     if (this.isMockMode) {
       const existing = this.mockMcConfigs[escId] || {
@@ -595,7 +597,7 @@ class VescBLEManager {
       if (currents.in_current_max !== undefined) existing.in_current_max = currents.in_current_max;
       if (currents.in_current_min !== undefined) existing.in_current_min = currents.in_current_min;
       this.mockMcConfigs[escId] = existing;
-      console.log(`[MOCK BLE] Updated MCCONF for ESC ${escId}:`, currents);
+      console.log(`[MOCK BLE] Updated MCCONF (TEMP) for ESC ${escId}:`, currents);
       return true;
     }
 
@@ -603,25 +605,58 @@ class VescBLEManager {
       throw new Error('Not connected to VESC');
     }
 
-    let buffer = baseBuffer;
-    if (!buffer) {
-      const currentConfig = await this.readMcConf(escId);
-      buffer = currentConfig.rawBuffer;
+    // Determine base motor current limits to calculate scaling ratios
+    let baseMax = baseMcConf?.current_max;
+    let baseMin = baseMcConf?.current_min;
+
+    if (baseMax === undefined || baseMin === undefined) {
+      try {
+        const currentConfig = await this.readMcConf(escId);
+        baseMax = currentConfig.current_max;
+        baseMin = currentConfig.current_min;
+      } catch (e) {
+        console.warn(`[BLE] Could not read base MCCONF for ESC ${escId}, using safe defaults:`, e);
+        baseMax = 65.0;
+        baseMin = -55.0;
+      }
     }
 
-    const updatedBuffer = updateMcConfCurrents(buffer, currents);
+    // Calculate current scaling factor relative to base max
+    let currentMaxScale = 1.0;
+    if (currents.current_max !== undefined && baseMax > 0) {
+      currentMaxScale = Math.min(1.0, Math.max(0.05, currents.current_max / baseMax));
+    }
 
-    const packet =
-      escId === 0
-        ? buildSetMcConf(updatedBuffer)
-        : buildForwardCan(
-            escId,
-            new Uint8Array([COMM_PACKET_ID.COMM_SET_MCCONF, ...updatedBuffer]),
-          );
+    let currentMinScale = 1.0;
+    if (currents.current_min !== undefined && Math.abs(baseMin) > 0) {
+      currentMinScale = Math.min(1.0, Math.max(0.05, Math.abs(currents.current_min) / Math.abs(baseMin)));
+    }
 
-    await this.writeRaw(packet);
-    // Allow VESC flash storage a short moment to persist before next commands
-    await new Promise((r) => setTimeout(r, 80));
+    const packet = buildSetMcConfTemp({
+      store: false, // RAM only, strictly temporary!
+      forwardCan: false,
+      ack: false,
+      divideByControllers: false,
+      currentMinScale,
+      currentMaxScale,
+      inCurrentMin: currents.in_current_min,
+      inCurrentMax: currents.in_current_max,
+    });
+
+    if (escId === 0) {
+      await this.writeRaw(packet);
+    } else {
+      const isLong = packet[0] === 0x03;
+      const headerLen = isLong ? 3 : 2;
+      const innerData = packet.slice(headerLen, packet.length - 3);
+      const forwardPacket = buildForwardCan(escId, innerData);
+      await this.writeRaw(forwardPacket);
+    }
+
+    console.log(
+      `[BLE] Applied temporary MCCONF to ESC ${escId}: maxScale=${currentMaxScale.toFixed(2)}, minScale=${currentMinScale.toFixed(2)}, battMax=${currents.in_current_max ?? 'unchanged'}A, battMin=${currents.in_current_min ?? 'unchanged'}A`,
+    );
+
     return true;
   }
 

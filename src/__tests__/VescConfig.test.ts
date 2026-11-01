@@ -304,6 +304,23 @@ describe('VescConfig & Protocol Extensions', () => {
       expect(useVescStore.getState().tractionControlEnabled).toBe(!initialTc);
     });
 
+    it('applies temporary motor and battery current limits via applyMcConfig', async () => {
+      const success = await useVescStore.getState().applyMcConfig(0, {
+        current_max: 55.0,
+        current_min: -45.0,
+        in_current_max: 40.0,
+        in_current_min: -20.0,
+      });
+
+      expect(success).toBe(true);
+      const updated = useVescStore.getState().mcConfigs[0];
+      expect(updated).toBeDefined();
+      expect(updated?.current_max).toBeCloseTo(55.0, 1);
+      expect(updated?.current_min).toBeCloseTo(-45.0, 1);
+      expect(updated?.in_current_max).toBeCloseTo(40.0, 1);
+      expect(updated?.in_current_min).toBeCloseTo(-20.0, 1);
+    });
+
     it('synchronizes hardware parameters on connect', async () => {
       await expect(useVescStore.getState().syncHardwareOnConnect()).resolves.not.toThrow();
     });

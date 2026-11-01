@@ -4,7 +4,7 @@
 import { Linking } from 'react-native';
 import appConfig from '../../app.json';
 
-export const CURRENT_APP_VERSION = appConfig.expo.version || '1.0.28';
+export const CURRENT_APP_VERSION = appConfig.expo.version || '1.0.30';
 export const RELEASE_REPO = 'darkrepublik/BitDrive-Release';
 export const FALLBACK_RELEASE_REPO = 'darkrepublik/bitdrive-dashboard';
 

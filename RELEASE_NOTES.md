@@ -4,7 +4,27 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.29 (code 29) - [Current]
+## 📱 Version 1.0.30 (code 30) - [Current]
+**Release Date:** November 1, 2026  
+**Type:** Safe Temporary RAM Tuning (COMM_SET_MCCONF_TEMP) & Flash Reset Prevention
+
+### 🛠️ Changes Implemented:
+- **Protección contra Reseteo de Configuración VESC:**
+  - Se sustituyó el comando de escritura permanente en memoria Flash/EEPROM (`COMM_SET_MCCONF`, ID 13) por el comando seguro en memoria RAM (`COMM_SET_MCCONF_TEMP`, ID 48) con `store: false`.
+  - Evita que la controladora VESC intente validar firmas de firmware (`MCCONF_SIGNATURE`) o flashear sectores no volátiles, eliminando el riesgo de que la VESC active el fallback de fábrica (`confgenerator_set_defaults_mcconf`) y borre la calibración del motor.
+- **Cálculo Dinámico de Factores de Escala de Corriente:**
+  - Amperios máximos y de frenado se escalan proporcionalmente respecto a la configuración base de la controladora (`currentMaxScale`, `currentMinScale`).
+  - Límites de corriente de batería (máxima y regenerativa) se configuran directamente en amperios de forma segura en RAM.
+  - Soporte completo para ESC Maestro (0) y transmisión transparente a esclavos CAN vía `COMM_FORWARD_CAN`.
+- **Optimización de Traction Control en el Modal de Tuning:**
+  - Removidas las llamadas repetitivas y redundantes de escritura de Traction Control en cada controlador esclavo.
+  - La configuración de aplicación solo se actualiza en el Master ESC 0 cuando el usuario efectivamente conmuta el interruptor de TC.
+- **Indicador Visual en UI:**
+  - Incorporado distintivo visual de confirmación informando que los ajustes se aplican en RAM de forma segura sin re-escritura ni reseteo de Flash.
+
+---
+
+## 📱 Version 1.0.29 (code 29)
 **Release Date:** October 29, 2026  
 **Type:** Auto-Push Hardware Parameters on Connect, Unrestricted PRO Mode Fix & Traction Control BLE Queue Serialization
 
