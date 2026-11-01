@@ -15,12 +15,22 @@ interface BitDriveNativeInterface {
     tempFet: string,
     connected: boolean,
   ): void;
+  canRequestPackageInstalls(): boolean;
+  openInstallPermissionSettings(): void;
+  installApk(fileUri: string): Promise<string>;
 }
 
 const noop: BitDriveNativeInterface = {
   startBackgroundService() {},
   stopBackgroundService() {},
   updateWidgetData() {},
+  canRequestPackageInstalls() {
+    return true;
+  },
+  openInstallPermissionSettings() {},
+  async installApk() {
+    return 'NOOP';
+  },
 };
 
 const BitDriveNative: BitDriveNativeInterface = NativeModules.BitDriveNative || noop;

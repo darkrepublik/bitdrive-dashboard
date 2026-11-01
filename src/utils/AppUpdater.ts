@@ -1,10 +1,12 @@
 // AppUpdater.ts
 // Handles checking for remote releases from the public GitHub repository and prompting update.
 
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
+import * as FileSystem from 'expo-file-system';
+import BitDriveNative from '../native/BitDriveNative';
 import appConfig from '../../app.json';
 
-export const CURRENT_APP_VERSION = appConfig.expo.version || '1.0.30';
+export const CURRENT_APP_VERSION = appConfig.expo.version || '1.0.31';
 export const RELEASE_REPO = 'darkrepublik/BitDrive-Release';
 export const FALLBACK_RELEASE_REPO = 'darkrepublik/bitdrive-dashboard';
 
@@ -110,18 +112,76 @@ export async function checkForAppUpdates(): Promise<UpdateInfo> {
 }
 
 /**
- * Opens browser or downloader for the APK release asset.
+ * Direct in-app APK downloader and installer.
+ * Downloads the APK into local cache with progress updates and then launches
+ * the native Android package installer without opening an external browser.
  */
-export async function downloadAndInstallUpdate(updateInfo: UpdateInfo): Promise<boolean> {
-  const url = updateInfo.apkDownloadUrl || updateInfo.releaseUrl;
+export async function downloadAndInstallApk(
+  apkUrl: string,
+  onProgress?: (percent: number, writtenBytes: number, totalBytes: number) => void,
+): Promise<{ success: boolean; status: string; localUri?: string }> {
+  if (Platform.OS !== 'android') {
+    // Non-android platform fallback
+    await Linking.openURL(apkUrl);
+    return { success: true, status: 'BROWSER_OPENED' };
+  }
+
   try {
-    const supported = await Linking.canOpenURL(url);
-    if (supported) {
-      await Linking.openURL(url);
-      return true;
+    const targetPath = `${FileSystem.cacheDirectory}BitDrive-Update.apk`;
+
+    // Ensure clean state before starting download
+    const info = await FileSystem.getInfoAsync(targetPath);
+    if (info.exists) {
+      await FileSystem.deleteAsync(targetPath, { idempotent: true });
     }
-    // Fallback direct open
-    await Linking.openURL(updateInfo.releaseUrl);
+
+    const downloadResumable = FileSystem.createDownloadResumable(
+      apkUrl,
+      targetPath,
+      {},
+      (downloadProgress) => {
+        const total = downloadProgress.totalBytesExpectedToWrite;
+        const written = downloadProgress.totalBytesWritten;
+        const pct = total > 0 ? Math.min(100, Math.round((written / total) * 100)) : 0;
+        onProgress?.(pct, written, total);
+      },
+    );
+
+    const result = await downloadResumable.downloadAsync();
+    if (!result?.uri) {
+      throw new Error('Download failed: No file URI was returned');
+    }
+
+    // Launch native package installer
+    const status = await BitDriveNative.installApk(result.uri);
+    return { success: true, status, localUri: result.uri };
+  } catch (err: any) {
+    console.error('[AppUpdater] Direct download & install failed:', err);
+    // If direct install fails, fallback to opening download URL in browser
+    try {
+      await Linking.openURL(apkUrl);
+    } catch {}
+    return { success: false, status: err?.message || 'FAILED' };
+  }
+}
+
+/**
+ * Downloads and installs update. If on Android with APK URL, downloads in-app and launches installer.
+ * Otherwise falls back to opening browser release page.
+ */
+export async function downloadAndInstallUpdate(
+  updateInfo: UpdateInfo,
+  onProgress?: (percent: number, writtenBytes: number, totalBytes: number) => void,
+): Promise<boolean> {
+  const apkUrl = updateInfo.apkDownloadUrl;
+  if (apkUrl && Platform.OS === 'android') {
+    const res = await downloadAndInstallApk(apkUrl, onProgress);
+    return res.success;
+  }
+
+  const fallbackUrl = updateInfo.apkDownloadUrl || updateInfo.releaseUrl;
+  try {
+    await Linking.openURL(fallbackUrl);
     return true;
   } catch (err) {
     console.error('[AppUpdater] Failed to open download URL:', err);

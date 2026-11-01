@@ -1,13 +1,23 @@
 // UpdateModal.tsx
 // Modal dialog prompting user to update the app when a newer version is published on GitHub.
 
-import React from 'react';
-import { Modal, View, Text, StyleSheet, Pressable, ScrollView, Platform } from 'react-native';
+import React, { useState } from 'react';
+import {
+  Modal,
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  ScrollView,
+  Platform,
+  ActivityIndicator,
+} from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useVescStore } from '../store/useVescStore';
 import { TRANSLATIONS } from '../utils/translations';
-import { UpdateInfo, downloadAndInstallUpdate } from '../utils/AppUpdater';
+import { UpdateInfo, downloadAndInstallApk, downloadAndInstallUpdate } from '../utils/AppUpdater';
+import BitDriveNative from '../native/BitDriveNative';
 
 interface UpdateModalProps {
   visible: boolean;
@@ -22,6 +32,14 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ visible, updateInfo, o
   const isLight = settings.theme === 'light';
   const isAmoled = settings.amoled_mode ?? false;
 
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState(0); // 0..100
+  const [writtenMb, setWrittenMb] = useState('0');
+  const [totalMb, setTotalMb] = useState('0');
+  const [downloadStatusText, setDownloadStatusText] = useState<string | null>(null);
+  const [downloadedUri, setDownloadedUri] = useState<string | null>(null);
+  const [permissionNeeded, setPermissionNeeded] = useState(false);
+
   if (!updateInfo || !visible) return null;
 
   const themeBg = isAmoled ? '#000000' : isLight ? '#FFFFFF' : '#0E0E18';
@@ -30,9 +48,67 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ visible, updateInfo, o
   const themeText = isLight ? '#111122' : '#FFFFFF';
   const themeSub = isLight ? '#666677' : '#8888AA';
 
+  const handleDismiss = () => {
+    if (!isDownloading) {
+      setIsDownloading(false);
+      setDownloadProgress(0);
+      setPermissionNeeded(false);
+      setDownloadStatusText(null);
+      setDownloadedUri(null);
+      onDismiss();
+    }
+  };
+
   const handleDownload = async () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    await downloadAndInstallUpdate(updateInfo);
+    // If APK is already downloaded, launch installer directly
+    if (downloadedUri) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      setDownloadStatusText(t.installingUpdate);
+      const res = await BitDriveNative.installApk(downloadedUri);
+      if (res === 'PERMISSION_REQUIRED') {
+        setPermissionNeeded(true);
+      }
+      return;
+    }
+
+    try {
+      setIsDownloading(true);
+      setDownloadProgress(0);
+      setPermissionNeeded(false);
+      setDownloadStatusText(t.downloadingUpdate);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+      const apkUrl = updateInfo.apkDownloadUrl;
+      if (apkUrl && Platform.OS === 'android') {
+        const res = await downloadAndInstallApk(apkUrl, (pct, written, total) => {
+          setDownloadProgress(pct);
+          setWrittenMb((written / (1024 * 1024)).toFixed(1));
+          setTotalMb((total / (1024 * 1024)).toFixed(1));
+        });
+
+        if (res.localUri) {
+          setDownloadedUri(res.localUri);
+        }
+
+        if (res.status === 'PERMISSION_REQUIRED') {
+          setPermissionNeeded(true);
+          setDownloadStatusText(null);
+          setIsDownloading(false);
+        } else if (res.status === 'INSTALL_LAUNCHED') {
+          setDownloadStatusText(t.installingUpdate);
+        } else {
+          setIsDownloading(false);
+        }
+      } else {
+        // Fallback for non-Android
+        await downloadAndInstallUpdate(updateInfo);
+        setIsDownloading(false);
+      }
+    } catch (e) {
+      console.error('[UpdateModal] Download failed:', e);
+      setIsDownloading(false);
+      setDownloadStatusText(null);
+    }
   };
 
   return (
@@ -96,26 +172,93 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ visible, updateInfo, o
             </View>
           )}
 
+          {/* Download Progress Bar */}
+          {isDownloading && (
+            <View style={styles.progressContainer}>
+              <View style={styles.progressLabelRow}>
+                <Text style={[styles.progressStatusText, { color: themeText }]}>
+                  {downloadStatusText || t.downloadingUpdate}
+                </Text>
+                <Text style={[styles.progressPctText, { color: '#00E676' }]}>
+                  {`${downloadProgress}%`}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.progressBarBg,
+                  { backgroundColor: themeCardBg, borderColor: themeBorder },
+                ]}
+              >
+                <View style={[styles.progressBarFill, { width: `${downloadProgress}%` }]} />
+              </View>
+              {totalMb !== '0' && (
+                <Text style={[styles.progressBytesText, { color: themeSub }]}>
+                  {`${writtenMb} MB / ${totalMb} MB`}
+                </Text>
+              )}
+            </View>
+          )}
+
+          {/* Unknown Apps Permission Prompt */}
+          {permissionNeeded && (
+            <View style={styles.permissionBox}>
+              <MaterialCommunityIcons name="shield-alert-outline" size={18} color="#FFB300" />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.permissionText}>{t.installPermissionRequired}</Text>
+                <Pressable
+                  style={styles.openSettingsBtn}
+                  onPress={() => BitDriveNative.openInstallPermissionSettings()}
+                >
+                  <Text style={styles.openSettingsText}>
+                    {lang === 'es' ? 'ABRIR AJUSTES DE PERMISOS' : 'OPEN PERMISSION SETTINGS'}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
+
           {/* Action Buttons */}
           <View style={styles.buttonsCol}>
             <Pressable
-              style={({ pressed }) => [styles.downloadBtn, pressed && styles.btnPressed]}
+              style={({ pressed }) => [
+                styles.downloadBtn,
+                isDownloading && downloadProgress < 100 && styles.btnDisabled,
+                downloadedUri && { backgroundColor: '#00E676' },
+                pressed && styles.btnPressed,
+              ]}
+              disabled={isDownloading && downloadProgress < 100}
               onPress={handleDownload}
             >
-              <MaterialCommunityIcons name="download" size={18} color="#FFFFFF" />
-              <Text style={styles.downloadBtnText}>
-                {t.downloadUpdate || 'DOWNLOAD UPDATE (.APK)'}
+              {isDownloading && downloadProgress < 100 ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <MaterialCommunityIcons
+                  name={downloadedUri ? 'cellphone-arrow-down' : 'download'}
+                  size={18}
+                  color={downloadedUri ? '#000000' : '#FFFFFF'}
+                />
+              )}
+              <Text
+                style={[styles.downloadBtnText, downloadedUri && { color: '#000000' }]}
+              >
+                {downloadedUri
+                  ? t.retryInstall
+                  : isDownloading
+                    ? `${t.downloadingUpdate} (${downloadProgress}%)`
+                    : t.downloadUpdate}
               </Text>
             </Pressable>
 
-            <Pressable
-              style={({ pressed }) => [styles.dismissBtn, pressed && styles.btnPressed]}
-              onPress={onDismiss}
-            >
-              <Text style={[styles.dismissBtnText, { color: themeSub }]}>
-                {t.remindLater || 'Remind Me Later'}
-              </Text>
-            </Pressable>
+            {!isDownloading && (
+              <Pressable
+                style={({ pressed }) => [styles.dismissBtn, pressed && styles.btnPressed]}
+                onPress={handleDismiss}
+              >
+                <Text style={[styles.dismissBtnText, { color: themeSub }]}>
+                  {t.remindLater || 'Remind Me Later'}
+                </Text>
+              </Pressable>
+            )}
           </View>
         </View>
       </View>
@@ -256,5 +399,78 @@ const styles = StyleSheet.create({
   btnPressed: {
     opacity: 0.8,
     transform: [{ scale: 0.98 }],
+  },
+  btnDisabled: {
+    opacity: 0.65,
+  },
+  progressContainer: {
+    width: '100%',
+    marginBottom: 16,
+  },
+  progressLabelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  progressStatusText: {
+    fontFamily: 'Inter',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  progressPctText: {
+    fontFamily: 'JetBrains Mono',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  progressBarBg: {
+    width: '100%',
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  progressBarFill: {
+    height: '100%',
+    backgroundColor: '#00E676',
+    borderRadius: 4,
+  },
+  progressBytesText: {
+    fontFamily: 'JetBrains Mono',
+    fontSize: 10,
+    marginTop: 4,
+    textAlign: 'right',
+  },
+  permissionBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    width: '100%',
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: '#FFB30018',
+    borderColor: '#FFB30044',
+    borderWidth: 1,
+    marginBottom: 16,
+  },
+  permissionText: {
+    fontFamily: 'Inter',
+    fontSize: 11,
+    color: '#FFB300',
+    lineHeight: 15,
+  },
+  openSettingsBtn: {
+    marginTop: 6,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    backgroundColor: '#FFB300',
+    alignSelf: 'flex-start',
+  },
+  openSettingsText: {
+    fontFamily: 'Inter',
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#000000',
   },
 });

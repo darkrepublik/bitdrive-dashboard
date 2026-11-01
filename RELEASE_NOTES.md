@@ -4,7 +4,23 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.30 (code 30) - [Current]
+## 📱 Version 1.0.31 (code 31) - [Current]
+**Release Date:** November 1, 2026  
+**Type:** In-App Seamless APK Download & Native Package Installer
+
+### 🛠️ Changes Implemented:
+- **Descarga e Instalación Totalmente Integrada en la App (In-App Update):**
+  - Ya no es necesario abrir el navegador externo (Chrome/Safari) para descargar e instalar el archivo APK de actualización.
+  - La aplicación descarga directamente el APK mediante `expo-file-system` (`createDownloadResumable`) almacenándolo en la caché segura de la aplicación (`BitDrive-Update.apk`).
+- **Instalador Nativo de Paquetes Android:**
+  - Implementación nativa en `BitDriveNativeModule.kt` (`installApk`) utilizando `FileProvider` (`com.bitdrive.dashboard.FileSystemFileProvider`) e intent `ACTION_VIEW` con MIME `application/vnd.android.package-archive` y flags `FLAG_GRANT_READ_URI_PERMISSION`.
+  - Soporte para permisos de orígenes desconocidos (`REQUEST_INSTALL_PACKAGES` y `canRequestPackageInstalls()`), guiando al usuario directamente a la pantalla de ajustes de Android si se requiere autorización previa.
+- **Interfaz de Usuario con Barra de Progreso en Vivo:**
+  - `UpdateModal.tsx` ahora muestra el porcentaje en tiempo real, megabytes descargados vs totales (`writtenMb / totalMb`), estado de descarga/instalación y botón de reintento en caso de permisos pendientes.
+
+---
+
+## 📱 Version 1.0.30 (code 30)
 **Release Date:** November 1, 2026  
 **Type:** Safe Temporary RAM Tuning (COMM_SET_MCCONF_TEMP) & Flash Reset Prevention
 
