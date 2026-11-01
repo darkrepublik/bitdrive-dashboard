@@ -4,7 +4,17 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.31 (code 31) - [Current]
+## 📱 Version 1.0.32 (code 32) - [Current]
+**Release Date:** November 1, 2026  
+**Type:** OTA In-App Update Verification Release
+
+### 🛠️ Changes Implemented:
+- **Verificación de Actualización en la App (In-App OTA Test):**
+  - Versión bump generada para validar el flujo completo de detección, descarga directa en caché mediante `expo-file-system` y lanzamiento del instalador nativo de Android sin intermediación del navegador web.
+
+---
+
+## 📱 Version 1.0.31 (code 31)
 **Release Date:** November 1, 2026  
 **Type:** In-App Seamless APK Download & Native Package Installer
 
