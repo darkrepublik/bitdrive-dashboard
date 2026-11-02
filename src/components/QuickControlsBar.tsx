@@ -12,8 +12,12 @@ import { GearLimitsModal } from './GearLimitsModal';
 
 export const QuickControlsBar: React.FC = () => {
   const settings = useVescStore((state) => state.settings);
+  const activeEscId = useVescStore((state) => state.activeEscId);
+  const appConfigs = useVescStore((state) => state.appConfigs);
+  const tractionControlEnabled = useVescStore((state) => state.tractionControlEnabled);
   const driveMode = useVescStore((state) => state.driveMode);
   const setDriveMode = useVescStore((state) => state.setDriveMode);
+  const toggleTractionControl = useVescStore((state) => state.toggleTractionControl);
 
   const [gearModalVisible, setGearModalVisible] = useState(false);
 
@@ -21,6 +25,9 @@ export const QuickControlsBar: React.FC = () => {
   const t = TRANSLATIONS[lang];
   const isLight = settings.theme === 'light';
   const isAmoled = settings.amoled_mode ?? false;
+
+  const activeApp = appConfigs[activeEscId] || appConfigs[0];
+  const tcEnabled = activeApp !== undefined ? activeApp.tc_enabled : tractionControlEnabled;
 
   // Theming colors
   const barBg = isAmoled ? '#000000' : isLight ? '#F5F5FA' : '#0D0D16';
@@ -86,6 +93,36 @@ export const QuickControlsBar: React.FC = () => {
         {/* Separator line */}
         <View style={[styles.separator, { backgroundColor: barBorder }]} />
 
+        {/* Traction Control Toggle Button */}
+        <Pressable
+          style={({ pressed }) => [
+            styles.tcButton,
+            {
+              backgroundColor: tcEnabled ? '#00E676' : btnBg,
+              borderColor: tcEnabled ? '#00E676' : btnBorder,
+            },
+            pressed && styles.buttonPressed,
+          ]}
+          onPress={() => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            toggleTractionControl('all');
+          }}
+        >
+          <MaterialCommunityIcons
+            name="shield-car"
+            size={15}
+            color={tcEnabled ? '#000000' : isLight ? '#777788' : '#777799'}
+          />
+          <Text
+            style={[
+              styles.tcButtonText,
+              { color: tcEnabled ? '#000000' : isLight ? '#333344' : '#8888AA' },
+            ]}
+          >
+            {tcEnabled ? t.tcOn : t.tcOff}
+          </Text>
+        </Pressable>
+
         {/* Gear Limits Configuration Button */}
         <Pressable
           style={({ pressed }) => [
@@ -101,7 +138,7 @@ export const QuickControlsBar: React.FC = () => {
             setGearModalVisible(true);
           }}
         >
-          <MaterialCommunityIcons name="tune-variant" size={16} color="#00E676" />
+          <MaterialCommunityIcons name="tune-variant" size={15} color="#00E676" />
           <Text style={[styles.gearConfigButtonText, { color: '#00E676' }]}>
             {lang === 'es' ? 'LÍMITES' : 'LIMITS'}
           </Text>
@@ -159,16 +196,33 @@ const styles = StyleSheet.create({
     width: 1,
     height: 24,
   },
+  tcButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    flex: 1.1,
+  },
+  tcButtonText: {
+    fontFamily: 'Inter',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
   gearConfigButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
+    gap: 4,
+    paddingHorizontal: 8,
     paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,
-    flex: 1.2,
+    flex: 1.1,
   },
   gearConfigButtonText: {
     fontFamily: 'Inter',

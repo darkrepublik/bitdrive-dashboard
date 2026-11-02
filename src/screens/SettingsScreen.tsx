@@ -1477,7 +1477,7 @@ export const SettingsScreen = () => {
               <View style={styles.labelCol}>
                 <Text style={[styles.settingLabel, { color: themeText }]}>{t.gearSettings}</Text>
                 <Text style={[styles.settingDesc, { color: themeDescColor }]}>
-                  {lang === 'es'
+                  {language === 'es'
                     ? 'Ajustar porcentajes de potencia, freno y velocidad para los Modos 1, 2 y 3 (100% en RAM).'
                     : 'Adjust power, brake and speed percentages for Modes 1, 2 and 3 (100% in RAM).'}
                 </Text>
@@ -1491,7 +1491,7 @@ export const SettingsScreen = () => {
               >
                 <MaterialCommunityIcons name="tune-variant" size={16} color="#000000" />
                 <Text style={[styles.vescTuneBtnText, { color: '#000000' }]}>
-                  {lang === 'es' ? 'CONFIGURAR' : 'CONFIGURE'}
+                  {language === 'es' ? 'CONFIGURAR' : 'CONFIGURE'}
                 </Text>
               </Pressable>
             </View>

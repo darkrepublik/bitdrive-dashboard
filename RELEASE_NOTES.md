@@ -4,7 +4,22 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.33 (code 33) - [Current]
+## 📱 Version 1.0.34 (code 34) - [Current]
+**Release Date:** November 2, 2026  
+**Type:** Settings Fix & Traction Control Restoration
+
+### 🛠️ Changes Implemented:
+- **Corrección de Crash en Pantalla de Ajustes (Settings):**
+  - Se solucionó la excepción `Property 'lang' doesn't exist` en `SettingsScreen.tsx` que impedía entrar a la pantalla de configuración. La propiedad de idioma se referencia correctamente (`language`).
+- **Restauración del Botón de Control de Tracción (TC):**
+  - Se restituyó el botón de activación/desactivación rápida de Control de Tracción (`TC ON` / `TC OFF`) en la barra de controles rápidos (`QuickControlsBar`), permitiendo alternar el control de tracción fácilmente desde el Dashboard.
+  - Se reincorporó la lectura segura de estado de TC de la controladora Master ESC 0 al conectar por Bluetooth para reflejar el estado real en tiempo real.
+- **Armonización de Controles Rápidos del Dashboard:**
+  - La barra inferior ahora alberga armónicamente los 3 Modos de Conducción (1 ECO, 2 STD, 3 PRO con toggle off), el botón de Tracción (`TC`) y el botón de configuración de `LÍMITES`.
+
+---
+
+## 📱 Version 1.0.33 (code 33)
 **Release Date:** November 2, 2026  
 **Type:** Safe Temporary Gear Mode Limiting & VESC Tuning Removal
 

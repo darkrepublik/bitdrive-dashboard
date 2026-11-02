@@ -945,6 +945,18 @@ export const useVescStore = create<VescState>((set, get) => ({
         });
         console.log(`[STORE] Hardware gear mode ${currentMode} parameters established in RAM`);
       }
+
+      // Pre-fetch Master ESC 0 App Configuration (TC) so UI accurately reflects hardware TC
+      try {
+        const appCfg = await VescBLE.readAppConf(0);
+        set((s) => ({
+          appConfigs: { ...s.appConfigs, [0]: appCfg },
+          tractionControlEnabled: appCfg.tc_enabled,
+        }));
+        console.log('[STORE] Pre-fetched APPCONF for ESC 0, TC is:', appCfg.tc_enabled);
+      } catch (appErr) {
+        console.warn('[STORE] Could not pre-fetch APPCONF on connect:', appErr);
+      }
     } catch (err) {
       console.warn('[STORE] syncHardwareOnConnect error:', err);
     }
