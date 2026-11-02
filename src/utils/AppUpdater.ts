@@ -6,7 +6,7 @@ import * as FileSystem from 'expo-file-system';
 import BitDriveNative from '../native/BitDriveNative';
 import appConfig from '../../app.json';
 
-export const CURRENT_APP_VERSION = appConfig.expo.version || '1.0.32';
+export const CURRENT_APP_VERSION = appConfig.expo.version || '1.0.33';
 export const RELEASE_REPO = 'darkrepublik/BitDrive-Release';
 export const FALLBACK_RELEASE_REPO = 'darkrepublik/bitdrive-dashboard';
 

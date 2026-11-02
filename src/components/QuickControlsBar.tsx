@@ -1,5 +1,6 @@
 // QuickControlsBar.tsx
-// Home Dashboard toolbar for quick drive mode changes (1, 2, 3), traction control toggle, and VESC tuning.
+// Home Dashboard toolbar for quick drive mode changes (1, 2, 3, or Off) and Gear Limits configuration.
+// Strictly operates in temporary RAM (COMM_SET_MCCONF_TEMP, store: false) to protect VESC firmware from resets.
 
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
@@ -7,26 +8,19 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useVescStore } from '../store/useVescStore';
 import { TRANSLATIONS } from '../utils/translations';
-import { VescTuningModal } from './VescTuningModal';
+import { GearLimitsModal } from './GearLimitsModal';
 
 export const QuickControlsBar: React.FC = () => {
   const settings = useVescStore((state) => state.settings);
-  const activeEscId = useVescStore((state) => state.activeEscId);
-  const appConfigs = useVescStore((state) => state.appConfigs);
-  const tractionControlEnabled = useVescStore((state) => state.tractionControlEnabled);
-  const driveMode = useVescStore((state) => state.driveMode || 3);
+  const driveMode = useVescStore((state) => state.driveMode);
   const setDriveMode = useVescStore((state) => state.setDriveMode);
-  const toggleTractionControl = useVescStore((state) => state.toggleTractionControl);
 
-  const [tuningModalVisible, setTuningModalVisible] = useState(false);
+  const [gearModalVisible, setGearModalVisible] = useState(false);
 
   const lang = settings.language || 'en';
   const t = TRANSLATIONS[lang];
   const isLight = settings.theme === 'light';
   const isAmoled = settings.amoled_mode ?? false;
-
-  const activeApp = appConfigs[activeEscId] || appConfigs[0];
-  const tcEnabled = activeApp !== undefined ? activeApp.tc_enabled : tractionControlEnabled;
 
   // Theming colors
   const barBg = isAmoled ? '#000000' : isLight ? '#F5F5FA' : '#0D0D16';
@@ -35,15 +29,15 @@ export const QuickControlsBar: React.FC = () => {
   const btnBorder = isLight ? '#DCDCE6' : '#222238';
 
   const modes: Array<{ id: 1 | 2 | 3; label: string; color: string }> = [
-    { id: 1, label: t.mode1, color: '#00D2FF' }, // 1 ECO
-    { id: 2, label: t.mode2, color: '#FFB300' }, // 2 STD
-    { id: 3, label: t.mode3, color: '#FF3D5A' }, // 3 PRO
+    { id: 1, label: t.mode1, color: '#00E676' }, // 1 ECO
+    { id: 2, label: t.mode2, color: '#00D2FF' }, // 2 STD
+    { id: 3, label: t.mode3, color: '#FF5252' }, // 3 PRO
   ];
 
   return (
     <>
       <View style={[styles.container, { backgroundColor: barBg, borderColor: barBorder }]}>
-        {/* Drive Modes 1, 2, 3 */}
+        {/* Drive Modes 1, 2, 3 (Tapping active mode toggles it Off to 0) */}
         <View style={styles.modesContainer}>
           {modes.map((m) => {
             const isActive = driveMode === m.id;
@@ -60,7 +54,12 @@ export const QuickControlsBar: React.FC = () => {
                 ]}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-                  setDriveMode(m.id, 'all');
+                  if (driveMode === m.id) {
+                    // Turn off mode -> 0 (no temporary limits applied)
+                    setDriveMode(0, 'all');
+                  } else {
+                    setDriveMode(m.id, 'all');
+                  }
                 }}
               >
                 <Text
@@ -87,40 +86,10 @@ export const QuickControlsBar: React.FC = () => {
         {/* Separator line */}
         <View style={[styles.separator, { backgroundColor: barBorder }]} />
 
-        {/* Traction Control Toggle Button */}
+        {/* Gear Limits Configuration Button */}
         <Pressable
           style={({ pressed }) => [
-            styles.tcButton,
-            {
-              backgroundColor: tcEnabled ? '#00E676' : btnBg,
-              borderColor: tcEnabled ? '#00E676' : btnBorder,
-            },
-            pressed && styles.buttonPressed,
-          ]}
-          onPress={() => {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            toggleTractionControl('all');
-          }}
-        >
-          <MaterialCommunityIcons
-            name="shield-car"
-            size={16}
-            color={tcEnabled ? '#000000' : isLight ? '#777788' : '#777799'}
-          />
-          <Text
-            style={[
-              styles.tcButtonText,
-              { color: tcEnabled ? '#000000' : isLight ? '#333344' : '#8888AA' },
-            ]}
-          >
-            {tcEnabled ? t.tcOn : t.tcOff}
-          </Text>
-        </Pressable>
-
-        {/* VESC Tuning & Current Limits Modal Button */}
-        <Pressable
-          style={({ pressed }) => [
-            styles.tuningButton,
+            styles.gearConfigButton,
             {
               backgroundColor: btnBg,
               borderColor: btnBorder,
@@ -129,16 +98,18 @@ export const QuickControlsBar: React.FC = () => {
           ]}
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            setTuningModalVisible(true);
+            setGearModalVisible(true);
           }}
         >
-          <MaterialCommunityIcons name="lightning-bolt" size={16} color="#6C63FF" />
-          <Text style={[styles.tuningButtonText, { color: '#6C63FF' }]}>{t.vescTuning}</Text>
+          <MaterialCommunityIcons name="tune-variant" size={16} color="#00E676" />
+          <Text style={[styles.gearConfigButtonText, { color: '#00E676' }]}>
+            {lang === 'es' ? 'LÍMITES' : 'LIMITS'}
+          </Text>
         </Pressable>
       </View>
 
-      {/* VESC Full Tuning & Current Limits Modal */}
-      <VescTuningModal visible={tuningModalVisible} onClose={() => setTuningModalVisible(false)} />
+      {/* Gear Limits Configuration Modal */}
+      <GearLimitsModal visible={gearModalVisible} onClose={() => setGearModalVisible(false)} />
     </>
   );
 };
@@ -168,7 +139,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 5,
     paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,
@@ -188,35 +159,18 @@ const styles = StyleSheet.create({
     width: 1,
     height: 24,
   },
-  tcButton: {
+  gearConfigButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,
-    flex: 2,
+    flex: 1.2,
   },
-  tcButtonText: {
-    fontFamily: 'Inter',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  tuningButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    flex: 2,
-  },
-  tuningButtonText: {
+  gearConfigButtonText: {
     fontFamily: 'Inter',
     fontSize: 10,
     fontWeight: '800',

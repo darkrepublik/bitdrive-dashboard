@@ -28,7 +28,7 @@ import {
   normalizeDashboardIndicators,
 } from '../utils/constants';
 import appJson from '../../app.json';
-import { VescTuningModal } from '../components/VescTuningModal';
+import { GearLimitsModal } from '../components/GearLimitsModal';
 import { checkForAppUpdates, UpdateInfo } from '../utils/AppUpdater';
 import { UpdateModal } from '../components/UpdateModal';
 
@@ -72,7 +72,7 @@ export const SettingsScreen = () => {
   const [autoConnectLastDevice, setAutoConnectLastDevice] = useState(
     settings.auto_connect_last_device ?? false,
   );
-  const [vescTuningVisible, setVescTuningVisible] = useState(false);
+  const [gearLimitsVisible, setGearLimitsVisible] = useState(false);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [updateModalVisible, setUpdateModalVisible] = useState(false);
@@ -1464,10 +1464,10 @@ export const SettingsScreen = () => {
             </View>
           </View>
 
-          {/* Section 4: VESC Controller Tuning & Limits */}
+          {/* Section 4: Gear Limits & Drive Modes */}
           <View style={styles.sectionHeaderContainer}>
-            <MaterialCommunityIcons name="lightning-bolt" size={16} color="#6C63FF" />
-            <Text style={[styles.sectionTitle, { color: themeSubText }]}>{t.vescTuning}</Text>
+            <MaterialCommunityIcons name="car-shift-pattern" size={16} color="#00E676" />
+            <Text style={[styles.sectionTitle, { color: themeSubText }]}>{t.gearSettings}</Text>
           </View>
 
           <View
@@ -1475,20 +1475,24 @@ export const SettingsScreen = () => {
           >
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>
-                <Text style={[styles.settingLabel, { color: themeText }]}>{t.vescTuning}</Text>
+                <Text style={[styles.settingLabel, { color: themeText }]}>{t.gearSettings}</Text>
                 <Text style={[styles.settingDesc, { color: themeDescColor }]}>
-                  {t.vescTuningDesc}
+                  {lang === 'es'
+                    ? 'Ajustar porcentajes de potencia, freno y velocidad para los Modos 1, 2 y 3 (100% en RAM).'
+                    : 'Adjust power, brake and speed percentages for Modes 1, 2 and 3 (100% in RAM).'}
                 </Text>
               </View>
               <Pressable
-                style={[styles.vescTuneBtn, { backgroundColor: '#6C63FF' }]}
+                style={[styles.vescTuneBtn, { backgroundColor: '#00E676' }]}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  setVescTuningVisible(true);
+                  setGearLimitsVisible(true);
                 }}
               >
-                <MaterialCommunityIcons name="tune" size={16} color="#FFFFFF" />
-                <Text style={styles.vescTuneBtnText}>{t.vescTuning}</Text>
+                <MaterialCommunityIcons name="tune-variant" size={16} color="#000000" />
+                <Text style={[styles.vescTuneBtnText, { color: '#000000' }]}>
+                  {lang === 'es' ? 'CONFIGURAR' : 'CONFIGURE'}
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -1574,7 +1578,7 @@ export const SettingsScreen = () => {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <VescTuningModal visible={vescTuningVisible} onClose={() => setVescTuningVisible(false)} />
+      <GearLimitsModal visible={gearLimitsVisible} onClose={() => setGearLimitsVisible(false)} />
       <UpdateModal
         visible={updateModalVisible}
         updateInfo={updateInfo}

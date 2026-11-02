@@ -286,6 +286,12 @@ describe('VescConfig & Protocol Extensions', () => {
       expect(useVescStore.getState().driveModeProfiles[3].max_speed).toBe(65);
     });
 
+    it('supports toggling off drive mode to 0 (unrestricted in RAM)', async () => {
+      const success = await useVescStore.getState().setDriveMode(0, 'all');
+      expect(success).toBe(true);
+      expect(useVescStore.getState().driveMode).toBe(0);
+    });
+
     it('allows adding and removing custom CAN slave IDs', async () => {
       await useVescStore.getState().addConfiguredEscId(48);
       expect(useVescStore.getState().polledEscIds).toContain(48);

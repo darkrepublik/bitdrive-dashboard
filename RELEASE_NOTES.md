@@ -4,7 +4,25 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.32 (code 32) - [Current]
+## 📱 Version 1.0.33 (code 33) - [Current]
+**Release Date:** November 2, 2026  
+**Type:** Safe Temporary Gear Mode Limiting & VESC Tuning Removal
+
+### 🛠️ Changes Implemented:
+- **Eliminación Total de la Sección VESC Tuning:**
+  - Se eliminó completamente el modal y las peticiones de lectura/escritura profunda de configuración motor y app (`COMM_GET_MCCONF`, `COMM_GET_APPCONF`, `COMM_SET_APPCONF`), eliminando de raíz cualquier riesgo de reprogramación o reseteo de la memoria Flash/EEPROM de la VESC.
+- **Modos de Marcha (Gears 1, 2, 3) 100% Temporales en RAM:**
+  - Se preservó únicamente el sistema de Gears que limita en base a porcentaje de corriente (aceleración y freno) y velocidad máxima (ERPM).
+  - Los límites se envían estrictamente mediante `COMM_SET_MCCONF_TEMP` con `store: false` (exclusivamente en memoria RAM volátil).
+  - Al apagar el vehículo o reiniciar la VESC, no se guarda ningún cambio permanente y la controladora arranca intacta con su configuración original.
+- **Opción de Desactivar / Modo Libre:**
+  - Al tocar nuevamente el modo activo en la barra rápida, este se desactiva (Modo 0 / Libre), eliminando cualquier restricción temporal en RAM.
+- **Nuevo Modal de Límites de Marchas (`GearLimitsModal`):**
+  - Permite configurar para cada Modo (ECO, STD, PRO) los porcentajes de aceleración, freno y velocidad límite de manera intuitiva y segura desde el Dashboard y Ajustes.
+
+---
+
+## 📱 Version 1.0.32 (code 32)
 **Release Date:** November 1, 2026  
 **Type:** OTA In-App Update Verification Release
 

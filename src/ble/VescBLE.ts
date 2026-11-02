@@ -755,7 +755,7 @@ class VescBLEManager {
    * Mode 3: Pro (default 100% current, unrestricted)
    */
   public async setDriveMode(
-    mode: 1 | 2 | 3,
+    mode: 1 | 2 | 3 | 0,
     targetEscId: number | 'all' = 'all',
     customProfile?: {
       current_scale: number;
@@ -770,9 +770,10 @@ class VescBLEManager {
     },
   ): Promise<boolean> {
     const defaultScales: Record<
-      1 | 2 | 3,
+      1 | 2 | 3 | 0,
       { maxScale: number; minScale: number; wattMax: number; maxSpeed: number }
     > = {
+      0: { maxScale: 1.0, minScale: 1.0, wattMax: 1500000, maxSpeed: 0 }, // Off / Unrestricted
       1: { maxScale: 0.45, minScale: 0.6, wattMax: 800, maxSpeed: 25 },
       2: { maxScale: 0.75, minScale: 0.85, wattMax: 2200, maxSpeed: 45 },
       3: { maxScale: 1.0, minScale: 1.0, wattMax: 1500000, maxSpeed: 0 },
@@ -781,11 +782,17 @@ class VescBLEManager {
     let maxScale: number;
     let minScale: number;
     let wattMax: number;
-    const speedLimitKmh = customProfile
-      ? customProfile.max_speed ?? 0
-      : defaultScales[mode].maxSpeed;
+    const speedLimitKmh = mode === 0
+      ? 0
+      : customProfile
+        ? customProfile.max_speed ?? 0
+        : defaultScales[mode].maxSpeed;
 
-    if (customProfile) {
+    if (mode === 0) {
+      maxScale = 1.0;
+      minScale = 1.0;
+      wattMax = 1500000;
+    } else if (customProfile) {
       maxScale = Math.max(0.05, Math.min(1.0, customProfile.current_scale / 100));
       minScale = Math.max(0.05, Math.min(1.0, customProfile.brake_scale / 100));
       wattMax = Math.max(100, customProfile.max_watt);

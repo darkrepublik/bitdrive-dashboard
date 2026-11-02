@@ -98,7 +98,7 @@ interface VescState {
   gpsSpeedKmh: number;
   gpsError: 'permission_denied' | 'disabled' | null;
   gForce: number;
-  driveMode: 1 | 2 | 3;
+  driveMode: 1 | 2 | 3 | 0;
   driveModeProfiles: Record<1 | 2 | 3, DriveModeProfile>;
   tractionControlEnabled: boolean;
   mcConfigs: Record<number, VescMcConfig>;
@@ -119,7 +119,7 @@ interface VescState {
   updateSettings: (settings: Partial<VescSettings>) => Promise<void>;
   loadSettings: () => Promise<void>;
   resetSession: () => void;
-  setDriveMode: (mode: 1 | 2 | 3, targetEscId?: number | 'all') => Promise<boolean>;
+  setDriveMode: (mode: 1 | 2 | 3 | 0, targetEscId?: number | 'all') => Promise<boolean>;
   updateDriveModeProfile: (mode: 1 | 2 | 3, profile: Partial<DriveModeProfile>) => Promise<void>;
   fetchMcConfig: (escId: number) => Promise<VescMcConfig | null>;
   applyMcConfig: (
@@ -672,8 +672,8 @@ export const useVescStore = create<VescState>((set, get) => ({
       const savedDriveMode = await AsyncStorage.getItem('vesc_drive_mode');
       if (savedDriveMode) {
         const modeNum = parseInt(savedDriveMode, 10);
-        if (modeNum === 1 || modeNum === 2 || modeNum === 3) {
-          loadedState.driveMode = modeNum;
+        if (modeNum === 0 || modeNum === 1 || modeNum === 2 || modeNum === 3) {
+          loadedState.driveMode = modeNum as 1 | 2 | 3 | 0;
         }
       }
 
@@ -738,10 +738,15 @@ export const useVescStore = create<VescState>((set, get) => ({
     });
   },
 
-  setDriveMode: async (mode: 1 | 2 | 3, targetEscId: number | 'all' = 'all') => {
+  setDriveMode: async (mode: 1 | 2 | 3 | 0, targetEscId: number | 'all' = 'all') => {
     try {
       set({ driveMode: mode });
       await AsyncStorage.setItem('vesc_drive_mode', mode.toString());
+      if (mode === 0) {
+        // Mode 0: Off / Unrestricted temporary RAM limits
+        const success = await VescBLE.setDriveMode(0, targetEscId);
+        return success;
+      }
       const profile = get().driveModeProfiles[mode];
       const settings = get().settings;
       const success = await VescBLE.setDriveMode(mode, targetEscId, profile, {
@@ -925,30 +930,20 @@ export const useVescStore = create<VescState>((set, get) => ({
 
   syncHardwareOnConnect: async () => {
     try {
-      console.log('[STORE] Synchronizing hardware parameters on connect...');
+      console.log('[STORE] Synchronizing hardware gear mode on connect...');
       const state = get();
-      const currentMode = state.driveMode || 3;
-      const profile = state.driveModeProfiles[currentMode];
+      const currentMode = state.driveMode;
       const settings = state.settings;
 
-      // 1. Establish drive mode / gear limits on VESC RAM immediately
-      await VescBLE.setDriveMode(currentMode, 'all', profile, {
-        motor_poles: settings.motor_poles,
-        gear_ratio: settings.gear_ratio,
-        wheel_diameter_mm: settings.wheel_diameter_mm,
-      });
-      console.log(`[STORE] Hardware gear mode ${currentMode} parameters established`);
-
-      // 2. Pre-fetch Master ESC 0 App Configuration (TC)
-      try {
-        const appCfg = await VescBLE.readAppConf(0);
-        set((s) => ({
-          appConfigs: { ...s.appConfigs, [0]: appCfg },
-          tractionControlEnabled: appCfg.tc_enabled,
-        }));
-        console.log('[STORE] Pre-fetched APPCONF for ESC 0, TC is:', appCfg.tc_enabled);
-      } catch (appErr) {
-        console.warn('[STORE] Could not pre-fetch APPCONF on connect:', appErr);
+      // Establish drive mode / gear limits on VESC RAM strictly temporarily if active
+      if (currentMode && currentMode >= 1 && currentMode <= 3) {
+        const profile = state.driveModeProfiles[currentMode];
+        await VescBLE.setDriveMode(currentMode, 'all', profile, {
+          motor_poles: settings.motor_poles,
+          gear_ratio: settings.gear_ratio,
+          wheel_diameter_mm: settings.wheel_diameter_mm,
+        });
+        console.log(`[STORE] Hardware gear mode ${currentMode} parameters established in RAM`);
       }
     } catch (err) {
       console.warn('[STORE] syncHardwareOnConnect error:', err);
