@@ -363,7 +363,11 @@ export const Gt3DashboardView = React.memo(
                     height: isCompact ? 8 : 10,
                     borderRadius: isCompact ? 4 : 5,
                     backgroundColor: ledBg,
-                    borderColor: isActive ? led.color : isLight ? dc(dc('#CFCFD6')) : dc(dc('#232332')),
+                    borderColor: isActive
+                      ? led.color
+                      : isLight
+                        ? dc(dc('#CFCFD6'))
+                        : dc(dc('#232332')),
                   },
                   ledShadow,
                 ]}

@@ -266,8 +266,16 @@ export const DashboardScreen = () => {
   const isAmoled = !isLight && settings.amoled_mode === true;
   const themeBg = isLight ? dc(dc('#FFFFFF')) : dc(dc('#000000'));
   const themeSubText = isLight ? dc(dc('#555566')) : dc(dc('#888899'));
-  const themeBorder = isLight ? dc(dc('#E2E2EC')) : isAmoled ? dc(dc('#111116')) : dc(dc('#111116'));
-  const themeCardBg = isLight ? dc(dc('#F5F5FA')) : isAmoled ? dc(dc('#000000')) : dc(dc('#05050A'));
+  const themeBorder = isLight
+    ? dc(dc('#E2E2EC'))
+    : isAmoled
+      ? dc(dc('#111116'))
+      : dc(dc('#111116'));
+  const themeCardBg = isLight
+    ? dc(dc('#F5F5FA'))
+    : isAmoled
+      ? dc(dc('#000000'))
+      : dc(dc('#05050A'));
   const themeUnitText = isLight ? dc(dc('#444455')) : dc(dc('#8888AA'));
 
   // Translation helpers
@@ -658,7 +666,10 @@ export const DashboardScreen = () => {
             {/* Unit row, placed below the number so it never sits behind it */}
             <View style={[styles.speedUnitRow, { height: speedUnitRowHeight }]}>
               <Text
-                style={[styles.speedUnitText, { color: isLight ? dc(dc('#888899')) : dc(dc('#555566')) }]}
+                style={[
+                  styles.speedUnitText,
+                  { color: isLight ? dc(dc('#888899')) : dc(dc('#555566')) },
+                ]}
               >
                 {isMph ? 'MPH' : 'KPH'} ({settings.use_gps_speed ? 'GPS' : 'VESC'})
               </Text>
