@@ -95,10 +95,31 @@ const MISSING_PERMISSIONS = [
   'android.permission.POST_NOTIFICATIONS',
 ];
 
+// Native sources the service and widget need. They live in .android_backup/ (gitignored).
+const NATIVE_SOURCE_FILES = [
+  'BitDriveNativeModule.kt',
+  'BackgroundBleService.kt',
+  'BitDriveWidget.kt',
+  'WidgetDataManager.kt',
+  'bitdrive_widget.xml',
+  'bitdrive_widget_info.xml',
+];
+
+function nativeSourcesPresent(projectRoot) {
+  const backupDir = path.join(projectRoot, '.android_backup');
+  return NATIVE_SOURCE_FILES.every((file) => fs.existsSync(path.join(backupDir, file)));
+}
+
 function withManifestPatches(config) {
   return withAndroidManifest(config, (modConfig) => {
     const root = modConfig.modResults;
     const manifest = root?.manifest;
+    // Without the native sources, declaring the service and widget would reference missing
+    // classes and resources (AAPT fails on @xml/bitdrive_widget_info). Skip them then.
+    const withNative = nativeSourcesPresent(modConfig.modRequest.projectRoot);
+    if (!withNative) {
+      console.warn('[withBitDriveNative] Native sources missing in .android_backup/: skipping BackgroundBleService and BitDriveWidget manifest entries.');
+    }
 
     // Add missing permissions for foreground BLE service
     if (manifest) {
@@ -140,6 +161,10 @@ function withManifestPatches(config) {
     }
 
     const app = appElements[0];
+
+    if (!withNative) {
+      return modConfig;
+    }
 
     // Add BackgroundBleService if not present
     const hasService =
