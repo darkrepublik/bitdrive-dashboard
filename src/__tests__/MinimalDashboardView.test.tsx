@@ -2,6 +2,11 @@ import React from 'react';
 import { render } from '@testing-library/react-native';
 import { MinimalDashboardView } from '../components/MinimalDashboardView';
 
+// The view reads the low-power mode from the store, which imports AsyncStorage.
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
 jest.mock('@expo/vector-icons', () => ({
   MaterialCommunityIcons: () => null,
 }));

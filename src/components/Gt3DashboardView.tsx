@@ -1,3 +1,4 @@
+import { useDashboardColor } from '../hooks/useDashboardColor';
 import React, { useEffect, useState, useMemo } from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { Canvas, Path, Skia, Line } from '@shopify/react-native-skia';
@@ -47,6 +48,7 @@ export const Gt3DashboardView = React.memo(
     isAmoled: _isAmoled,
     indicators,
   }: Gt3DashboardViewProps) => {
+    const dc = useDashboardColor();
     // Responsive viewport metrics
     const { width: windowWidth, height: windowHeight } = useWindowDimensions();
     const isCompact = windowHeight < 740 || (windowWidth > 0 && windowWidth / windowHeight > 0.55);
@@ -74,11 +76,11 @@ export const Gt3DashboardView = React.memo(
     const telemetryGridTop = isCompact ? 112 : 148;
 
     // Theme styling overrides
-    const themeBg = isLight ? '#FFFFFF' : '#000000';
-    const themeText = isLight ? '#000000' : '#FFFFFF';
-    const themeSubText = isLight ? '#555566' : '#888899';
-    const themeBorder = isLight ? '#E2E2EC' : '#161622';
-    const themeCardBg = isLight ? '#F5F5FA' : '#09090E';
+    const themeBg = isLight ? dc('#FFFFFF') : dc('#000000');
+    const themeText = isLight ? dc('#000000') : dc('#FFFFFF');
+    const themeSubText = isLight ? dc('#555566') : dc('#888899');
+    const themeBorder = isLight ? dc('#E2E2EC') : dc('#161622');
+    const themeCardBg = isLight ? dc('#F5F5FA') : dc('#09090E');
 
     const lang = settings.language || 'en';
 
@@ -109,16 +111,16 @@ export const Gt3DashboardView = React.memo(
 
     // 10 LEDs Symmetrical definitions
     const leds = [
-      { id: 1, color: '#00E676', pair: 1 },
-      { id: 2, color: '#00E676', pair: 2 },
-      { id: 3, color: '#FFD600', pair: 3 },
-      { id: 4, color: '#FFD600', pair: 4 },
-      { id: 5, color: '#FF1744', pair: 5 },
-      { id: 6, color: '#FF1744', pair: 5 },
-      { id: 7, color: '#FFD600', pair: 4 },
-      { id: 8, color: '#FFD600', pair: 3 },
-      { id: 9, color: '#00E676', pair: 2 },
-      { id: 10, color: '#00E676', pair: 1 },
+      { id: 1, color: dc('#00E676'), pair: 1 },
+      { id: 2, color: dc('#00E676'), pair: 2 },
+      { id: 3, color: dc('#FFD600'), pair: 3 },
+      { id: 4, color: dc('#FFD600'), pair: 4 },
+      { id: 5, color: dc('#FF1744'), pair: 5 },
+      { id: 6, color: dc('#FF1744'), pair: 5 },
+      { id: 7, color: dc('#FFD600'), pair: 4 },
+      { id: 8, color: dc('#FFD600'), pair: 3 },
+      { id: 9, color: dc('#00E676'), pair: 2 },
+      { id: 10, color: dc('#00E676'), pair: 1 },
     ];
 
     // Skia Tachometer Path Geometry (Straight Vertical Left Bar, hugging the left edge)
@@ -174,7 +176,9 @@ export const Gt3DashboardView = React.memo(
     const lowPower = useLowPowerActive();
     useEffect(() => {
       // Low-power: snap to the value instead of springing, so no animation frames are produced.
-      progressAnim.value = lowPower ? rpmProgress : withSpring(rpmProgress, { stiffness: 90, damping: 14 });
+      progressAnim.value = lowPower
+        ? rpmProgress
+        : withSpring(rpmProgress, { stiffness: 90, damping: 14 });
     }, [rpmProgress, progressAnim, lowPower]);
 
     // Pointer position calculated on UI thread
@@ -203,6 +207,7 @@ export const Gt3DashboardView = React.memo(
       isTemp = false,
       compact = false,
     ) => {
+      const dc = useDashboardColor();
       const blocks = [];
       const barW = compact ? 4 : 5;
       const barH = compact ? 3.5 : 5;
@@ -210,21 +215,21 @@ export const Gt3DashboardView = React.memo(
 
       for (let i = 0; i < maxBlocks; i++) {
         const isLit = i < filledBlocks;
-        let color = isLight ? '#E5E5ED' : '#181822';
+        let color = isLight ? dc(dc('#E5E5ED')) : dc(dc('#181822'));
 
         if (isLit) {
           if (isTemp) {
             if (i < 2)
-              color = '#00D4FF'; // Cold
+              color = dc(dc('#00D4FF')); // Cold
             else if (i >= 8)
-              color = '#FF1744'; // Danger Hot
+              color = dc(dc('#FF1744')); // Danger Hot
             else if (i >= 6)
-              color = '#FF9100'; // Warning
-            else color = isLight ? '#000000' : '#FFFFFF';
+              color = dc(dc('#FF9100')); // Warning
+            else color = isLight ? dc(dc('#000000')) : dc(dc('#FFFFFF'));
           } else {
             if (i < 2)
-              color = '#FF1744'; // Low battery warning
-            else color = isLight ? '#000000' : '#FFFFFF';
+              color = dc(dc('#FF1744')); // Low battery warning
+            else color = isLight ? dc(dc('#000000')) : dc(dc('#FFFFFF'));
           }
         }
 
@@ -262,20 +267,20 @@ export const Gt3DashboardView = React.memo(
         const isLit = i < activeBlocks && connectionState === 'connected';
 
         const ratio = i / numBlocks;
-        let blockColor = '#00E676'; // Green
+        let blockColor = dc('#00E676'); // Green
         if (ratio < 0.2) {
-          blockColor = '#FF1744'; // Red (0-20%)
+          blockColor = dc('#FF1744'); // Red (0-20%)
         } else if (ratio < 0.4) {
-          blockColor = '#FF9100'; // Orange (20-40%)
+          blockColor = dc('#FF9100'); // Orange (20-40%)
         } else if (ratio < 0.6) {
-          blockColor = '#FFD600'; // Yellow (40-60%)
+          blockColor = dc('#FFD600'); // Yellow (40-60%)
         }
 
         const isLow = batteryPct <= 20;
-        const litColor = isLow ? '#FF1744' : blockColor;
+        const litColor = isLow ? dc(dc('#FF1744')) : blockColor;
 
-        const color = isLit ? litColor : isLight ? '#E5E5ED' : '#141420';
-        const borderColor = isLit ? litColor : isLight ? '#CFCFD6' : '#222230';
+        const color = isLit ? litColor : isLight ? dc(dc('#E5E5ED')) : dc(dc('#141420'));
+        const borderColor = isLit ? litColor : isLight ? dc(dc('#CFCFD6')) : dc(dc('#222230'));
 
         blocks.push(
           <View
@@ -337,7 +342,7 @@ export const Gt3DashboardView = React.memo(
           {leds.map((led) => {
             const isActive =
               connectionState === 'connected' && (isCritical ? flashOn : led.pair <= activePairs);
-            const ledBg = isActive ? led.color : isLight ? '#EAEAEF' : '#13131A';
+            const ledBg = isActive ? led.color : isLight ? dc(dc('#EAEAEF')) : dc(dc('#13131A'));
             const ledShadow = isActive
               ? {
                   shadowColor: led.color,
@@ -358,7 +363,7 @@ export const Gt3DashboardView = React.memo(
                     height: isCompact ? 8 : 10,
                     borderRadius: isCompact ? 4 : 5,
                     backgroundColor: ledBg,
-                    borderColor: isActive ? led.color : isLight ? '#CFCFD6' : '#232332',
+                    borderColor: isActive ? led.color : isLight ? dc(dc('#CFCFD6')) : dc(dc('#232332')),
                   },
                   ledShadow,
                 ]}
@@ -377,7 +382,7 @@ export const Gt3DashboardView = React.memo(
           <Text
             style={[
               styles.brandText,
-              { color: isLight ? '#555566' : '#888899', fontSize: isCompact ? 8 : 9 },
+              { color: isLight ? dc('#555566') : dc('#888899'), fontSize: isCompact ? 8 : 9 },
             ]}
           >
             BITDRIVE PERFORMANCE
@@ -396,7 +401,7 @@ export const Gt3DashboardView = React.memo(
                 top: hudDottedTop,
                 left: contentLeft,
                 right: contentRight,
-                borderColor: isLight ? '#E2E2EC' : '#1F1F2E',
+                borderColor: isLight ? dc('#E2E2EC') : dc('#1F1F2E'),
               },
             ]}
           />
@@ -406,7 +411,7 @@ export const Gt3DashboardView = React.memo(
               {
                 top: hudDottedTop - 2,
                 left: contentLeft - 3,
-                backgroundColor: isLight ? '#555' : '#6C63FF',
+                backgroundColor: isLight ? '#555' : dc('#6C63FF'),
               },
             ]}
           />
@@ -416,7 +421,7 @@ export const Gt3DashboardView = React.memo(
               {
                 top: hudDottedTop - 2,
                 right: contentRight - 3,
-                backgroundColor: isLight ? '#555' : '#6C63FF',
+                backgroundColor: isLight ? '#555' : dc('#6C63FF'),
               },
             ]}
           />
@@ -427,7 +432,7 @@ export const Gt3DashboardView = React.memo(
               path={topPath}
               style="stroke"
               strokeWidth={1.2}
-              color={isLight ? '#D5D5DD' : '#2A2A3A'}
+              color={isLight ? dc(dc('#D5D5DD')) : dc(dc('#2A2A3A'))}
             />
 
             {/* Bottom curve boundary line */}
@@ -435,7 +440,7 @@ export const Gt3DashboardView = React.memo(
               path={bottomPath}
               style="stroke"
               strokeWidth={1.2}
-              color={isLight ? '#D5D5DD' : '#2A2A3A'}
+              color={isLight ? dc(dc('#D5D5DD')) : dc(dc('#2A2A3A'))}
             />
 
             {/* Segmented Grid sweep — Progressive digital tachometer color progression (Green -> Lime -> Yellow -> Orange -> Red) */}
@@ -445,7 +450,7 @@ export const Gt3DashboardView = React.memo(
 
               if (isActive) {
                 if (isCritical && flashOn && seg.p >= 0.75) {
-                  color = '#FF5252';
+                  color = dc('#FF5252');
                 } else {
                   const t = Math.max(0, Math.min(1, seg.p));
                   const toHex = (n: number) =>
@@ -487,7 +492,7 @@ export const Gt3DashboardView = React.memo(
                   color = `#${toHex(r)}${toHex(g)}${toHex(b)}`;
                 }
               } else {
-                color = isLight ? '#E5E5ED' : '#1A1A26';
+                color = isLight ? dc('#E5E5ED') : dc('#1A1A26');
               }
 
               const strokeWidth = isCompact ? 4.5 : 5.5;
@@ -572,7 +577,7 @@ export const Gt3DashboardView = React.memo(
                 <MaterialCommunityIcons
                   name="gas-station"
                   size={isCompact ? 18 : 22}
-                  color={isBatteryLow ? '#FF3D5A' : isLight ? '#555' : '#A0A0C0'}
+                  color={isBatteryLow ? dc('#FF3D5A') : isLight ? '#555' : dc('#A0A0C0')}
                 />
                 <Text
                   numberOfLines={1}
@@ -580,7 +585,7 @@ export const Gt3DashboardView = React.memo(
                   style={[
                     styles.telemetryValue,
                     {
-                      color: isBatteryLow ? '#FF3D5A' : themeText,
+                      color: isBatteryLow ? dc('#FF3D5A') : themeText,
                       fontSize: isCompact ? 20 : 26,
                     },
                   ]}
@@ -605,7 +610,7 @@ export const Gt3DashboardView = React.memo(
                 <MaterialCommunityIcons
                   name="speedometer"
                   size={isCompact ? 18 : 22}
-                  color={isCritical ? '#FF1744' : isLight ? '#555' : '#A0A0C0'}
+                  color={isCritical ? dc('#FF1744') : isLight ? '#555' : dc('#A0A0C0')}
                 />
                 <Text
                   numberOfLines={1}
@@ -613,7 +618,7 @@ export const Gt3DashboardView = React.memo(
                   style={[
                     styles.telemetryValue,
                     {
-                      color: isCritical ? '#FF1744' : themeText,
+                      color: isCritical ? dc('#FF1744') : themeText,
                       fontSize: isCompact ? 20 : 26,
                     },
                   ]}
@@ -635,7 +640,11 @@ export const Gt3DashboardView = React.memo(
                   name="thermometer"
                   size={isCompact ? 18 : 22}
                   color={
-                    tempFet >= settings.temp_fet_warning ? '#FFD600' : isLight ? '#555' : '#A0A0C0'
+                    tempFet >= settings.temp_fet_warning
+                      ? dc(dc('#FFD600'))
+                      : isLight
+                        ? '#555'
+                        : dc(dc('#A0A0C0'))
                   }
                 />
                 <Text
@@ -646,9 +655,9 @@ export const Gt3DashboardView = React.memo(
                     {
                       color:
                         tempFet >= settings.temp_fet_danger
-                          ? '#FF3D5A'
+                          ? dc(dc('#FF3D5A'))
                           : tempFet >= settings.temp_fet_warning
-                            ? '#FFD600'
+                            ? dc(dc('#FFD600'))
                             : themeText,
                       fontSize: isCompact ? 20 : 26,
                     },
@@ -672,7 +681,7 @@ export const Gt3DashboardView = React.memo(
                 <MaterialCommunityIcons
                   name="map-marker-distance"
                   size={isCompact ? 18 : 22}
-                  color={isLight ? '#555' : '#A0A0C0'}
+                  color={isLight ? '#555' : dc('#A0A0C0')}
                 />
                 <Text
                   numberOfLines={1}

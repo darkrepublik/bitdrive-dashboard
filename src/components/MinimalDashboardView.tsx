@@ -1,3 +1,4 @@
+import { useDashboardColor } from '../hooks/useDashboardColor';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { DashboardIndicatorId } from '../utils/constants';
@@ -71,27 +72,32 @@ export const MinimalDashboardView = React.memo(
     labels,
     indicators,
   }: MinimalDashboardViewProps) => {
+    const dc = useDashboardColor();
     const { width, height } = useWindowDimensions();
     const compact = height < 760;
 
     const clampedBatteryPct = Math.max(0, Math.min(100, batteryPct));
 
     const batteryColor =
-      clampedBatteryPct <= 15 ? '#FF3D5A' : clampedBatteryPct <= 30 ? '#FFB300' : '#27D17F';
+      clampedBatteryPct <= 15
+        ? dc('#FF3D5A')
+        : clampedBatteryPct <= 30
+          ? dc('#FFB300')
+          : dc('#27D17F');
 
     const gaugeSize = Math.min(width - 76, compact ? 234 : 264);
 
     const colors = {
-      background: isLight ? '#F5F6F9' : isAmoled ? '#000000' : '#07080C',
-      cardBg: isLight ? '#FFFFFF' : isAmoled ? '#0A0B0E' : '#111319',
-      border: isLight ? '#E0E3EB' : '#1F222B',
-      text: isLight ? '#111318' : '#FFFFFF',
-      muted: isLight ? '#717682' : '#8A8F9B',
-      dimLabel: isLight ? '#8B919D' : '#6F7480',
-      ringTrack: isLight ? '#DCDFE5' : '#1C1E24',
-      batteryBg: isLight ? '#E3F8EC' : '#0A1C12',
-      batteryBorder: isLight ? '#1DA362' : batteryColor,
-      batteryDivider: isLight ? '#C2ECD5' : '#163823',
+      background: isLight ? dc('#F5F6F9') : isAmoled ? dc('#000000') : dc('#07080C'),
+      cardBg: isLight ? dc('#FFFFFF') : isAmoled ? dc('#0A0B0E') : dc('#111319'),
+      border: isLight ? dc('#E0E3EB') : dc('#1F222B'),
+      text: isLight ? dc('#111318') : dc('#FFFFFF'),
+      muted: isLight ? dc('#717682') : dc('#8A8F9B'),
+      dimLabel: isLight ? dc('#8B919D') : dc('#6F7480'),
+      ringTrack: isLight ? dc('#DCDFE5') : dc('#1C1E24'),
+      batteryBg: isLight ? dc('#E3F8EC') : dc('#0A1C12'),
+      batteryBorder: isLight ? dc('#1DA362') : batteryColor,
+      batteryDivider: isLight ? dc('#C2ECD5') : dc('#163823'),
     };
 
     const supplementalIndicators = indicators.filter(

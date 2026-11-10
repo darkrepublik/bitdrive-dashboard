@@ -4,6 +4,7 @@
 // including a 52px thick horizontal battery indicator bar at the bottom,
 // neon-lime speed numbers, and a borderless compact 3x2 telemetry grid.
 
+import { useDashboardColor } from '../hooks/useDashboardColor';
 import React, { useState } from 'react';
 import {
   View,
@@ -229,6 +230,7 @@ const PixelText = ({ text, pixelSize = 4, color = '#FFFFFF', gap = 0.5 }: PixelT
 };
 
 export const DashboardScreen = () => {
+  const dc = useDashboardColor();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const pixelatedLayout = getPixelatedLayoutMetrics(windowWidth, windowHeight);
   const activeEscId = useVescStore((state) => state.activeEscId);
@@ -262,11 +264,11 @@ export const DashboardScreen = () => {
   // Dynamic theme colors (AMOLED = pure black backgrounds)
   const isLight = settings.theme === 'light';
   const isAmoled = !isLight && settings.amoled_mode === true;
-  const themeBg = isLight ? '#FFFFFF' : '#000000';
-  const themeSubText = isLight ? '#555566' : '#888899';
-  const themeBorder = isLight ? '#E2E2EC' : isAmoled ? '#111116' : '#111116';
-  const themeCardBg = isLight ? '#F5F5FA' : isAmoled ? '#000000' : '#05050A';
-  const themeUnitText = isLight ? '#444455' : '#8888AA';
+  const themeBg = isLight ? dc(dc('#FFFFFF')) : dc(dc('#000000'));
+  const themeSubText = isLight ? dc(dc('#555566')) : dc(dc('#888899'));
+  const themeBorder = isLight ? dc(dc('#E2E2EC')) : isAmoled ? dc(dc('#111116')) : dc(dc('#111116'));
+  const themeCardBg = isLight ? dc(dc('#F5F5FA')) : isAmoled ? dc(dc('#000000')) : dc(dc('#05050A'));
+  const themeUnitText = isLight ? dc(dc('#444455')) : dc(dc('#8888AA'));
 
   // Translation helpers
   const lang = settings.language || 'en';
@@ -324,15 +326,15 @@ export const DashboardScreen = () => {
       : 0;
   const getLoadColor = (pct: number, isLightMode: boolean) => {
     if (isLightMode) {
-      if (pct > 80) return '#D50000'; // Red
-      if (pct > 60) return '#E65100'; // Orange
-      if (pct > 30) return '#D4A000'; // Yellow/Gold
-      return '#008B00'; // Green
+      if (pct > 80) return dc(dc('#D50000')); // Red
+      if (pct > 60) return dc(dc('#E65100')); // Orange
+      if (pct > 30) return dc(dc('#D4A000')); // Yellow/Gold
+      return dc(dc('#008B00')); // Green
     } else {
-      if (pct > 80) return '#FF1744'; // Red
-      if (pct > 60) return '#FF9100'; // Orange
-      if (pct > 30) return '#FFD600'; // Yellow
-      return '#00E676'; // Green
+      if (pct > 80) return dc(dc('#FF1744')); // Red
+      if (pct > 60) return dc(dc('#FF9100')); // Orange
+      if (pct > 30) return dc(dc('#FFD600')); // Yellow
+      return dc(dc('#00E676')); // Green
     }
   };
   const erpmColor = getLoadColor(dutyCyclePct, isLight);
@@ -373,16 +375,16 @@ export const DashboardScreen = () => {
 
     // Color spectrum from empty (left/red) to full (right/green)
     const colors = [
-      '#FF1744', // Bright Red (0-10%)
-      '#FF3D5A', // Red (10-20%)
-      '#FF6D00', // Dark Orange (20-30%)
-      '#FF9100', // Orange (30-40%)
-      '#FFAB00', // Amber (40-50%)
-      '#FFD600', // Yellow (50-60%)
-      '#CCFF00', // Lime-Yellow (60-70%)
-      '#AEEA00', // Lime (70-80%)
-      '#76FF03', // Light Green (80-90%)
-      '#00E676', // Green (90-100%)
+      dc('#FF1744'), // Bright Red (0-10%)
+      dc('#FF3D5A'), // Red (10-20%)
+      dc('#FF6D00'), // Dark Orange (20-30%)
+      dc('#FF9100'), // Orange (30-40%)
+      dc('#FFAB00'), // Amber (40-50%)
+      dc('#FFD600'), // Yellow (50-60%)
+      dc('#CCFF00'), // Lime-Yellow (60-70%)
+      dc('#AEEA00'), // Lime (70-80%)
+      dc('#76FF03'), // Light Green (80-90%)
+      dc('#00E676'), // Green (90-100%)
     ];
 
     return (
@@ -398,8 +400,8 @@ export const DashboardScreen = () => {
           const isLit = blockIndex <= activeBlocks && connectionState === 'connected';
 
           // Style unlit blocks with very dim colors instead of bright outlines
-          const blockBg = isLit ? color : isLight ? '#F5F5FA' : '#12121A';
-          const blockBorder = isLit ? color : isLight ? '#D8D8E5' : '#22222E';
+          const blockBg = isLit ? color : isLight ? dc(dc('#F5F5FA')) : dc(dc('#12121A'));
+          const blockBorder = isLit ? color : isLight ? dc(dc('#D8D8E5')) : dc(dc('#22222E'));
 
           return (
             <View
@@ -419,15 +421,15 @@ export const DashboardScreen = () => {
     );
   };
 
-  const speedColor = isLight ? '#7E9B00' : '#D4FF00'; // Olive/lime vs neon-lime
-  const valueTextColor = isLight ? '#000000' : '#FFFFFF';
-  const peakPowerColor = isLight ? '#008B00' : '#00E676'; // Dark green vs neon green
+  const speedColor = isLight ? dc(dc('#7E9B00')) : dc(dc('#D4FF00')); // Olive/lime vs neon-lime
+  const valueTextColor = isLight ? dc(dc('#000000')) : dc(dc('#FFFFFF'));
+  const peakPowerColor = isLight ? dc(dc('#008B00')) : dc(dc('#00E676')); // Dark green vs neon green
 
   const tempColor =
     values?.temp_fet && values.temp_fet >= settings.temp_fet_danger
-      ? '#FF3D5A'
+      ? dc(dc('#FF3D5A'))
       : values?.temp_fet && values.temp_fet >= settings.temp_fet_warning
-        ? '#FFB300'
+        ? dc(dc('#FFB300'))
         : valueTextColor;
 
   // Compact "X.XK"/"XXK" format for Peak Power, keeping the value short with the "K" unit
@@ -437,9 +439,9 @@ export const DashboardScreen = () => {
   // All selectable bottom-grid indicators, keyed by id (see DASHBOARD_INDICATOR_IDS)
   const motorTempColor =
     values?.temp_motor && values.temp_motor >= settings.temp_motor_danger
-      ? '#FF3D5A'
+      ? dc(dc('#FF3D5A'))
       : values?.temp_motor && values.temp_motor >= settings.temp_motor_warning
-        ? '#FFB300'
+        ? dc(dc('#FFB300'))
         : valueTextColor;
 
   const ALL_INDICATOR_DEFS: Record<
@@ -655,7 +657,9 @@ export const DashboardScreen = () => {
 
             {/* Unit row, placed below the number so it never sits behind it */}
             <View style={[styles.speedUnitRow, { height: speedUnitRowHeight }]}>
-              <Text style={[styles.speedUnitText, { color: isLight ? '#888899' : '#555566' }]}>
+              <Text
+                style={[styles.speedUnitText, { color: isLight ? dc(dc('#888899')) : dc(dc('#555566')) }]}
+              >
                 {isMph ? 'MPH' : 'KPH'} ({settings.use_gps_speed ? 'GPS' : 'VESC'})
               </Text>
             </View>
