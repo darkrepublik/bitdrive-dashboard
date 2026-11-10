@@ -6,12 +6,20 @@ import { Text, StyleSheet, Animated, Pressable } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 import { useVescStore } from '../store/useVescStore';
+import { useLowPowerActive } from '../hooks/useLowPowerMonitor';
 
 const PulsingDot = ({ color }: { color: string }) => {
   const pulseAnim = React.useRef(new Animated.Value(0)).current;
+  const lowPower = useLowPowerActive();
 
   React.useEffect(() => {
-    Animated.loop(
+    // Low-power: no endless pulse loop; the dot stays static at its resting state.
+    if (lowPower) {
+      pulseAnim.stopAnimation();
+      pulseAnim.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
           toValue: 1,
@@ -24,8 +32,10 @@ const PulsingDot = ({ color }: { color: string }) => {
           useNativeDriver: true,
         }),
       ]),
-    ).start();
-  }, [pulseAnim]);
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulseAnim, lowPower]);
 
   const scale = pulseAnim.interpolate({
     inputRange: [0, 1],

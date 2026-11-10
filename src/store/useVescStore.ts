@@ -18,6 +18,7 @@ import {
   normalizeDashboardIndicators,
 } from '../utils/constants';
 import BitDriveNative from '../native/BitDriveNative';
+import type { LowPowerSetting } from '../utils/lowPower';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { Accelerometer } from 'expo-sensors';
@@ -50,6 +51,7 @@ export interface VescSettings {
   gforce_only_connected?: boolean;
   dashboard_theme?: DashboardTheme;
   dashboard_indicators?: DashboardIndicatorId[];
+  low_power_mode?: LowPowerSetting;
 }
 
 export interface HistorySnapshot {
@@ -107,6 +109,10 @@ interface VescState {
 
   // Actions
   setConnectionState: (state: 'connected' | 'disconnected' | 'connecting' | 'error') => void;
+  // Low-power inputs from the OS (not persisted). Use resolveLowPowerActive for the decision.
+  systemLowPower: boolean;
+  batteryLevel: number | null; // 0-1, null when unknown
+  setLowPowerInputs: (inputs: { systemLowPower?: boolean; batteryLevel?: number | null }) => void;
   setDevices: (devices: any[]) => void;
   setIsScanning: (scanning: boolean) => void;
   setActiveEscId: (escId: number) => void;
@@ -158,6 +164,7 @@ const DEFAULT_SETTINGS: VescSettings = {
   language: 'en',
   amoled_mode: false,
   keep_screen_awake: true,
+  low_power_mode: 'auto',
   use_gps_speed: false,
   auto_record_logs: false,
   auto_connect_last_device: false,
@@ -348,6 +355,16 @@ export const useVescStore = create<VescState>((set, get) => ({
   mcConfigs: {},
   appConfigs: {},
   isConfigLoading: false,
+
+  systemLowPower: false,
+  batteryLevel: null,
+
+  setLowPowerInputs: (inputs) => {
+    set({
+      ...(inputs.systemLowPower !== undefined ? { systemLowPower: inputs.systemLowPower } : {}),
+      ...(inputs.batteryLevel !== undefined ? { batteryLevel: inputs.batteryLevel } : {}),
+    });
+  },
 
   setConnectionState: (state) => {
     set({ connectionState: state });

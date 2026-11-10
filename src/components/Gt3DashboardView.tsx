@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { Canvas, Path, Skia, Line } from '@shopify/react-native-skia';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import { useLowPowerActive } from '../hooks/useLowPowerMonitor';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { VescSettings } from '../store/useVescStore';
 import { MAX_ERPM } from '../utils/constants';
@@ -170,9 +171,11 @@ export const Gt3DashboardView = React.memo(
 
     // Reanimated RPM Sweep progress
     const progressAnim = useSharedValue(0);
+    const lowPower = useLowPowerActive();
     useEffect(() => {
-      progressAnim.value = withSpring(rpmProgress, { stiffness: 90, damping: 14 });
-    }, [rpmProgress, progressAnim]);
+      // Low-power: snap to the value instead of springing, so no animation frames are produced.
+      progressAnim.value = lowPower ? rpmProgress : withSpring(rpmProgress, { stiffness: 90, damping: 14 });
+    }, [rpmProgress, progressAnim, lowPower]);
 
     // Pointer position calculated on UI thread
     const pointerStyle = useAnimatedStyle(() => {

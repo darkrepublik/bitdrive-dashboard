@@ -19,6 +19,7 @@ import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useVescStore, VescSettings } from '../store/useVescStore';
 import { TRANSLATIONS } from '../utils/translations';
+import { LowPowerSetting } from '../utils/lowPower';
 import {
   DASHBOARD_INDICATOR_IDS,
   DashboardIndicatorId,
@@ -66,6 +67,7 @@ export const SettingsScreen = () => {
   );
   const [theme, setTheme] = useState<Required<VescSettings>['theme']>(settings.theme || 'dark');
   const [amoledMode, setAmoledMode] = useState(settings.amoled_mode ?? false);
+  const [lowPowerMode, setLowPowerMode] = useState<LowPowerSetting>(settings.low_power_mode ?? 'auto');
   const [keepScreenAwake, setKeepScreenAwake] = useState(settings.keep_screen_awake ?? true);
   const [useGpsSpeed, setUseGpsSpeed] = useState(settings.use_gps_speed ?? false);
   const [autoRecordLogs, setAutoRecordLogs] = useState(settings.auto_record_logs ?? false);
@@ -313,6 +315,7 @@ export const SettingsScreen = () => {
       gforce_only_connected: gforceOnlyConnected,
       dashboard_theme: dashboardTheme,
       dashboard_indicators: dashboardIndicators,
+      low_power_mode: lowPowerMode,
     };
 
     try {
@@ -753,6 +756,51 @@ export const SettingsScreen = () => {
                 trackColor={{ false: '#333344', true: '#6C63FF' }}
                 thumbColor={amoledMode ? '#FFFFFF' : '#888899'}
               />
+            </View>
+
+            <View style={styles.divider} />
+
+            {/* Low-power Mode Selector: auto (battery saver or <20%), always on, or off */}
+            <View style={styles.settingRow}>
+              <View style={styles.labelCol}>
+                <Text style={[styles.settingLabel, { color: themeText }]}>{t.lowPowerMode}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.lowPowerModeDesc}
+                </Text>
+              </View>
+            </View>
+            <View
+              style={[
+                styles.segmentedContainer,
+                { backgroundColor: isLight ? '#EAEAEA' : '#0A0A0F', borderColor: themeBorder, marginBottom: 12 },
+              ]}
+            >
+              {(['auto', 'on', 'off'] as const).map((mode) => {
+                const active = lowPowerMode === mode;
+                const label =
+                  mode === 'auto' ? t.lowPowerAuto : mode === 'on' ? t.lowPowerOn : t.lowPowerOff;
+                return (
+                  <Pressable
+                    key={mode}
+                    style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+                    onPress={async () => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setLowPowerMode(mode);
+                      await updateSettings({ low_power_mode: mode });
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.segmentText,
+                        { color: active ? '#F0F0FF' : isLight ? '#555566' : '#444466' },
+                        active && styles.segmentTextActive,
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
 
             <View style={styles.divider} />

@@ -25,6 +25,9 @@ import { Gt3DashboardView } from '../components/Gt3DashboardView';
 import { MinimalDashboardView } from '../components/MinimalDashboardView';
 import { TRANSLATIONS } from '../utils/translations';
 import { erpmToKmh, calculateRemainingRangeKm } from '../utils/speedCalculator';
+import { uiIntervalFor } from '../utils/lowPower';
+import { useThrottledValue } from '../hooks/useThrottledValue';
+import { useLowPowerActive } from '../hooks/useLowPowerMonitor';
 import {
   calculateBatteryPercentage,
   calculatePackEnergyWh,
@@ -229,7 +232,10 @@ export const DashboardScreen = () => {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const pixelatedLayout = getPixelatedLayoutMetrics(windowWidth, windowHeight);
   const activeEscId = useVescStore((state) => state.activeEscId);
-  const values = useVescStore((state) => state.values[activeEscId]);
+  const liveValues = useVescStore((state) => state.values[activeEscId]);
+  // In low-power mode the telemetry is sampled at 10 updates/s instead of every BLE packet.
+  const lowPowerActive = useLowPowerActive();
+  const values = useThrottledValue(liveValues, uiIntervalFor(lowPowerActive));
   const settings = useVescStore((state) => state.settings);
   const connectionState = useVescStore((state) => state.connectionState);
   const sessionDistance = useVescStore((state) => state.sessionDistance);

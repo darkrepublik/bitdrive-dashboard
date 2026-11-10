@@ -1288,6 +1288,16 @@ class VescBLEManager {
     }
   }
 
+  /** Polling rate of the last startPolling call (Hz). */
+  public getPollingHz(): number {
+    return this.lastPollingHz;
+  }
+
+  /** ESC IDs of the last startPolling call. */
+  public getPolledEscIds(): number[] {
+    return [...this.lastPolledEscIds];
+  }
+
   /**
    * Starts periodic polling at standard Hz (usually 20Hz -> 50ms)
    */

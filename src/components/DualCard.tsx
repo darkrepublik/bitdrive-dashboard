@@ -4,6 +4,7 @@
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useLowPowerActive } from '../hooks/useLowPowerMonitor';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { useVescStore } from '../store/useVescStore';
 
@@ -21,6 +22,7 @@ export const DualCard: React.FC<DualCardProps> = ({ label, value, unit, icon, ty
 
   // Shared value for horizontal bar width percentage
   const fillProgress = useSharedValue(0);
+  const lowPower = useLowPowerActive();
 
   // Determine percentage and bar color
   const getProgressDetails = () => {
@@ -65,8 +67,9 @@ export const DualCard: React.FC<DualCardProps> = ({ label, value, unit, icon, ty
   const { progress, color } = getProgressDetails();
 
   useEffect(() => {
-    fillProgress.value = withSpring(progress, { stiffness: 100, damping: 15 });
-  }, [progress, fillProgress]);
+    // Low-power: snap to the value instead of springing, so no animation frames are produced.
+    fillProgress.value = lowPower ? progress : withSpring(progress, { stiffness: 100, damping: 15 });
+  }, [progress, fillProgress, lowPower]);
 
   const animatedBarStyle = useAnimatedStyle(() => {
     return {

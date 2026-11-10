@@ -21,6 +21,7 @@ import * as Haptics from 'expo-haptics';
 import { useVescStore } from '../store/useVescStore';
 import { TRANSLATIONS } from '../utils/translations';
 import VescBLE, { BleDevice } from '../ble/VescBLE';
+import { currentPollHz } from '../hooks/useLowPowerMonitor';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -242,13 +243,13 @@ export const DevicesScreen = () => {
           );
           console.log('[UI] Detected active ESCs:', activeEscs);
           useVescStore.getState().setPolledEscIds(activeEscs);
-          VescBLE.startPolling(activeEscs, 10);
+          VescBLE.startPolling(activeEscs, currentPollHz());
         } catch (err) {
           console.error('[UI] CAN scan error:', err);
           const currentPolled = useVescStore.getState().polledEscIds;
           const fallback = currentPolled.length > 0 ? currentPolled : [0, 1];
           useVescStore.getState().setPolledEscIds(fallback);
-          VescBLE.startPolling(fallback, 10);
+          VescBLE.startPolling(fallback, currentPollHz());
         }
 
         // Automatically push active drive mode (gear limits) and sync Traction Control on connect

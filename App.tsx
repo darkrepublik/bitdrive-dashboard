@@ -39,6 +39,7 @@ import { DevicesScreen } from './src/screens/DevicesScreen';
 import { LogsScreen } from './src/screens/LogsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { useVescStore } from './src/store/useVescStore';
+import { useLowPowerMonitor, useLowPowerActive } from './src/hooks/useLowPowerMonitor';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { OnboardingScreen } from './src/components/OnboardingScreen';
 import { UpdateModal } from './src/components/UpdateModal';
@@ -77,19 +78,21 @@ function AppContent() {
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets?.bottom || 0, 16);
   const settings = useVescStore((state) => state.settings);
+  // Mirrors OS battery state and applies the low-power mode to BLE polling.
+  useLowPowerMonitor();
+  const lowPowerActive = useLowPowerActive();
   const isLight = settings.theme === 'light';
-  const isAmoled = !isLight && settings.amoled_mode === true;
-  const activeTheme = isLight
-    ? LightAppTheme
-    : {
-        ...DarkAppTheme,
-        colors: {
-          ...DarkAppTheme.colors,
-          background: isAmoled ? '#000000' : '#0A0A0F',
-          card: isAmoled ? '#000000' : '#0D0D14',
-          border: isAmoled ? '#111116' : '#1C1C27',
-        },
-      };
+  // Low-power mode also forces the pure-black background: black OLED pixels draw no power.
+  const isAmoled = !isLight && (settings.amoled_mode === true || lowPowerActive);
+  const activeTheme = isLight ? LightAppTheme : {
+    ...DarkAppTheme,
+    colors: {
+      ...DarkAppTheme.colors,
+      background: isAmoled ? '#000000' : '#0A0A0F',
+      card: isAmoled ? '#000000' : '#0D0D14',
+      border: isAmoled ? '#111116' : '#1C1C27',
+    },
+  };
 
   // Load custom fonts asynchronously
   const [fontsLoaded] = useFonts({

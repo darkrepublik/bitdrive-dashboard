@@ -5,6 +5,7 @@ import React, { useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Canvas, Path, Skia, LinearGradient, vec } from '@shopify/react-native-skia';
 import { useSharedValue, withSpring } from 'react-native-reanimated';
+import { useLowPowerActive } from '../hooks/useLowPowerMonitor';
 import { useVescStore } from '../store/useVescStore';
 import { erpmToKmh, getMaxSpeedDisplay, getSpeedTicks } from '../utils/speedCalculator';
 import { kmToMi } from '../utils/constants';
@@ -35,14 +36,18 @@ export const SpeedGauge = () => {
 
   // Reanimated shared value for Skia arc progress (0 to 1)
   const progress = useSharedValue(0);
+  const lowPower = useLowPowerActive();
 
   useEffect(() => {
     const targetProgress = Math.min(1.0, Math.max(0.0, speed / maxSpeedValue));
-    progress.value = withSpring(targetProgress, {
-      stiffness: 120,
-      damping: 20,
-    });
-  }, [speed, maxSpeedValue, progress]);
+    // Low-power: snap to the value instead of springing, so no animation frames are produced.
+    progress.value = lowPower
+      ? targetProgress
+      : withSpring(targetProgress, {
+          stiffness: 120,
+          damping: 20,
+        });
+  }, [speed, maxSpeedValue, progress, lowPower]);
 
   // Center coordinate of the circular gauge arc
   const cX = 130;
