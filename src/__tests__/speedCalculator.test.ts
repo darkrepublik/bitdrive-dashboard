@@ -7,6 +7,8 @@ import {
   estimateConsumptionRateWhPerKm,
   calculateRemainingRangeKm,
   DEFAULT_CONSUMPTION_WH_PER_KM,
+  kmhToSpeed,
+  speedToKmh,
 } from '../utils/speedCalculator';
 import { HistorySnapshot } from '../store/useVescStore';
 
@@ -172,5 +174,24 @@ describe('speedCalculator — calculateRemainingRangeKm', () => {
     const history = [makeSnapshot(10, 0), makeSnapshot(30, 1)]; // 20 Wh/km
     const remainingKm = calculateRemainingRangeKm(history, 1, 30, 200);
     expect(remainingKm).toBeCloseTo(10, 5); // 200 Wh / 20 Wh/km
+  });
+});
+
+describe('kmhToSpeed / speedToKmh', () => {
+  it('keeps km/h unchanged in metric mode', () => {
+    expect(kmhToSpeed(45, { speed_unit: 'kmh' })).toBe(45);
+    expect(speedToKmh(45, { speed_unit: 'kmh' })).toBe(45);
+  });
+
+  it('converts km/h to mph and back', () => {
+    const mph = kmhToSpeed(100, { speed_unit: 'mph' });
+    expect(mph).toBeCloseTo(62.1371, 3);
+    expect(speedToKmh(mph, { speed_unit: 'mph' })).toBeCloseTo(100, 6);
+  });
+
+  it('round-trips display values within integer rounding', () => {
+    const kmh = 32;
+    const rounded = Math.round(kmhToSpeed(kmh, { speed_unit: 'mph' }));
+    expect(Math.round(speedToKmh(rounded, { speed_unit: 'mph' }))).toBe(32);
   });
 });

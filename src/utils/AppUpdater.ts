@@ -2,7 +2,7 @@
 // Handles checking for remote releases from the public GitHub repository and prompting update.
 
 import { Linking, Platform } from 'react-native';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import BitDriveNative from '../native/BitDriveNative';
 import appConfig from '../../app.json';
 

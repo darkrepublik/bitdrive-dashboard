@@ -40,6 +40,22 @@ export function erpmToSpeed(erpm: number, settings: VescSettings): number {
 }
 
 /**
+ * Converts a speed in km/h to the display unit (mph when configured).
+ * Pure unit conversion: no mechanical parameters involved.
+ */
+export function kmhToSpeed(kmh: number, settings: Pick<VescSettings, 'speed_unit'>): number {
+  return kmh * (settings.speed_unit === 'mph' ? KM_TO_MI : 1.0);
+}
+
+/**
+ * Converts a speed in the display unit back to km/h.
+ * Inverse of kmhToSpeed.
+ */
+export function speedToKmh(speed: number, settings: Pick<VescSettings, 'speed_unit'>): number {
+  return speed / (settings.speed_unit === 'mph' ? KM_TO_MI : 1.0);
+}
+
+/**
  * Converts speed in km/h to ERPM using the configured mechanical parameters.
  * Used for mock telemetry simulation.
  */

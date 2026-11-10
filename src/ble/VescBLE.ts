@@ -206,7 +206,7 @@ class VescBLEManager {
       rawBuffer: new Uint8Array(250),
     },
   };
-  private mockDriveMode: 1 | 2 | 3 = 3;
+  private mockDriveMode: 1 | 2 | 3 | 0 = 3;
 
   constructor() {
     try {
@@ -928,7 +928,8 @@ class VescBLEManager {
    */
   public async readMcConfTemp(escId: number): Promise<VescMcConfTemp> {
     if (this.isMockMode) {
-      const scales: Record<1 | 2 | 3, { maxScale: number; minScale: number }> = {
+      const scales: Record<1 | 2 | 3 | 0, { maxScale: number; minScale: number }> = {
+        0: { maxScale: 1.0, minScale: 1.0 }, // Off / unrestricted
         1: { maxScale: 0.5, minScale: 0.6 },
         2: { maxScale: 0.75, minScale: 0.85 },
         3: { maxScale: 1.0, minScale: 1.0 },
