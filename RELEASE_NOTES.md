@@ -4,7 +4,30 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.34 (code 34) - [Current]
+## 📱 Version 1.0.35 (code 35) - [Current]
+**Release Date:** November 10, 2026  
+**Type:** Low-Power Mode & Type/Build Fixes
+
+### 🛠️ Changes Implemented:
+- **Modo Bajo Consumo (Low-Power Mode):**
+  - Nuevo ajuste `Modo bajo consumo` con tres opciones: `AUTO` (por defecto), `SIEMPRE` y `NUNCA`. En `AUTO` se activa con el ahorro de energía del sistema o con batería por debajo del 20 %.
+  - Con el modo activo, la telemetría BLE baja de 10 Hz a 5 Hz y el dashboard se refresca 10 veces por segundo en lugar de en cada paquete.
+  - Las animaciones de progreso del velocímetro, tarjetas y tacómetro dejan de usar spring y el pulso del indicador de conexión se detiene, reduciendo el trabajo de render.
+  - El fondo pasa a negro puro en modo bajo consumo.
+- **Paleta Monocroma en Modo Bajo Consumo:**
+  - Los acentos decorativos de los tres dashboards se convierten a gris por luminancia.
+  - Los colores de estado (temperatura, batería baja, zonas de RPM, LEDs y fallos) conservan su color para que las alertas sigan siendo legibles.
+- **Correcciones de Tipos y Build:**
+  - `AppUpdater` usa `expo-file-system/legacy`, restaurando la descarga e instalación de actualizaciones dentro de la app.
+  - Se añadieron los helpers `kmhToSpeed` y `speedToKmh` que faltaban, corrigiendo el crash al abrir los límites de marcha en mph.
+  - El modo de conducción 0 (apagado/sin restricción) es válido en la telemetría de prueba.
+  - El plugin de configuración ya no declara el servicio BLE ni el widget cuando faltan sus fuentes nativas, evitando fallos de AAPT.
+- **Unificación de Ramas:**
+  - Todo el trabajo de `feat/pixelated-fold-layout` y `feat/low-power-mode` converge en `main`.
+
+---
+
+## 📱 Version 1.0.34 (code 34)
 **Release Date:** November 2, 2026  
 **Type:** Settings Fix & Traction Control Restoration
 
