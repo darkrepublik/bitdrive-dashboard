@@ -3,10 +3,17 @@
 // applies the effective low-power mode to BLE polling rate and the UI throttle.
 
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import * as Battery from 'expo-battery';
 import { useVescStore } from '../store/useVescStore';
-import { pollHzFor, resolveLowPowerActive } from '../utils/lowPower';
+import {
+  LOW_POWER_REFRESH_HZ,
+  NORMAL_REFRESH_HZ,
+  pollHzFor,
+  resolveLowPowerActive,
+} from '../utils/lowPower';
 import VescBLE from '../ble/VescBLE';
+import { setRefreshRateHint } from '../native/BitDriveDisplay';
 
 export function useLowPowerMonitor(): void {
   const setting = useVescStore((s) => s.settings.low_power_mode ?? 'auto');
@@ -58,6 +65,32 @@ export function useLowPowerMonitor(): void {
     const hz = pollHzFor(active);
     if (VescBLE.getPollingHz() === hz) return;
     VescBLE.startPolling(VescBLE.getPolledEscIds(), hz);
+  }, [active]);
+
+  // Apply the panel refresh-rate hint. Re-applied when the app returns to the foreground:
+  // Android and vendor skins can reset window attributes when the activity is recreated.
+  useEffect(() => {
+    const apply = () => {
+      setRefreshRateHint(active ? LOW_POWER_REFRESH_HZ : NORMAL_REFRESH_HZ)
+        .then((info) => {
+          if (!info) {
+            console.warn('[LOWPOWER] refresh hint skipped: native module unavailable');
+            return;
+          }
+          console.log(
+            `[LOWPOWER] refresh hint requested=${info.requested ?? 'default'} ` +
+              `window=[${info.windowMin},${info.windowMax}] ` +
+              `display=${info.displayRefreshRate}Hz`,
+          );
+        })
+        .catch((err) => console.warn('[LOWPOWER] refresh hint failed:', err?.message));
+    };
+
+    apply();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') apply();
+    });
+    return () => sub.remove();
   }, [active]);
 }
 

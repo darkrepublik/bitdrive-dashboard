@@ -89,6 +89,48 @@ function withNativeKotlinFiles(config) {
   ]);
 }
 
+
+// Native sources kept in the repo (plugins/native) so `expo prebuild` does not lose them.
+const DISPLAY_NATIVE_DIR = path.join(__dirname, 'native');
+const DISPLAY_NATIVE_FILES = ['BitDriveDisplayModule.kt', 'BitDrivePackage.kt'];
+
+function withDisplayNativeModule(config) {
+  return withDangerousMod(config, [
+    'android',
+    async (modConfig) => {
+      const destDir = path.join(
+        modConfig.modRequest.platformProjectRoot,
+        'app/src/main/java/com/bitdrive/dashboard'
+      );
+      fs.mkdirSync(destDir, { recursive: true });
+
+      for (const file of DISPLAY_NATIVE_FILES) {
+        const src = path.join(DISPLAY_NATIVE_DIR, file);
+        if (fs.existsSync(src)) {
+          fs.copyFileSync(src, path.join(destDir, file));
+          console.log(`[withBitDriveNative] Restored ${file} -> android`);
+        }
+      }
+
+      // Register the package so the native module is reachable from JS.
+      const mainApp = path.join(destDir, 'MainApplication.kt');
+      if (fs.existsSync(mainApp)) {
+        let content = fs.readFileSync(mainApp, 'utf-8');
+        if (!content.includes('add(BitDrivePackage())')) {
+          content = content.replace(
+            /(\/\/ add\(MyReactNativePackage\(\)\))/,
+            '$1\n              add(BitDrivePackage())'
+          );
+          fs.writeFileSync(mainApp, content, 'utf-8');
+          console.log('[withBitDriveNative] Registered BitDrivePackage in MainApplication.kt');
+        }
+      }
+
+      return modConfig;
+    },
+  ]);
+}
+
 const MISSING_PERMISSIONS = [
   'android.permission.FOREGROUND_SERVICE',
   'android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE',
@@ -228,6 +270,7 @@ function withManifestPatches(config) {
 
 module.exports = function withBitDriveNative(config) {
   config = withNativeKotlinFiles(config);
+  config = withDisplayNativeModule(config);
   config = withManifestPatches(config);
   return config;
 };

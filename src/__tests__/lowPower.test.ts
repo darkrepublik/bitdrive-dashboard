@@ -6,6 +6,8 @@ import {
   LOW_POWER_POLL_HZ,
   NORMAL_POLL_HZ,
   LOW_POWER_UI_INTERVAL_MS,
+  LOW_POWER_REFRESH_HZ,
+  NORMAL_REFRESH_HZ,
 } from '../utils/lowPower';
 
 describe('resolveLowPowerActive', () => {
@@ -53,5 +55,12 @@ describe('pollHzFor / uiIntervalFor', () => {
     expect(uiIntervalFor(false)).toBeNull();
     expect(uiIntervalFor(true)).toBe(LOW_POWER_UI_INTERVAL_MS);
     expect(LOW_POWER_UI_INTERVAL_MS).toBe(100);
+  });
+});
+
+describe('refresh-rate hints', () => {
+  it('requests 10 Hz in low-power mode and 0 (system default) otherwise', () => {
+    expect(LOW_POWER_REFRESH_HZ).toBe(10);
+    expect(NORMAL_REFRESH_HZ).toBe(0);
   });
 });

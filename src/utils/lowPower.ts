@@ -16,6 +16,12 @@ export const LOW_POWER_POLL_HZ = 5;
 /** Dashboard UI update interval in low-power mode (10 updates per second). */
 export const LOW_POWER_UI_INTERVAL_MS = 100;
 
+/** Panel refresh-rate hint in low-power mode (Hz). */
+export const LOW_POWER_REFRESH_HZ = 10;
+
+/** Panel refresh-rate hint to restore the system default. */
+export const NORMAL_REFRESH_HZ = 0;
+
 /**
  * Decides whether low-power mode is active.
  * - 'on' / 'off' are manual overrides.
