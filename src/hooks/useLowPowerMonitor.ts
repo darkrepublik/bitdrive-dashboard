@@ -7,13 +7,13 @@ import { AppState } from 'react-native';
 import * as Battery from 'expo-battery';
 import { useVescStore } from '../store/useVescStore';
 import {
-  LOW_POWER_REFRESH_HZ,
   NORMAL_REFRESH_HZ,
+  pickLowPowerRefreshRate,
   pollHzFor,
   resolveLowPowerActive,
 } from '../utils/lowPower';
 import VescBLE from '../ble/VescBLE';
-import { setRefreshRateHint } from '../native/BitDriveDisplay';
+import { getRefreshRateInfo, setRefreshRateHint } from '../native/BitDriveDisplay';
 
 export function useLowPowerMonitor(): void {
   const setting = useVescStore((s) => s.settings.low_power_mode ?? 'auto');
@@ -71,7 +71,11 @@ export function useLowPowerMonitor(): void {
   // Android and vendor skins can reset window attributes when the activity is recreated.
   useEffect(() => {
     const apply = () => {
-      setRefreshRateHint(active ? LOW_POWER_REFRESH_HZ : NORMAL_REFRESH_HZ)
+      const target = active
+        ? getRefreshRateInfo().then((info) => pickLowPowerRefreshRate(info?.supportedRefreshRates))
+        : Promise.resolve(NORMAL_REFRESH_HZ);
+      target
+        .then((hz) => setRefreshRateHint(hz))
         .then((info) => {
           if (!info) {
             console.warn('[LOWPOWER] refresh hint skipped: native module unavailable');

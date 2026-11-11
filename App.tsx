@@ -81,6 +81,7 @@ function AppContent() {
   // Mirrors OS battery state and applies the low-power mode to BLE polling.
   useLowPowerMonitor();
   const lowPowerActive = useLowPowerActive();
+
   const isLight = settings.theme === 'light';
   // Low-power mode also forces the pure-black background: black OLED pixels draw no power.
   const isAmoled = !isLight && (settings.amoled_mode === true || lowPowerActive);

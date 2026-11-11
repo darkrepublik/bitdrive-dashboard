@@ -55,6 +55,7 @@ class BitDriveDisplayModule(private val reactContext: ReactApplicationContext) :
         }
     }
 
+
     @ReactMethod
     fun getRefreshRateInfo(promise: Promise) {
         val activity = foregroundActivity()

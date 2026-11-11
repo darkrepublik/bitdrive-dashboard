@@ -22,6 +22,21 @@ export const LOW_POWER_REFRESH_HZ = 10;
 /** Panel refresh-rate hint to restore the system default. */
 export const NORMAL_REFRESH_HZ = 0;
 
+/** Lowest refresh rate worth requesting; panels rarely go below 10 Hz. */
+export const MIN_REFRESH_HZ = 10;
+
+/**
+ * Picks the lowest panel rate at or above minHz from the supported list.
+ * Falls back to minHz when the list is unknown. The vendor may still clamp it
+ * (Samsung One UI floors app requests at 60 Hz on the Fold 8).
+ */
+export function pickLowPowerRefreshRate(supported: number[] | undefined | null): number {
+  if (!supported || supported.length === 0) return MIN_REFRESH_HZ;
+  const candidates = supported.filter((r) => Number.isFinite(r) && r >= MIN_REFRESH_HZ);
+  if (candidates.length === 0) return MIN_REFRESH_HZ;
+  return Math.round(Math.min(...candidates) * 100) / 100;
+}
+
 /**
  * Decides whether low-power mode is active.
  * - 'on' / 'off' are manual overrides.

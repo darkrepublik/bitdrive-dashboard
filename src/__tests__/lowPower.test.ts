@@ -8,6 +8,8 @@ import {
   LOW_POWER_UI_INTERVAL_MS,
   LOW_POWER_REFRESH_HZ,
   NORMAL_REFRESH_HZ,
+  MIN_REFRESH_HZ,
+  pickLowPowerRefreshRate,
 } from '../utils/lowPower';
 
 describe('resolveLowPowerActive', () => {
@@ -62,5 +64,23 @@ describe('refresh-rate hints', () => {
   it('requests 10 Hz in low-power mode and 0 (system default) otherwise', () => {
     expect(LOW_POWER_REFRESH_HZ).toBe(10);
     expect(NORMAL_REFRESH_HZ).toBe(0);
+  });
+});
+
+describe('pickLowPowerRefreshRate', () => {
+  it('picks the lowest supported rate at or above 10 Hz', () => {
+    // Galaxy Z Fold 8 panel modes
+    expect(pickLowPowerRefreshRate([120, 80, 60, 48, 40, 34.28, 30, 26.67, 24, 21.8, 20])).toBe(20);
+    expect(pickLowPowerRefreshRate([120, 90, 60])).toBe(60);
+  });
+
+  it('falls back to 10 Hz when the list is unknown or empty', () => {
+    expect(pickLowPowerRefreshRate(undefined)).toBe(MIN_REFRESH_HZ);
+    expect(pickLowPowerRefreshRate(null)).toBe(MIN_REFRESH_HZ);
+    expect(pickLowPowerRefreshRate([])).toBe(MIN_REFRESH_HZ);
+  });
+
+  it('rounds to two decimals and ignores invalid entries', () => {
+    expect(pickLowPowerRefreshRate([NaN, 0, 11.111111, 60])).toBe(11.11);
   });
 });
