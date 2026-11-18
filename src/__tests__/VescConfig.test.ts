@@ -140,74 +140,104 @@ describe('VescConfig & Protocol Extensions', () => {
       expect(appConfig.tc_enabled).toBe(true);
     });
 
-    it('updates traction control in APPCONF across PPM, ADC, and Chuk', () => {
-      const buffer = new Uint8Array(200);
-      buffer[75] = 0;
-      buffer[132] = 0;
-      buffer[176] = 0;
+    // Layouts computed from the VESC firmware sources (confgenerator.c serialize_appconf).
+    const FW_6X = {
+      signature: 2099347128, // 6.05 / 6.06
+      ppm: { multiEsc: 74, tc: 75, maxDiff: 76 },
+      adc: { multiEsc: 131, tc: 132, maxDiff: 133 },
+      chuk: { multiEsc: 169, tc: 170, maxDiff: 171 },
+    };
+    const FW_5_03 = {
+      signature: 3733512279,
+      ppm: { multiEsc: 70, tc: 71, maxDiff: 72 },
+      adc: { multiEsc: 134, tc: 135, maxDiff: 136 },
+      chuk: { multiEsc: 172, tc: 173, maxDiff: 174 },
+    };
+    type Fw = typeof FW_6X;
 
-      const enabledBuffer = updateAppConfTractionControl(buffer, true);
-      expect(enabledBuffer[75]).toBe(1);
-      expect(enabledBuffer[132]).toBe(1);
-      expect(enabledBuffer[176]).toBe(1);
-      expect(parseAppConf(enabledBuffer).tc_enabled).toBe(true);
-
-      const disabledBuffer = updateAppConfTractionControl(enabledBuffer, false);
-      expect(disabledBuffer[75]).toBe(0);
-      expect(disabledBuffer[132]).toBe(0);
-      expect(disabledBuffer[176]).toBe(0);
-      expect(parseAppConf(disabledBuffer).tc_enabled).toBe(false);
-    });
-
-    // Builds an APPCONF-shaped buffer that matches the offsets we patch.
-    const makeAppConf = (tc = 0, multiEsc = 1): Uint8Array => {
-      const buf = new Uint8Array(200);
-      buf[0] = 0x12;
-      buf[1] = 0x34;
-      for (const base of [74, 131, 175]) {
-        buf[base] = multiEsc; // multi_esc
-        buf[base + 1] = tc; // tc
-        writeFloat32Auto(buf, base + 2, 3000); // tc_max_diff
+    // Builds an APPCONF-shaped buffer for a firmware layout.
+    const makeAppConf = (fw: Fw = FW_6X, tc = 0, multiEsc = 1): Uint8Array => {
+      const buf = new Uint8Array(250);
+      buf[0] = (fw.signature >>> 24) & 0xff;
+      buf[1] = (fw.signature >>> 16) & 0xff;
+      buf[2] = (fw.signature >>> 8) & 0xff;
+      buf[3] = fw.signature & 0xff;
+      for (const section of [fw.ppm, fw.adc, fw.chuk]) {
+        buf[section.multiEsc] = multiEsc;
+        buf[section.tc] = tc;
+        writeFloat32Auto(buf, section.maxDiff, 3000);
       }
       return buf;
     };
 
-    it('only patches the tc bytes and never touches multi_esc or other fields', () => {
-      const original = makeAppConf(0, 0);
-      const updated = updateAppConfTractionControl(original, true);
-
+    const changedOffsets = (a: Uint8Array, b: Uint8Array): number[] => {
       const changed: number[] = [];
-      original.forEach((b, i) => {
-        if (updated[i] !== b) changed.push(i);
+      a.forEach((v, i) => {
+        if (b[i] !== v) changed.push(i);
       });
-      expect(changed).toEqual([75, 132, 176]);
-      expect(updated[74]).toBe(0);
-      expect(updated[131]).toBe(0);
-      expect(updated[175]).toBe(0);
+      return changed;
+    };
+
+    it.each([
+      ['6.x', FW_6X, [75, 132, 170]],
+      ['5.03', FW_5_03, [71, 135, 173]],
+    ])(
+      'patches only the tc bytes of the %s layout (PPM, ADC, Chuk) and round-trips',
+      (_name, fw, expected) => {
+        const original = makeAppConf(fw as Fw, 0, 0);
+        const enabled = updateAppConfTractionControl(original, true);
+
+        expect(changedOffsets(original, enabled)).toEqual(expected);
+        expect(parseAppConf(enabled).tc_enabled).toBe(true);
+
+        const disabled = updateAppConfTractionControl(enabled, false);
+        expect(Array.from(disabled)).toEqual(Array.from(original));
+        expect(parseAppConf(disabled).tc_enabled).toBe(false);
+      },
+    );
+
+    it('reads Chuk traction control from its firmware offset, not from a neighbouring byte', () => {
+      const wrongByte = makeAppConf(FW_6X, 0);
+      wrongByte[176] = 1; // the offset this app used to patch by mistake
+      expect(parseAppConf(wrongByte).tc_enabled).toBe(false);
+
+      const chukOn = makeAppConf(FW_6X, 0);
+      chukOn[170] = 1;
+      expect(parseAppConf(chukOn).tc_enabled).toBe(true);
     });
 
-    it('accepts an APPCONF whose layout matches the patched offsets', () => {
-      expect(validateAppConfTcLayout(makeAppConf())).toEqual({ ok: true });
+    it('accepts APPCONF buffers of every supported firmware layout', () => {
+      expect(validateAppConfTcLayout(makeAppConf(FW_6X))).toEqual({ ok: true });
+      expect(validateAppConfTcLayout(makeAppConf(FW_5_03))).toEqual({ ok: true });
+    });
+
+    it('rejects an APPCONF with an unknown signature and reports it', () => {
+      const buf = makeAppConf(FW_6X);
+      buf[3] ^= 0xff;
+      const result = validateAppConfTcLayout(buf);
+      expect(result.ok).toBe(false);
+      expect(result.ok === false && result.reason).toMatch(/signature/i);
     });
 
     it('rejects an APPCONF that is too short', () => {
-      expect(validateAppConfTcLayout(new Uint8Array(100)).ok).toBe(false);
+      const buf = makeAppConf(FW_6X).slice(0, 100);
+      expect(validateAppConfTcLayout(buf).ok).toBe(false);
     });
 
-    it('rejects an APPCONF whose boolean bytes are not 0/1 (layout mismatch)', () => {
-      const buf = makeAppConf();
+    it('rejects an APPCONF whose boolean bytes are not 0/1', () => {
+      const buf = makeAppConf(FW_6X);
       buf[132] = 0x42;
       expect(validateAppConfTcLayout(buf).ok).toBe(false);
     });
 
-    it('rejects an APPCONF whose tc_max_diff is not a sane value (layout mismatch)', () => {
-      const buf = makeAppConf();
-      writeFloat32Auto(buf, 177, 9e9);
+    it('rejects an APPCONF whose tc_max_diff is not a sane value', () => {
+      const buf = makeAppConf(FW_6X);
+      writeFloat32Auto(buf, 171, 9e9);
       expect(validateAppConfTcLayout(buf).ok).toBe(false);
     });
 
     it('verifies a write only when tc bytes match and nothing else changed', () => {
-      const original = makeAppConf(0);
+      const original = makeAppConf(FW_6X, 0);
       const expected = updateAppConfTractionControl(original, true);
 
       expect(verifyAppConfTcWrite(original, expected, true)).toEqual({ ok: true });

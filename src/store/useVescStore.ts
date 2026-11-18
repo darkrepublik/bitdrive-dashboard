@@ -103,6 +103,8 @@ interface VescState {
   driveMode: 1 | 2 | 3 | 0;
   driveModeProfiles: Record<1 | 2 | 3, DriveModeProfile>;
   tractionControlEnabled: boolean;
+  /** Reason the last traction control change failed (null when it succeeded). */
+  tractionControlError: string | null;
   mcConfigs: Record<number, VescMcConfig>;
   appConfigs: Record<number, VescAppConfig>;
   isConfigLoading: boolean;
@@ -367,6 +369,7 @@ export const useVescStore = create<VescState>((set, get) => ({
   driveMode: 3,
   driveModeProfiles: DEFAULT_DRIVE_MODE_PROFILES,
   tractionControlEnabled: true,
+  tractionControlError: null,
   mcConfigs: {},
   appConfigs: {},
   isConfigLoading: false,
@@ -843,7 +846,9 @@ export const useVescStore = create<VescState>((set, get) => ({
         escId,
         currents,
         currentMc?.rawBuffer,
-        currentMc ? { current_max: currentMc.current_max, current_min: currentMc.current_min } : undefined,
+        currentMc
+          ? { current_max: currentMc.current_max, current_min: currentMc.current_min }
+          : undefined,
       );
       if (success) {
         set((state) => {
@@ -903,7 +908,7 @@ export const useVescStore = create<VescState>((set, get) => ({
     // Unlike drive modes (RAM only), this is persisted to flash by the VESC, so the
     // UI only changes once VescBLE.writeAppConf has verified the result by read-back.
     const targetId = escId === 'all' ? 0 : escId;
-    set({ isConfigLoading: true });
+    set({ isConfigLoading: true, tractionControlError: null });
     try {
       const verified = await VescBLE.writeAppConf(targetId, { tc_enabled: enabled });
       set((state) => ({
@@ -921,7 +926,10 @@ export const useVescStore = create<VescState>((set, get) => ({
       );
       return true;
     } catch (err) {
-      set({ isConfigLoading: false });
+      set({
+        isConfigLoading: false,
+        tractionControlError: err instanceof Error ? err.message : String(err),
+      });
       console.error('[STORE] Failed to set traction control:', err);
       return false;
     }

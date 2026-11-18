@@ -514,14 +514,16 @@ export function updateMcConfCurrents(
  */
 export function parseAppConf(payload: Uint8Array): VescAppConfig {
   const signature = readUint32(payload, 0);
+  const layout = getAppConfTcLayout(payload) ?? DEFAULT_APPCONF_TC_LAYOUT;
   const app_to_use = payload.length > 33 ? payload[33] : 0;
 
-  const ppmTc = payload.length > 75 ? payload[75] !== 0 : false;
-  const adcTc = payload.length > 132 ? payload[132] !== 0 : false;
-  const chukTc = payload.length > 176 ? payload[176] !== 0 : false;
-  const tc_enabled = ppmTc || adcTc || chukTc;
+  const tc_enabled = layout.sections.some(
+    (section) => payload.length > section.tc && payload[section.tc] !== 0,
+  );
 
-  const tc_max_diff = payload.length > 79 ? readFloat32Auto(payload, 76) : 3000;
+  const first = layout.sections[0];
+  const tc_max_diff =
+    payload.length > first.maxDiff + 3 ? readFloat32Auto(payload, first.maxDiff) : 3000;
 
   return {
     signature,
@@ -532,40 +534,76 @@ export function parseAppConf(payload: Uint8Array): VescAppConfig {
   };
 }
 
+/** Offsets of one input app's traction control fields inside the APPCONF payload. */
+interface AppConfTcSection {
+  multiEsc: number; // bool
+  tc: number; // bool
+  maxDiff: number; // float32_auto (4 bytes)
+}
+
+interface AppConfTcLayout {
+  sections: readonly AppConfTcSection[]; // PPM, ADC, Chuk
+}
+
+const section = (multiEsc: number): AppConfTcSection => ({
+  multiEsc,
+  tc: multiEsc + 1,
+  maxDiff: multiEsc + 2,
+});
+
 /**
- * Byte offsets inside the COMM_GET_APPCONF payload for the PPM / ADC / Chuk
- * sections: `multi_esc` (bool), `tc` (bool), `tc_max_diff` (float32_auto, 4 bytes).
- * These offsets depend on the firmware's APPCONF layout, so they must be checked
- * with `validateAppConfTcLayout` before being used to patch a buffer.
+ * APPCONF layouts by firmware signature (first 4 bytes of the payload). The offsets are
+ * computed from `confgenerator_serialize_appconf` in the VESC firmware sources
+ * (vedderb/bldc: 5.00-5.03 and 6.00-6.06). Each layout change bumps APPCONF_SIGNATURE,
+ * so an unknown signature means the offsets cannot be trusted and nothing is written.
  */
-const APPCONF_TC_SECTIONS = [
-  { multiEsc: 74, tc: 75, maxDiff: 76 }, // PPM
-  { multiEsc: 131, tc: 132, maxDiff: 133 }, // ADC
-  { multiEsc: 175, tc: 176, maxDiff: 177 }, // Chuk
-] as const;
+const APPCONF_TC_LAYOUTS: Record<number, AppConfTcLayout> = {
+  2460147246: { sections: [section(63), section(129), section(167)] }, // 5.00 / 5.01
+  3264926020: { sections: [section(64), section(130), section(168)] }, // 5.02
+  3733512279: { sections: [section(70), section(134), section(172)] }, // 5.03
+  486554156: { sections: [section(74), section(131), section(169)] }, // 6.00 / 6.02
+  2099347128: { sections: [section(74), section(131), section(169)] }, // 6.05 / 6.06
+};
+
+/** Used only to read the tc flag when the signature is unknown (never to write). */
+const DEFAULT_APPCONF_TC_LAYOUT = APPCONF_TC_LAYOUTS[2099347128];
 
 const APPCONF_TC_MAX_DIFF_LIMIT = 100000;
 
+function getAppConfTcLayout(rawBuffer: Uint8Array): AppConfTcLayout | null {
+  if (rawBuffer.length < 4) return null;
+  return APPCONF_TC_LAYOUTS[readUint32(rawBuffer, 0)] ?? null;
+}
+
 /**
- * Checks that an APPCONF buffer really has the layout assumed by
- * `updateAppConfTractionControl`. A COMM_SET_APPCONF write is persisted to flash,
- * so patching the wrong bytes would corrupt the controller configuration.
- * Every section must hold boolean bytes (0/1) and a sane tc_max_diff.
+ * Checks that an APPCONF buffer has a known firmware layout and that the fields we are
+ * going to patch look right. A COMM_SET_APPCONF write is persisted to flash, so patching
+ * the wrong bytes would corrupt the controller configuration.
  */
 export function validateAppConfTcLayout(
   rawBuffer: Uint8Array,
 ): { ok: true } | { ok: false; reason: string } {
-  const lastSection = APPCONF_TC_SECTIONS[APPCONF_TC_SECTIONS.length - 1];
-  if (rawBuffer.length < lastSection.maxDiff + 4) {
+  if (rawBuffer.length < 4) {
     return { ok: false, reason: `APPCONF too short (${rawBuffer.length} bytes)` };
   }
-  for (const section of APPCONF_TC_SECTIONS) {
-    if (rawBuffer[section.multiEsc] > 1 || rawBuffer[section.tc] > 1) {
-      return { ok: false, reason: `Unexpected APPCONF layout at byte ${section.multiEsc}` };
+  const layout = getAppConfTcLayout(rawBuffer);
+  if (!layout) {
+    return {
+      ok: false,
+      reason: `Unsupported APPCONF signature ${readUint32(rawBuffer, 0)} (firmware layout unknown)`,
+    };
+  }
+  const last = layout.sections[layout.sections.length - 1];
+  if (rawBuffer.length < last.maxDiff + 4) {
+    return { ok: false, reason: `APPCONF too short (${rawBuffer.length} bytes)` };
+  }
+  for (const sec of layout.sections) {
+    if (rawBuffer[sec.multiEsc] > 1 || rawBuffer[sec.tc] > 1) {
+      return { ok: false, reason: `Unexpected APPCONF layout at byte ${sec.multiEsc}` };
     }
-    const maxDiff = readFloat32Auto(rawBuffer, section.maxDiff);
+    const maxDiff = readFloat32Auto(rawBuffer, sec.maxDiff);
     if (!Number.isFinite(maxDiff) || maxDiff < 0 || maxDiff > APPCONF_TC_MAX_DIFF_LIMIT) {
-      return { ok: false, reason: `Unexpected tc_max_diff at byte ${section.maxDiff}` };
+      return { ok: false, reason: `Unexpected tc_max_diff at byte ${sec.maxDiff}` };
     }
   }
   return { ok: true };
@@ -574,7 +612,8 @@ export function validateAppConfTcLayout(
 /**
  * Returns a new appconf buffer with the traction control flag (`tc`) updated in the
  * PPM, ADC, and Chuk sections so it works regardless of the active input app.
- * Only the three `tc` bytes are modified: `multi_esc` and every other field are left untouched.
+ * Only the `tc` bytes of the buffer's firmware layout are modified: `multi_esc` and every
+ * other field are left untouched. Call `validateAppConfTcLayout` first.
  */
 export function updateAppConfTractionControl(
   rawBuffer: Uint8Array,
@@ -582,10 +621,11 @@ export function updateAppConfTractionControl(
 ): Uint8Array {
   const updated = new Uint8Array(rawBuffer);
   const tcVal = tcEnabled ? 1 : 0;
+  const layout = getAppConfTcLayout(rawBuffer) ?? DEFAULT_APPCONF_TC_LAYOUT;
 
-  for (const section of APPCONF_TC_SECTIONS) {
-    if (updated.length > section.tc) {
-      updated[section.tc] = tcVal;
+  for (const sec of layout.sections) {
+    if (updated.length > sec.tc) {
+      updated[sec.tc] = tcVal;
     }
   }
 
@@ -608,8 +648,12 @@ export function verifyAppConfTcWrite(
       reason: `APPCONF length changed (${original.length} -> ${readBack.length})`,
     };
   }
+  const layout = getAppConfTcLayout(original);
+  if (!layout) {
+    return { ok: false, reason: 'Unsupported APPCONF signature' };
+  }
   const tcVal = tcEnabled ? 1 : 0;
-  const tcOffsets = new Set<number>(APPCONF_TC_SECTIONS.map((s) => s.tc));
+  const tcOffsets = new Set<number>(layout.sections.map((sec) => sec.tc));
   for (let i = 0; i < original.length; i++) {
     const expected = tcOffsets.has(i) ? tcVal : original[i];
     if (readBack[i] !== expected) {

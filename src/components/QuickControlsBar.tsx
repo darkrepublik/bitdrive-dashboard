@@ -117,7 +117,11 @@ export const QuickControlsBar: React.FC = () => {
                     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                   } else {
                     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                    Alert.alert(t.tcFailedTitle, t.tcFailedMessage);
+                    const reason = useVescStore.getState().tractionControlError;
+                    Alert.alert(
+                      t.tcFailedTitle,
+                      reason ? `${t.tcFailedMessage}\n\n${reason}` : t.tcFailedMessage,
+                    );
                   }
                 },
               },
