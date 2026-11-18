@@ -172,7 +172,7 @@ export const QuickControlsBar: React.FC = () => {
             setGearModalVisible(true);
           }}
         >
-          <MaterialCommunityIcons name="tune-variant" size={15} color="#00E676" />
+          <MaterialCommunityIcons name="tune-variant" size={15} color={dc('#00E676')} />
           <Text style={[styles.gearConfigButtonText, { color: dc('#00E676') }]}>
             {lang === 'es' ? 'LÍMITES' : 'LIMITS'}
           </Text>

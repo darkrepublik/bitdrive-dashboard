@@ -4,7 +4,17 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.44 (code 44) - [Current]
+## 📱 Version 1.0.45 (code 45) - [Current]
+**Release Date:** November 18, 2026  
+**Type:** Low-Power Monochrome Icon Fix
+
+### 🛠️ Changes Implemented:
+- **Icono de LÍMITES en gris en bajo consumo:** medido en el Fold 8, el icono del botón LÍMITES seguía verde en bajo consumo; ahora también pasa a gris. El resto de elementos del dashboard ya estaban en blanco y grises (verificado con la captura de pantalla).
+- **Verificado en el Fold 8:** con la batería simulada al 15 % la app entra sola en bajo consumo en unos 12 segundos, el medidor marca 20 Hz y al restaurar la batería sale del modo.
+
+---
+
+## 📱 Version 1.0.44 (code 44)
 **Release Date:** November 18, 2026  
 **Type:** Low-Power Detection Fix
 
