@@ -481,8 +481,10 @@ class VescBLEManager {
 
   /**
    * Scans for devices connected on the CAN bus using COMM_PING_CAN (62).
+   * Resolves with the IDs that answered, or `null` when the bus gave no answer
+   * (not connected, write error or timeout), so callers can tell it apart from "no other ESC".
    */
-  public async scanCanDevices(): Promise<number[]> {
+  public async scanCanDevices(): Promise<number[] | null> {
     if (this.isMockMode) {
       console.log('[BLE] Mock mode: Discovered CAN IDs: [1]');
       return [1];
@@ -490,7 +492,7 @@ class VescBLEManager {
 
     if (!this.connectedDevice) {
       console.warn('[BLE] CAN scan requested but not connected.');
-      return [];
+      return null;
     }
 
     console.log('[BLE] Querying VESC for CAN devices...');
@@ -503,7 +505,7 @@ class VescBLEManager {
           resolved = true;
           this.onCanScanResults = () => {};
           console.log('[BLE] CAN scan timed out.');
-          resolve([]);
+          resolve(null);
         }
       }, 3500);
 
@@ -522,7 +524,7 @@ class VescBLEManager {
           resolved = true;
           clearTimeout(timeoutId);
           this.onCanScanResults = () => {};
-          resolve([]);
+          resolve(null);
         }
       });
     });

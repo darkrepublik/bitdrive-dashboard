@@ -73,6 +73,8 @@ export interface VescMcConfig {
 
 export interface VescAppConfig {
   signature: number;
+  /** CAN ID of the controller itself (what VESC Tool shows), byte 4 of the APPCONF. */
+  controller_id?: number;
   app_to_use: number;
   tc_enabled: boolean;
   tc_max_diff: number;
@@ -527,6 +529,7 @@ export function parseAppConf(payload: Uint8Array): VescAppConfig {
 
   return {
     signature,
+    controller_id: payload.length > 4 ? payload[4] : undefined,
     app_to_use,
     tc_enabled,
     tc_max_diff,

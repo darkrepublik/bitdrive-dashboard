@@ -22,6 +22,7 @@ import { useVescStore } from '../store/useVescStore';
 import { TRANSLATIONS } from '../utils/translations';
 import VescBLE, { BleDevice } from '../ble/VescBLE';
 import { currentPollHz } from '../hooks/useLowPowerMonitor';
+import { getEscLabel, resolvePolledEscIds } from '../utils/escIds';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -121,6 +122,7 @@ export const DevicesScreen = () => {
   const isScanning = useVescStore((state) => state.isScanning);
   const setIsScanning = useVescStore((state) => state.setIsScanning);
   const polledEscIds = useVescStore((state) => state.polledEscIds);
+  const localCanId = useVescStore((state) => state.localCanId);
 
   const isLight = settings.theme === 'light';
   const isAmoled = !isLight && settings.amoled_mode === true;
@@ -236,18 +238,17 @@ export const DevicesScreen = () => {
         }
 
         try {
+          // The scan is authoritative when the bus answers; with no answer keep the saved IDs.
           const canIds = await VescBLE.scanCanDevices();
           const currentPolled = useVescStore.getState().polledEscIds;
-          const activeEscs = Array.from(new Set([0, ...currentPolled, ...canIds])).sort(
-            (a, b) => a - b,
-          );
+          const activeEscs = resolvePolledEscIds(canIds, currentPolled);
           console.log('[UI] Detected active ESCs:', activeEscs);
           useVescStore.getState().setPolledEscIds(activeEscs);
           VescBLE.startPolling(activeEscs, currentPollHz());
         } catch (err) {
           console.error('[UI] CAN scan error:', err);
           const currentPolled = useVescStore.getState().polledEscIds;
-          const fallback = currentPolled.length > 0 ? currentPolled : [0, 1];
+          const fallback = currentPolled.length > 0 ? currentPolled : [0];
           useVescStore.getState().setPolledEscIds(fallback);
           VescBLE.startPolling(fallback, currentPollHz());
         }
@@ -427,7 +428,7 @@ export const DevicesScreen = () => {
               const isActive = activeEscId === escId;
               const ESC_COLORS = ['#6C63FF', '#00D4FF', '#FF6B6B', '#1DD1A1', '#FF9F43'];
               const activeColor = ESC_COLORS[index % ESC_COLORS.length];
-              const label = escId === 0 ? 'ESC 0 (MASTER)' : `ESC ${escId} (SLAVE)`;
+              const label = getEscLabel(escId, localCanId);
 
               return (
                 <Pressable

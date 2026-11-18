@@ -22,6 +22,7 @@ import type { LowPowerSetting } from '../utils/lowPower';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { Accelerometer } from 'expo-sensors';
+import { resolvePolledEscIds } from '../utils/escIds';
 
 export interface VescSettings {
   motor_poles: number;
@@ -105,6 +106,8 @@ interface VescState {
   tractionControlEnabled: boolean;
   /** Reason the last traction control change failed (null when it succeeded). */
   tractionControlError: string | null;
+  /** Real CAN ID (controller_id) of the controller the phone is connected to, if known. */
+  localCanId: number | null;
   mcConfigs: Record<number, VescMcConfig>;
   appConfigs: Record<number, VescAppConfig>;
   isConfigLoading: boolean;
@@ -370,6 +373,7 @@ export const useVescStore = create<VescState>((set, get) => ({
   driveModeProfiles: DEFAULT_DRIVE_MODE_PROFILES,
   tractionControlEnabled: true,
   tractionControlError: null,
+  localCanId: null,
   mcConfigs: {},
   appConfigs: {},
   isConfigLoading: false,
@@ -444,9 +448,9 @@ export const useVescStore = create<VescState>((set, get) => ({
   scanCanDevices: async () => {
     try {
       const detected = await VescBLE.scanCanDevices();
-      // Keep master (0) and ONLY the actual responding CAN bus slave IDs
-      const validSlaves = detected.filter((id) => id > 0 && id < 255);
-      const activeEscs = Array.from(new Set([0, ...validSlaves])).sort((a, b) => a - b);
+      // Keep master (0) and ONLY the actual responding CAN bus slave IDs.
+      // No answer from the bus keeps the current list untouched.
+      const activeEscs = resolvePolledEscIds(detected, get().polledEscIds);
       get().setPolledEscIds(activeEscs);
       if (get().connectionState === 'connected') {
         VescBLE.startPolling(activeEscs, 10);
@@ -952,6 +956,7 @@ export const useVescStore = create<VescState>((set, get) => ({
         set((s) => ({
           appConfigs: { ...s.appConfigs, [0]: appCfg },
           tractionControlEnabled: appCfg.tc_enabled,
+          localCanId: appCfg.controller_id ?? null,
         }));
         console.log('[STORE] Pre-fetched APPCONF for ESC 0, TC is:', appCfg.tc_enabled);
       } catch (appErr) {

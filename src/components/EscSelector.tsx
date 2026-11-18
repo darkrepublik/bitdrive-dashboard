@@ -5,6 +5,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useVescStore } from '../store/useVescStore';
 import * as Haptics from 'expo-haptics';
+import { getEscLabel } from '../utils/escIds';
 
 interface EscSelectorProps {
   onSelect?: (escId: number) => void;
@@ -13,6 +14,7 @@ interface EscSelectorProps {
 export const EscSelector: React.FC<EscSelectorProps> = ({ onSelect }) => {
   const activeEscId = useVescStore((state) => state.activeEscId);
   const polledEscIds = useVescStore((state) => state.polledEscIds);
+  const localCanId = useVescStore((state) => state.localCanId);
   const setActiveEscId = useVescStore((state) => state.setActiveEscId);
   const connectionState = useVescStore((state) => state.connectionState);
 
@@ -36,7 +38,7 @@ export const EscSelector: React.FC<EscSelectorProps> = ({ onSelect }) => {
       {polledEscIds.map((escId, index) => {
         const isActive = activeEscId === escId;
         const activeColor = ESC_COLORS[index % ESC_COLORS.length];
-        const label = escId === 0 ? 'ESC 0 (MASTER)' : `ESC ${escId} (SLAVE)`;
+        const label = getEscLabel(escId, localCanId);
 
         return (
           <Pressable
