@@ -533,8 +533,48 @@ export function parseAppConf(payload: Uint8Array): VescAppConfig {
 }
 
 /**
- * Returns a new appconf buffer with updated traction control status,
- * updating PPM, ADC, and Chuk sections so it works regardless of active input app.
+ * Byte offsets inside the COMM_GET_APPCONF payload for the PPM / ADC / Chuk
+ * sections: `multi_esc` (bool), `tc` (bool), `tc_max_diff` (float32_auto, 4 bytes).
+ * These offsets depend on the firmware's APPCONF layout, so they must be checked
+ * with `validateAppConfTcLayout` before being used to patch a buffer.
+ */
+const APPCONF_TC_SECTIONS = [
+  { multiEsc: 74, tc: 75, maxDiff: 76 }, // PPM
+  { multiEsc: 131, tc: 132, maxDiff: 133 }, // ADC
+  { multiEsc: 175, tc: 176, maxDiff: 177 }, // Chuk
+] as const;
+
+const APPCONF_TC_MAX_DIFF_LIMIT = 100000;
+
+/**
+ * Checks that an APPCONF buffer really has the layout assumed by
+ * `updateAppConfTractionControl`. A COMM_SET_APPCONF write is persisted to flash,
+ * so patching the wrong bytes would corrupt the controller configuration.
+ * Every section must hold boolean bytes (0/1) and a sane tc_max_diff.
+ */
+export function validateAppConfTcLayout(
+  rawBuffer: Uint8Array,
+): { ok: true } | { ok: false; reason: string } {
+  const lastSection = APPCONF_TC_SECTIONS[APPCONF_TC_SECTIONS.length - 1];
+  if (rawBuffer.length < lastSection.maxDiff + 4) {
+    return { ok: false, reason: `APPCONF too short (${rawBuffer.length} bytes)` };
+  }
+  for (const section of APPCONF_TC_SECTIONS) {
+    if (rawBuffer[section.multiEsc] > 1 || rawBuffer[section.tc] > 1) {
+      return { ok: false, reason: `Unexpected APPCONF layout at byte ${section.multiEsc}` };
+    }
+    const maxDiff = readFloat32Auto(rawBuffer, section.maxDiff);
+    if (!Number.isFinite(maxDiff) || maxDiff < 0 || maxDiff > APPCONF_TC_MAX_DIFF_LIMIT) {
+      return { ok: false, reason: `Unexpected tc_max_diff at byte ${section.maxDiff}` };
+    }
+  }
+  return { ok: true };
+}
+
+/**
+ * Returns a new appconf buffer with the traction control flag (`tc`) updated in the
+ * PPM, ADC, and Chuk sections so it works regardless of the active input app.
+ * Only the three `tc` bytes are modified: `multi_esc` and every other field are left untouched.
  */
 export function updateAppConfTractionControl(
   rawBuffer: Uint8Array,
@@ -543,23 +583,40 @@ export function updateAppConfTractionControl(
   const updated = new Uint8Array(rawBuffer);
   const tcVal = tcEnabled ? 1 : 0;
 
-  // Update PPM
-  if (updated.length > 75) {
-    updated[74] = tcVal; // multi_esc
-    updated[75] = tcVal; // tc
-  }
-  // Update ADC
-  if (updated.length > 132) {
-    updated[131] = tcVal; // multi_esc
-    updated[132] = tcVal; // tc
-  }
-  // Update Chuk
-  if (updated.length > 176) {
-    updated[175] = tcVal; // multi_esc
-    updated[176] = tcVal; // tc
+  for (const section of APPCONF_TC_SECTIONS) {
+    if (updated.length > section.tc) {
+      updated[section.tc] = tcVal;
+    }
   }
 
   return updated;
+}
+
+/**
+ * Compares an APPCONF read back from the controller with the one read before the write.
+ * The write is considered good only if the `tc` bytes hold the requested value and
+ * every other byte is identical to the original.
+ */
+export function verifyAppConfTcWrite(
+  original: Uint8Array,
+  readBack: Uint8Array,
+  tcEnabled: boolean,
+): { ok: true } | { ok: false; reason: string } {
+  if (readBack.length !== original.length) {
+    return {
+      ok: false,
+      reason: `APPCONF length changed (${original.length} -> ${readBack.length})`,
+    };
+  }
+  const tcVal = tcEnabled ? 1 : 0;
+  const tcOffsets = new Set<number>(APPCONF_TC_SECTIONS.map((s) => s.tc));
+  for (let i = 0; i < original.length; i++) {
+    const expected = tcOffsets.has(i) ? tcVal : original[i];
+    if (readBack[i] !== expected) {
+      return { ok: false, reason: `APPCONF byte ${i} differs after write` };
+    }
+  }
+  return { ok: true };
 }
 
 /**

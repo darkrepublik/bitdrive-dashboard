@@ -1,9 +1,11 @@
 // QuickControlsBar.tsx
 // Home Dashboard toolbar for quick drive mode changes (1, 2, 3, or Off) and Gear Limits configuration.
-// Strictly operates in temporary RAM (COMM_SET_MCCONF_TEMP, store: false) to protect VESC firmware from resets.
+// Drive modes and gear limits operate in temporary RAM (COMM_SET_MCCONF_TEMP, store: false).
+// EXCEPTION: the Traction Control button writes APPCONF, which the VESC persists to flash,
+// so it asks for confirmation and verifies the result (see VescBLE.writeAppConf).
 
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Alert } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useVescStore } from '../store/useVescStore';
@@ -104,8 +106,22 @@ export const QuickControlsBar: React.FC = () => {
             pressed && styles.buttonPressed,
           ]}
           onPress={() => {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            toggleTractionControl('all');
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            Alert.alert(t.tcConfirmTitle, t.tcConfirmMessage, [
+              { text: t.tcConfirmCancel, style: 'cancel' },
+              {
+                text: t.tcConfirmApply,
+                onPress: async () => {
+                  const ok = await toggleTractionControl('all');
+                  if (ok) {
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                  } else {
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                    Alert.alert(t.tcFailedTitle, t.tcFailedMessage);
+                  }
+                },
+              },
+            ]);
           }}
         >
           <MaterialCommunityIcons

@@ -140,6 +140,14 @@ export const TRANSLATIONS = {
     tractionControl: 'TRACTION CONTROL',
     tcOn: 'TC ON',
     tcOff: 'TC OFF',
+    tcConfirmTitle: 'Change traction control?',
+    tcConfirmMessage:
+      'Unlike the gear modes, this setting is saved permanently in the VESC controller (flash memory). Continue?',
+    tcConfirmApply: 'Apply',
+    tcConfirmCancel: 'Cancel',
+    tcFailedTitle: 'Traction control not changed',
+    tcFailedMessage:
+      'The VESC did not confirm the change or its configuration layout is not supported. Nothing was modified.',
     tcEnabled: 'Traction control active',
     tcDisabled: 'Traction control disabled',
     vescTuning: 'VESC TUNING',
@@ -362,6 +370,14 @@ export const TRANSLATIONS = {
     tractionControl: 'CONTROL DE TRACCIÓN',
     tcOn: 'TC ON',
     tcOff: 'TC OFF',
+    tcConfirmTitle: '¿Cambiar el control de tracción?',
+    tcConfirmMessage:
+      'A diferencia de los modos de marcha, este ajuste se guarda de forma permanente en el controlador VESC (memoria flash). ¿Continuar?',
+    tcConfirmApply: 'Aplicar',
+    tcConfirmCancel: 'Cancelar',
+    tcFailedTitle: 'Control de tracción sin cambios',
+    tcFailedMessage:
+      'El VESC no confirmó el cambio o su estructura de configuración no es compatible. No se modificó nada.',
     tcEnabled: 'Control de tracción activado',
     tcDisabled: 'Control de tracción desactivado',
     vescTuning: 'AJUSTE VESC',

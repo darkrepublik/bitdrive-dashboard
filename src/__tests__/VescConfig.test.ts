@@ -13,6 +13,8 @@ import {
   updateMcConfCurrents,
   parseAppConf,
   updateAppConfTractionControl,
+  validateAppConfTcLayout,
+  verifyAppConfTcWrite,
   parseMcConfTemp,
   readFloat32Auto,
   writeFloat32Auto,
@@ -155,6 +157,69 @@ describe('VescConfig & Protocol Extensions', () => {
       expect(disabledBuffer[132]).toBe(0);
       expect(disabledBuffer[176]).toBe(0);
       expect(parseAppConf(disabledBuffer).tc_enabled).toBe(false);
+    });
+
+    // Builds an APPCONF-shaped buffer that matches the offsets we patch.
+    const makeAppConf = (tc = 0, multiEsc = 1): Uint8Array => {
+      const buf = new Uint8Array(200);
+      buf[0] = 0x12;
+      buf[1] = 0x34;
+      for (const base of [74, 131, 175]) {
+        buf[base] = multiEsc; // multi_esc
+        buf[base + 1] = tc; // tc
+        writeFloat32Auto(buf, base + 2, 3000); // tc_max_diff
+      }
+      return buf;
+    };
+
+    it('only patches the tc bytes and never touches multi_esc or other fields', () => {
+      const original = makeAppConf(0, 0);
+      const updated = updateAppConfTractionControl(original, true);
+
+      const changed: number[] = [];
+      original.forEach((b, i) => {
+        if (updated[i] !== b) changed.push(i);
+      });
+      expect(changed).toEqual([75, 132, 176]);
+      expect(updated[74]).toBe(0);
+      expect(updated[131]).toBe(0);
+      expect(updated[175]).toBe(0);
+    });
+
+    it('accepts an APPCONF whose layout matches the patched offsets', () => {
+      expect(validateAppConfTcLayout(makeAppConf())).toEqual({ ok: true });
+    });
+
+    it('rejects an APPCONF that is too short', () => {
+      expect(validateAppConfTcLayout(new Uint8Array(100)).ok).toBe(false);
+    });
+
+    it('rejects an APPCONF whose boolean bytes are not 0/1 (layout mismatch)', () => {
+      const buf = makeAppConf();
+      buf[132] = 0x42;
+      expect(validateAppConfTcLayout(buf).ok).toBe(false);
+    });
+
+    it('rejects an APPCONF whose tc_max_diff is not a sane value (layout mismatch)', () => {
+      const buf = makeAppConf();
+      writeFloat32Auto(buf, 177, 9e9);
+      expect(validateAppConfTcLayout(buf).ok).toBe(false);
+    });
+
+    it('verifies a write only when tc bytes match and nothing else changed', () => {
+      const original = makeAppConf(0);
+      const expected = updateAppConfTractionControl(original, true);
+
+      expect(verifyAppConfTcWrite(original, expected, true)).toEqual({ ok: true });
+
+      const tcNotApplied = new Uint8Array(original);
+      expect(verifyAppConfTcWrite(original, tcNotApplied, true).ok).toBe(false);
+
+      const collateral = new Uint8Array(expected);
+      collateral[10] = 0x7f;
+      expect(verifyAppConfTcWrite(original, collateral, true).ok).toBe(false);
+
+      expect(verifyAppConfTcWrite(original, new Uint8Array(150), true).ok).toBe(false);
     });
   });
 
@@ -304,7 +369,7 @@ describe('VescConfig & Protocol Extensions', () => {
       expect(useVescStore.getState().polledEscIds).toContain(0);
     });
 
-    it('optimistically toggles traction control state', async () => {
+    it('toggles traction control state once the write is verified', async () => {
       const initialTc = useVescStore.getState().tractionControlEnabled;
       await useVescStore.getState().toggleTractionControl('all');
       expect(useVescStore.getState().tractionControlEnabled).toBe(!initialTc);

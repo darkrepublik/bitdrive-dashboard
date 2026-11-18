@@ -327,6 +327,21 @@ const syncGForceTracker = () => {
   }
 };
 
+/**
+ * Pushes the active gear mode (1-3) to the VESC as temporary RAM limits.
+ * Mode 0 (off) needs no push. Throws if the BLE write fails.
+ */
+async function pushActiveDriveMode(): Promise<void> {
+  const { driveMode, driveModeProfiles, settings } = useVescStore.getState();
+  if (!driveMode || driveMode < 1 || driveMode > 3) return;
+  await VescBLE.setDriveMode(driveMode, 'all', driveModeProfiles[driveMode], {
+    motor_poles: settings.motor_poles,
+    gear_ratio: settings.gear_ratio,
+    wheel_diameter_mm: settings.wheel_diameter_mm,
+  });
+  console.log(`[STORE] Hardware gear mode ${driveMode} parameters established in RAM`);
+}
+
 export const useVescStore = create<VescState>((set, get) => ({
   connectionState: 'disconnected',
   devices: [],
@@ -884,55 +899,27 @@ export const useVescStore = create<VescState>((set, get) => ({
   },
 
   setTractionControl: async (escId: number | 'all', enabled: boolean) => {
+    // Traction control is an input application feature managed by Master ESC 0.
+    // Unlike drive modes (RAM only), this is persisted to flash by the VESC, so the
+    // UI only changes once VescBLE.writeAppConf has verified the result by read-back.
+    const targetId = escId === 'all' ? 0 : escId;
+    set({ isConfigLoading: true });
     try {
-      // Traction control is an input application feature managed by Master ESC 0
-      const targetId = escId === 'all' ? 0 : escId;
-
-      // Optimistic update so UI toggles instantly
-      set((state) => {
-        const nextAppConfigs = { ...state.appConfigs };
-        const existing = nextAppConfigs[targetId];
-        if (existing) {
-          nextAppConfigs[targetId] = { ...existing, tc_enabled: enabled };
-        }
-        return {
-          tractionControlEnabled: enabled,
-          appConfigs: nextAppConfigs,
-          isConfigLoading: true,
-        };
-      });
-
-      AsyncStorage.setItem('vesc_tc_enabled', enabled ? 'true' : 'false').catch(() => {});
-
-      // Ensure we have the base buffer for ESC 0
-      let baseBuffer = get().appConfigs[targetId]?.rawBuffer;
-      if (!baseBuffer) {
-        try {
-          const fetched = await VescBLE.readAppConf(targetId);
-          baseBuffer = fetched.rawBuffer;
-          set((s) => ({
-            appConfigs: { ...s.appConfigs, [targetId]: fetched },
-          }));
-        } catch (readErr) {
-          console.warn(`[STORE] Could not pre-read APPCONF on ESC ${targetId}:`, readErr);
-        }
-      }
-
-      const ok = await VescBLE.writeAppConf(targetId, { tc_enabled: enabled }, baseBuffer);
-      if (ok) {
-        set((state) => {
-          const current = state.appConfigs[targetId];
-          return {
-            isConfigLoading: false,
-            appConfigs: current
-              ? { ...state.appConfigs, [targetId]: { ...current, tc_enabled: enabled } }
-              : state.appConfigs,
-          };
-        });
-      } else {
-        set({ isConfigLoading: false });
-      }
-      return ok;
+      const verified = await VescBLE.writeAppConf(targetId, { tc_enabled: enabled });
+      set((state) => ({
+        isConfigLoading: false,
+        tractionControlEnabled: verified.tc_enabled,
+        appConfigs: { ...state.appConfigs, [targetId]: verified },
+      }));
+      AsyncStorage.setItem('vesc_tc_enabled', verified.tc_enabled ? 'true' : 'false').catch(
+        () => {},
+      );
+      // The firmware re-applies its configuration after an APPCONF write, so push the
+      // active gear limits again to keep the controller in sync with the UI.
+      await pushActiveDriveMode().catch((modeErr) =>
+        console.warn('[STORE] Could not re-apply drive mode after TC change:', modeErr),
+      );
+      return true;
     } catch (err) {
       set({ isConfigLoading: false });
       console.error('[STORE] Failed to set traction control:', err);
@@ -948,20 +935,8 @@ export const useVescStore = create<VescState>((set, get) => ({
   syncHardwareOnConnect: async () => {
     try {
       console.log('[STORE] Synchronizing hardware gear mode on connect...');
-      const state = get();
-      const currentMode = state.driveMode;
-      const settings = state.settings;
-
       // Establish drive mode / gear limits on VESC RAM strictly temporarily if active
-      if (currentMode && currentMode >= 1 && currentMode <= 3) {
-        const profile = state.driveModeProfiles[currentMode];
-        await VescBLE.setDriveMode(currentMode, 'all', profile, {
-          motor_poles: settings.motor_poles,
-          gear_ratio: settings.gear_ratio,
-          wheel_diameter_mm: settings.wheel_diameter_mm,
-        });
-        console.log(`[STORE] Hardware gear mode ${currentMode} parameters established in RAM`);
-      }
+      await pushActiveDriveMode();
 
       // Pre-fetch Master ESC 0 App Configuration (TC) so UI accurately reflects hardware TC
       try {

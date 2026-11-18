@@ -22,6 +22,8 @@ import {
   updateMcConfCurrents,
   parseAppConf,
   updateAppConfTractionControl,
+  validateAppConfTcLayout,
+  verifyAppConfTcWrite,
   parseMcConfTemp,
   COMM_PACKET_ID,
 } from './VescPacket';
@@ -701,13 +703,23 @@ class VescBLEManager {
   }
 
   /**
-   * Writes modified App Configuration (Traction Control) to ESC.
+   * Sets the Traction Control flag in the ESC's App Configuration.
+   *
+   * WARNING: unlike drive modes (COMM_SET_MCCONF_TEMP, RAM only), COMM_SET_APPCONF is
+   * PERSISTED TO FLASH by the firmware and there is no temporary variant. To keep that
+   * write safe this method:
+   *  1. reads a fresh APPCONF (never a cached one, which may be stale),
+   *  2. refuses to write if the buffer does not match the layout we patch,
+   *  3. skips the flash write if TC already has the requested value,
+   *  4. patches only the `tc` bytes (never `multi_esc` or anything else),
+   *  5. reads the config back and verifies only those bytes changed, restoring the
+   *     original buffer if anything else differs.
+   * Throws on any failure. Resolves with the verified configuration.
    */
   public async writeAppConf(
     escId: number,
     options: { tc_enabled: boolean },
-    baseBuffer?: Uint8Array,
-  ): Promise<boolean> {
+  ): Promise<VescAppConfig> {
     if (this.isMockMode) {
       const existing = this.mockAppConfigs[escId] || {
         signature: 12345678,
@@ -719,33 +731,54 @@ class VescBLEManager {
       existing.tc_enabled = options.tc_enabled;
       this.mockAppConfigs[escId] = existing;
       console.log(`[MOCK BLE] Updated Traction Control on ESC ${escId} to ${options.tc_enabled}`);
-      return true;
+      return { ...existing };
     }
 
     if (!this.connectedDevice) {
       throw new Error('Not connected to VESC');
     }
 
-    let buffer = baseBuffer;
-    if (!buffer) {
-      const currentApp = await this.readAppConf(escId);
-      buffer = currentApp.rawBuffer;
+    const current = await this.readAppConf(escId);
+    const original = current.rawBuffer;
+
+    const layout = validateAppConfTcLayout(original);
+    if (!layout.ok) {
+      throw new Error(`Refusing to write APPCONF: ${layout.reason}`);
     }
 
-    const updatedBuffer = updateAppConfTractionControl(buffer, options.tc_enabled);
+    const updatedBuffer = updateAppConfTractionControl(original, options.tc_enabled);
+    if (updatedBuffer.every((b, i) => b === original[i])) {
+      // Already in the requested state: avoid a pointless flash write.
+      return current;
+    }
 
-    const packet =
-      escId === 0
-        ? buildSetAppConf(updatedBuffer)
-        : buildForwardCan(
-            escId,
-            new Uint8Array([COMM_PACKET_ID.COMM_SET_APPCONF, ...updatedBuffer]),
-          );
+    const sendAppConf = (buffer: Uint8Array) =>
+      this.writeRaw(
+        escId === 0
+          ? buildSetAppConf(buffer)
+          : buildForwardCan(escId, new Uint8Array([COMM_PACKET_ID.COMM_SET_APPCONF, ...buffer])),
+      );
 
-    await this.writeRaw(packet);
-    // Allow VESC flash storage a short moment to persist before next commands
-    await new Promise((r) => setTimeout(r, 80));
-    return true;
+    await sendAppConf(updatedBuffer);
+    // Allow VESC flash storage a moment to persist before reading back
+    await new Promise((r) => setTimeout(r, 300));
+
+    const readBack = await this.readAppConf(escId);
+    const verdict = verifyAppConfTcWrite(original, readBack.rawBuffer, options.tc_enabled);
+    if (!verdict.ok) {
+      // Something other than the tc flag changed (or the write was ignored): restore.
+      const untouched = readBack.rawBuffer.every((b, i) => b === original[i]);
+      if (!untouched) {
+        try {
+          await sendAppConf(original);
+          await new Promise((r) => setTimeout(r, 300));
+        } catch (restoreErr) {
+          console.error('[BLE] Failed to restore original APPCONF:', restoreErr);
+        }
+      }
+      throw new Error(`APPCONF verification failed: ${verdict.reason}`);
+    }
+    return readBack;
   }
 
   /**
