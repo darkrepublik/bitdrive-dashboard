@@ -4,7 +4,21 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.39 (code 39) - [Current]
+## 📱 Version 1.0.40 (code 40) - [Current]
+**Release Date:** November 18, 2026  
+**Type:** TC Notice Option & Speed Color Fix
+
+### 🛠️ Changes Implemented:
+- **Aviso del Control de Tracción (TC):**
+  - El aviso de cambio permanente ahora ofrece "Aplicar y no volver a avisar". Con esa opción el botón TC aplica el cambio directamente.
+  - En Ajustes hay un nuevo interruptor "AVISO DEL CONTROL DE TRACCIÓN" para volver a activar el aviso cuando se quiera.
+  - Si el cambio falla, el motivo se sigue mostrando.
+- **Color de la velocidad:**
+  - El número de velocidad del dashboard Pixelated vuelve a su color lima/amarillo (`#D4FF00` en tema oscuro, `#7E9B00` en claro). El modo de bajo consumo lo convertía a gris y se veía blanco; ahora conserva su color.
+
+---
+
+## 📱 Version 1.0.39 (code 39)
 **Release Date:** November 18, 2026  
 **Type:** Traction Control Support for VESC 7.00
 
