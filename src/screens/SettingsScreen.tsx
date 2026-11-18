@@ -877,6 +877,27 @@ export const SettingsScreen = () => {
 
             <View style={styles.divider} />
 
+            {/* Display meter toggle (diagnostic) */}
+            <View style={styles.settingRow}>
+              <View style={styles.labelCol}>
+                <Text style={[styles.settingLabel, { color: themeText }]}>{t.displayMeter}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.displayMeterDesc}
+                </Text>
+              </View>
+              <Switch
+                value={!!settings.show_display_meter}
+                onValueChange={async (val) => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  await updateSettings({ show_display_meter: val });
+                }}
+                trackColor={{ false: '#333344', true: '#6C63FF' }}
+                thumbColor={settings.show_display_meter ? '#FFFFFF' : '#888899'}
+              />
+            </View>
+
+            <View style={styles.divider} />
+
             {/* Traction control notice toggle */}
             <View style={styles.settingRow}>
               <View style={styles.labelCol}>

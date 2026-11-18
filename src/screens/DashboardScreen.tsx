@@ -21,6 +21,7 @@ import { useVescStore } from '../store/useVescStore';
 import { ConnectionStatusPill } from '../components/ConnectionStatusPill';
 import { FaultBanner } from '../components/FaultBanner';
 import { QuickControlsBar } from '../components/QuickControlsBar';
+import { DisplayMeter } from '../components/DisplayMeter';
 import { BitDriveLogo } from '../components/BitDriveLogo';
 import { Gt3DashboardView } from '../components/Gt3DashboardView';
 import { MinimalDashboardView } from '../components/MinimalDashboardView';
@@ -572,6 +573,9 @@ export const DashboardScreen = () => {
           <ConnectionStatusPill />
         </View>
       </View>
+
+      {/* Optional display meter (Hz + drawn fps) */}
+      {settings.show_display_meter && <DisplayMeter />}
 
       {/* Fault diagnostic banner overlay */}
       <FaultBanner />

@@ -49,6 +49,8 @@ export interface VescSettings {
   auto_record_logs?: boolean;
   /** Skip the "saved permanently in the VESC" notice before changing traction control. */
   tc_confirm_skip?: boolean;
+  /** Shows a small badge with the panel refresh rate and the frames drawn per second. */
+  show_display_meter?: boolean;
   auto_connect_last_device?: boolean;
   use_gforce?: boolean;
   gforce_only_connected?: boolean;
@@ -175,6 +177,7 @@ const DEFAULT_SETTINGS: VescSettings = {
   use_gps_speed: false,
   auto_record_logs: false,
   tc_confirm_skip: false,
+  show_display_meter: false,
   auto_connect_last_device: false,
   use_gforce: true,
   gforce_only_connected: true,

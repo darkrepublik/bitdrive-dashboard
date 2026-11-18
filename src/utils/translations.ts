@@ -147,6 +147,8 @@ export const TRANSLATIONS = {
     tcConfirmApply: 'Apply',
     tcConfirmCancel: 'Cancel',
     tcConfirmApplyNoAsk: "Apply, don't ask again",
+    displayMeter: 'DISPLAY METER',
+    displayMeterDesc: 'Show the screen refresh rate (Hz) and the frames the app draws per second',
     tcNoticeSetting: 'TC CHANGE NOTICE',
     tcNoticeSettingDesc:
       'Warn that traction control is saved permanently in the VESC before changing it',
@@ -383,6 +385,9 @@ export const TRANSLATIONS = {
     tcConfirmApply: 'Aplicar',
     tcConfirmCancel: 'Cancelar',
     tcConfirmApplyNoAsk: 'Aplicar y no volver a avisar',
+    displayMeter: 'MEDIDOR DE PANTALLA',
+    displayMeterDesc:
+      'Mostrar la frecuencia de la pantalla (Hz) y los cuadros por segundo que dibuja la app',
     tcNoticeSetting: 'AVISO DEL CONTROL DE TRACCIÓN',
     tcNoticeSettingDesc:
       'Avisar que el control de tracción se guarda de forma permanente en el VESC antes de cambiarlo',

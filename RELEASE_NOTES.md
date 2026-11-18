@@ -4,7 +4,19 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.42 (code 42) - [Current]
+## 📱 Version 1.0.43 (code 43) - [Current]
+**Release Date:** November 18, 2026  
+**Type:** Display Meter
+
+### 🛠️ Changes Implemented:
+- **Medidor de pantalla (opcional):**
+  - Nuevo ajuste "MEDIDOR DE PANTALLA" (apagado por defecto). Al encenderlo aparece una etiqueta en el dashboard con la frecuencia real de la pantalla en Hz y los cuadros por segundo que dibuja la app, por ejemplo `20 Hz · 10 fps`.
+  - Sirve para comprobar que el modo bajo consumo baja la frecuencia de la pantalla.
+- **Bajo consumo:** la app vuelve a leer el estado de batería del sistema al volver a primer plano, porque los eventos de batería pueden perderse mientras está en segundo plano.
+
+---
+
+## 📱 Version 1.0.42 (code 42)
 **Release Date:** November 18, 2026  
 **Type:** Lower Refresh Rate in Low-Power Mode
 

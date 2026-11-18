@@ -37,3 +37,25 @@ export async function getRefreshRateInfo(): Promise<RefreshRateInfo | null> {
   if (!native?.getRefreshRateInfo) return null;
   return native.getRefreshRateInfo();
 }
+
+export interface FrameCounterReading {
+  frames: number;
+  elapsedMs: number;
+}
+
+/** Starts counting the frames the app draws (Android only). Resolves false when unavailable. */
+export async function startFrameCounter(): Promise<boolean> {
+  if (!native?.startFrameCounter) return false;
+  return native.startFrameCounter();
+}
+
+export async function stopFrameCounter(): Promise<boolean> {
+  if (!native?.stopFrameCounter) return false;
+  return native.stopFrameCounter();
+}
+
+/** Frames drawn since the previous read, with the elapsed time. */
+export async function readFrameCounter(): Promise<FrameCounterReading | null> {
+  if (!native?.readFrameCounter) return null;
+  return native.readFrameCounter();
+}

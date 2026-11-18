@@ -25,15 +25,22 @@ export function useLowPowerMonitor(): void {
   useEffect(() => {
     let mounted = true;
 
-    Battery.getPowerStateAsync()
-      .then((state) => {
-        if (!mounted) return;
-        setLowPowerInputs({
-          systemLowPower: state.lowPowerMode,
-          batteryLevel: state.batteryLevel >= 0 ? state.batteryLevel : null,
-        });
-      })
-      .catch(() => {});
+    const readPowerState = () =>
+      Battery.getPowerStateAsync()
+        .then((state) => {
+          if (!mounted) return;
+          setLowPowerInputs({
+            systemLowPower: state.lowPowerMode,
+            batteryLevel: state.batteryLevel >= 0 ? state.batteryLevel : null,
+          });
+        })
+        .catch(() => {});
+
+    readPowerState();
+    // Battery events can be missed while the app is in the background, so re-read on resume.
+    const appStateSub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') readPowerState();
+    });
 
     // Subscriptions may be missing on unsupported platforms (web, some test mocks).
     let powerSub: { remove?: () => void } | undefined;
@@ -51,6 +58,7 @@ export function useLowPowerMonitor(): void {
 
     return () => {
       mounted = false;
+      appStateSub.remove();
       powerSub?.remove?.();
       levelSub?.remove?.();
     };
