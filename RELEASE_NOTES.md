@@ -4,7 +4,23 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.37 (code 37) - [Current]
+## 📱 Version 1.0.38 (code 38) - [Current]
+**Release Date:** November 18, 2026  
+**Type:** Traction Control Layout Fix & ESC ID Fix
+
+### 🛠️ Changes Implemented:
+- **Control de Tracción (TC) por versión de firmware:**
+  - El flag `tc` de la app Chuk se escribía en el byte 176 cuando en firmware 6.x está en el 170, y en firmware 5.x todos los offsets son distintos. Ahora la app elige los offsets según la firma de la configuración del VESC (tabla para firmware 5.00-5.03 y 6.00-6.06, calculada del código fuente de VESC) y no escribe nada si la firma es desconocida.
+  - El estado de TC se lee con los offsets de su firmware.
+  - Si el cambio falla, el aviso muestra el motivo (por ejemplo, la firma no compatible).
+- **IDs de ESC:**
+  - El controlador conectado por Bluetooth ya no se llama "ESC 0": se muestra con su ID CAN real (`controller_id`), el mismo que ve VESC Tool.
+  - Un escaneo CAN con respuesta reemplaza la lista guardada de IDs, eliminando ESC fantasma de sesiones anteriores o del modo demo. Sin respuesta se conserva la lista guardada.
+  - Se quitó el relleno inventado `[0, 1]` cuando falla el escaneo.
+
+---
+
+## 📱 Version 1.0.37 (code 37)
 **Release Date:** November 18, 2026  
 **Type:** In-App Updater Fix
 
