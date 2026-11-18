@@ -4,7 +4,21 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.36 (code 36) - [Current]
+## 📱 Version 1.0.37 (code 37) - [Current]
+**Release Date:** November 18, 2026  
+**Type:** In-App Updater Fix
+
+### 🛠️ Changes Implemented:
+- **Botón "Instalar ahora" de la actualización dentro de la app:**
+  - El módulo nativo `BitDriveNative` nunca se registraba (era un módulo Expo que nada enlazaba), por lo que la app usaba un sustituto vacío y `installApk` no hacía nada tras descargar el APK.
+  - Ahora es un módulo nativo clásico registrado en `BitDrivePackage`, igual que el de refresco de pantalla. Abre el instalador de paquetes de Android o la pantalla de permiso de "instalar apps desconocidas".
+  - Si el módulo nativo no estuviera disponible, la app abre la descarga en el navegador en lugar de quedarse sin responder.
+  - Con el módulo registrado también funcionan el servicio BLE en segundo plano y los datos del widget.
+- **Nota:** la versión 1.0.36 trae este fallo, por lo que debe actualizarse manualmente descargando el APK desde la página del release.
+
+---
+
+## 📱 Version 1.0.36 (code 36)
 **Release Date:** November 18, 2026  
 **Type:** Traction Control Safety Fix & Display Refresh Hint
 
