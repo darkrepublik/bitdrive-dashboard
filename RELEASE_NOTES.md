@@ -4,7 +4,20 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.38 (code 38) - [Current]
+## 📱 Version 1.0.39 (code 39) - [Current]
+**Release Date:** November 18, 2026  
+**Type:** Traction Control Support for VESC 7.00
+
+### 🛠️ Changes Implemented:
+- **Control de Tracción (TC) en firmware VESC 7.00:**
+  - La tabla de diseños de configuración por firma no incluía el firmware 7.00 (el de los Spintend Ubox), por lo que el botón TC se negaba a escribir y mostraba "Unsupported APPCONF signature 2384027283".
+  - Se añadieron la firma de VESC 7.00 y la de la rama de desarrollo 7.x, con offsets calculados del código fuente de VESC. Los bytes `tc` de PPM, ADC y Chuk quedan en 75, 132 y 170 para 7.00.
+  - Se mantiene la protección: lectura fresca, validación, escritura solo del flag `tc`, relectura y restauración si cambia algo más.
+  - Nota: el TC solo actúa si `multi_esc` está activo y la app de entrada activa soporta TC (PPM, ADC o Chuk).
+
+---
+
+## 📱 Version 1.0.38 (code 38)
 **Release Date:** November 18, 2026  
 **Type:** Traction Control Layout Fix & ESC ID Fix
 
