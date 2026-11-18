@@ -4,7 +4,17 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.43 (code 43) - [Current]
+## 📱 Version 1.0.44 (code 44) - [Current]
+**Release Date:** November 18, 2026  
+**Type:** Low-Power Detection Fix
+
+### 🛠️ Changes Implemented:
+- **Detección del bajo consumo más fiable:** en una prueba en el Fold 8 con la batería simulada al 15 %, la app no entró en bajo consumo hasta que se reanudó. Los eventos de batería pueden llegar tarde, así que ahora la app también lee el estado de batería del sistema cada 20 segundos mientras está abierta (además de al volver a primer plano).
+- **Medidor de pantalla:** la etiqueta ahora queda justo debajo de la barra de estado.
+
+---
+
+## 📱 Version 1.0.43 (code 43)
 **Release Date:** November 18, 2026  
 **Type:** Display Meter
 
