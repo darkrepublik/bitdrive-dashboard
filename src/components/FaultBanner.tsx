@@ -6,6 +6,7 @@ import { StyleSheet, Text, View, Animated } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useVescStore } from '../store/useVescStore';
+import { useDashboardColor } from '../hooks/useDashboardColor';
 
 const FAULT_NAMES: Record<number, string> = {
   0: 'NONE',
@@ -26,6 +27,7 @@ export const FaultBanner = () => {
   const activeEscId = useVescStore((state) => state.activeEscId);
   const values = useVescStore((state) => state.values[activeEscId]);
   const connectionState = useVescStore((state) => state.connectionState);
+  const dc = useDashboardColor();
 
   const faultCode = connectionState === 'connected' ? values?.fault_code || 0 : 0;
   const faultName = FAULT_NAMES[faultCode] || `UNKNOWN_FAULT_${faultCode}`;
@@ -65,15 +67,19 @@ export const FaultBanner = () => {
       style={[
         styles.container,
         {
+          backgroundColor: dc('#FF3D5A'),
+          shadowColor: dc('#FF3D5A'),
           transform: [{ translateY }],
           opacity,
         },
       ]}
     >
-      <MaterialCommunityIcons name="alert-decagram" size={20} color="#F0F0FF" />
+      <MaterialCommunityIcons name="alert-decagram" size={20} color={dc('#F0F0FF')} />
       <View style={styles.textContainer}>
-        <Text style={styles.title}>CRITICAL VESC FAULT CODE DETECTED</Text>
-        <Text style={styles.faultText}>
+        <Text style={[styles.title, { color: dc('rgba(255, 255, 255, 0.85)') }]}>
+          CRITICAL VESC FAULT CODE DETECTED
+        </Text>
+        <Text style={[styles.faultText, { color: dc('#F0F0FF') }]}>
           ESC {activeEscId}: {faultName} (Code {faultCode})
         </Text>
       </View>

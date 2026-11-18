@@ -7,6 +7,7 @@ import { useNavigation } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 import { useVescStore } from '../store/useVescStore';
 import { useLowPowerActive } from '../hooks/useLowPowerMonitor';
+import { useDashboardColor } from '../hooks/useDashboardColor';
 
 const PulsingDot = ({ color }: { color: string }) => {
   const pulseAnim = React.useRef(new Animated.Value(0)).current;
@@ -64,33 +65,34 @@ const PulsingDot = ({ color }: { color: string }) => {
 export const ConnectionStatusPill = () => {
   const connectionState = useVescStore((state) => state.connectionState);
   const navigation = useNavigation<any>();
+  const dc = useDashboardColor();
 
   const getStatusDetails = () => {
     switch (connectionState) {
       case 'connected':
         return {
           text: 'CONNECTED',
-          color: '#00E676', // Neon green
-          bg: 'rgba(0, 230, 118, 0.1)',
+          color: dc('#00E676'), // Neon green
+          bg: dc('rgba(0, 230, 118, 0.1)'),
         };
       case 'connecting':
         return {
           text: 'CONNECTING',
-          color: '#FFB300', // Amber
-          bg: 'rgba(255, 179, 0, 0.1)',
+          color: dc('#FFB300'), // Amber
+          bg: dc('rgba(255, 179, 0, 0.1)'),
         };
       case 'error':
         return {
           text: 'BLE ERROR',
-          color: '#FF3D5A', // Coral red
-          bg: 'rgba(255, 61, 90, 0.1)',
+          color: dc('#FF3D5A'), // Coral red
+          bg: dc('rgba(255, 61, 90, 0.1)'),
         };
       case 'disconnected':
       default:
         return {
           text: 'DISCONNECTED',
-          color: '#8888AA', // Steel desaturated
-          bg: 'rgba(136, 136, 170, 0.05)',
+          color: dc('#8888AA'), // Steel desaturated
+          bg: dc('rgba(136, 136, 170, 0.05)'),
         };
     }
   };

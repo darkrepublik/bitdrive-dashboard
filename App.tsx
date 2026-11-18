@@ -40,6 +40,7 @@ import { LogsScreen } from './src/screens/LogsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { useVescStore } from './src/store/useVescStore';
 import { useLowPowerMonitor, useLowPowerActive } from './src/hooks/useLowPowerMonitor';
+import { colorForMode } from './src/utils/monochrome';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { OnboardingScreen } from './src/components/OnboardingScreen';
 import { UpdateModal } from './src/components/UpdateModal';
@@ -85,15 +86,17 @@ function AppContent() {
   const isLight = settings.theme === 'light';
   // Low-power mode also forces the pure-black background: black OLED pixels draw no power.
   const isAmoled = !isLight && (settings.amoled_mode === true || lowPowerActive);
-  const activeTheme = isLight ? LightAppTheme : {
-    ...DarkAppTheme,
-    colors: {
-      ...DarkAppTheme.colors,
-      background: isAmoled ? '#000000' : '#0A0A0F',
-      card: isAmoled ? '#000000' : '#0D0D14',
-      border: isAmoled ? '#111116' : '#1C1C27',
-    },
-  };
+  const activeTheme = isLight
+    ? LightAppTheme
+    : {
+        ...DarkAppTheme,
+        colors: {
+          ...DarkAppTheme.colors,
+          background: isAmoled ? '#000000' : '#0A0A0F',
+          card: isAmoled ? '#000000' : '#0D0D14',
+          border: isAmoled ? '#111116' : '#1C1C27',
+        },
+      };
 
   // Load custom fonts asynchronously
   const [fontsLoaded] = useFonts({
@@ -250,13 +253,22 @@ function AppContent() {
                   <MaterialCommunityIcons name={iconName as any} size={size - 2} color={color} />
                 );
               },
-              tabBarActiveTintColor: '#6C63FF',
-              tabBarInactiveTintColor: isLight ? '#8888AA' : '#444466',
+              tabBarActiveTintColor: colorForMode('#6C63FF', lowPowerActive),
+              tabBarInactiveTintColor: colorForMode(
+                isLight ? '#8888AA' : '#444466',
+                lowPowerActive,
+              ),
               tabBarStyle: [
                 styles.tabBar,
                 {
-                  backgroundColor: isLight ? '#F5F5FA' : isAmoled ? '#000000' : '#0D0D14',
-                  borderColor: isLight ? '#E2E2EC' : isAmoled ? '#111116' : '#1C1C27',
+                  backgroundColor: colorForMode(
+                    isLight ? '#F5F5FA' : isAmoled ? '#000000' : '#0D0D14',
+                    lowPowerActive,
+                  ),
+                  borderColor: colorForMode(
+                    isLight ? '#E2E2EC' : isAmoled ? '#111116' : '#1C1C27',
+                    lowPowerActive,
+                  ),
                   height: 56 + bottomInset,
                   paddingBottom: bottomInset,
                   paddingTop: 8,

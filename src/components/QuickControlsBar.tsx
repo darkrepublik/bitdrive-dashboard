@@ -9,11 +9,13 @@ import { View, Text, StyleSheet, Pressable, Alert } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useVescStore } from '../store/useVescStore';
+import { useDashboardColor } from '../hooks/useDashboardColor';
 import { TRANSLATIONS } from '../utils/translations';
 import { GearLimitsModal } from './GearLimitsModal';
 
 export const QuickControlsBar: React.FC = () => {
   const settings = useVescStore((state) => state.settings);
+  const dc = useDashboardColor();
   const activeEscId = useVescStore((state) => state.activeEscId);
   const appConfigs = useVescStore((state) => state.appConfigs);
   const tractionControlEnabled = useVescStore((state) => state.tractionControlEnabled);
@@ -33,10 +35,10 @@ export const QuickControlsBar: React.FC = () => {
   const tcEnabled = activeApp !== undefined ? activeApp.tc_enabled : tractionControlEnabled;
 
   // Theming colors
-  const barBg = isAmoled ? '#000000' : isLight ? '#F5F5FA' : '#0D0D16';
-  const barBorder = isAmoled ? '#1A1A22' : isLight ? '#E2E2EC' : '#1C1C28';
-  const btnBg = isLight ? '#FFFFFF' : '#141424';
-  const btnBorder = isLight ? '#DCDCE6' : '#222238';
+  const barBg = isAmoled ? dc('#000000') : isLight ? dc('#F5F5FA') : dc('#0D0D16');
+  const barBorder = isAmoled ? dc('#1A1A22') : isLight ? dc('#E2E2EC') : dc('#1C1C28');
+  const btnBg = isLight ? dc('#FFFFFF') : dc('#141424');
+  const btnBorder = isLight ? dc('#DCDCE6') : dc('#222238');
 
   // Persisted to the VESC flash: the store only changes the button after verifying the result.
   const applyTractionControl = async () => {
@@ -54,9 +56,9 @@ export const QuickControlsBar: React.FC = () => {
   };
 
   const modes: Array<{ id: 1 | 2 | 3; label: string; color: string }> = [
-    { id: 1, label: t.mode1, color: '#00E676' }, // 1 ECO
-    { id: 2, label: t.mode2, color: '#00D2FF' }, // 2 STD
-    { id: 3, label: t.mode3, color: '#FF5252' }, // 3 PRO
+    { id: 1, label: t.mode1, color: dc('#00E676') }, // 1 ECO
+    { id: 2, label: t.mode2, color: dc('#00D2FF') }, // 2 STD
+    { id: 3, label: t.mode3, color: dc('#FF5252') }, // 3 PRO
   ];
 
   return (
@@ -90,7 +92,7 @@ export const QuickControlsBar: React.FC = () => {
                 <Text
                   style={[
                     styles.modeNumber,
-                    { color: isActive ? '#000000' : isLight ? '#111122' : '#FFFFFF' },
+                    { color: isActive ? dc('#000000') : isLight ? dc('#111122') : dc('#FFFFFF') },
                   ]}
                 >
                   {m.id}
@@ -98,7 +100,7 @@ export const QuickControlsBar: React.FC = () => {
                 <Text
                   style={[
                     styles.modeLabel,
-                    { color: isActive ? '#000000' : isLight ? '#555566' : '#8888AA' },
+                    { color: isActive ? dc('#000000') : isLight ? dc('#555566') : dc('#8888AA') },
                   ]}
                 >
                   {m.label}
@@ -116,8 +118,8 @@ export const QuickControlsBar: React.FC = () => {
           style={({ pressed }) => [
             styles.tcButton,
             {
-              backgroundColor: tcEnabled ? '#00E676' : btnBg,
-              borderColor: tcEnabled ? '#00E676' : btnBorder,
+              backgroundColor: tcEnabled ? dc('#00E676') : btnBg,
+              borderColor: tcEnabled ? dc('#00E676') : btnBorder,
             },
             pressed && styles.buttonPressed,
           ]}
@@ -143,12 +145,12 @@ export const QuickControlsBar: React.FC = () => {
           <MaterialCommunityIcons
             name="shield-car"
             size={15}
-            color={tcEnabled ? '#000000' : isLight ? '#777788' : '#777799'}
+            color={tcEnabled ? dc('#000000') : isLight ? dc('#777788') : dc('#777799')}
           />
           <Text
             style={[
               styles.tcButtonText,
-              { color: tcEnabled ? '#000000' : isLight ? '#333344' : '#8888AA' },
+              { color: tcEnabled ? dc('#000000') : isLight ? dc('#333344') : dc('#8888AA') },
             ]}
           >
             {tcEnabled ? t.tcOn : t.tcOff}
@@ -171,7 +173,7 @@ export const QuickControlsBar: React.FC = () => {
           }}
         >
           <MaterialCommunityIcons name="tune-variant" size={15} color="#00E676" />
-          <Text style={[styles.gearConfigButtonText, { color: '#00E676' }]}>
+          <Text style={[styles.gearConfigButtonText, { color: dc('#00E676') }]}>
             {lang === 'es' ? 'LÍMITES' : 'LIMITS'}
           </Text>
         </Pressable>

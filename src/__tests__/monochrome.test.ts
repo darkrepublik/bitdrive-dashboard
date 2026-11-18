@@ -1,4 +1,4 @@
-import { toMonochrome, colorForMode, STATUS_HUES } from '../utils/monochrome';
+import { toMonochrome, colorForMode } from '../utils/monochrome';
 
 describe('toMonochrome', () => {
   it('maps a hex color to its luminance gray', () => {
@@ -12,9 +12,19 @@ describe('toMonochrome', () => {
     expect(toMonochrome('#FFFFFF')).toBe('#ffffff');
   });
 
-  it('passes through non-6-digit formats', () => {
-    expect(toMonochrome('#FFF')).toBe('#FFF');
-    expect(toMonochrome('rgba(0,0,0,0.5)')).toBe('rgba(0,0,0,0.5)');
+  it('converts 3-digit hex colors', () => {
+    expect(toMonochrome('#FFF')).toBe('#ffffff');
+    expect(toMonochrome('#F00')).toBe('#4c4c4c'); // 0.299 * 255 = 76.2 → 76
+  });
+
+  it('converts rgb() and rgba() colors and keeps their alpha', () => {
+    expect(toMonochrome('rgba(255, 0, 0, 0.5)')).toBe('rgba(76, 76, 76, 0.5)');
+    expect(toMonochrome('rgb(0, 230, 118)')).toBe('rgb(148, 148, 148)'); // 0.587*230 + 0.114*118 = 148.46
+  });
+
+  it('passes through colors it cannot parse', () => {
+    expect(toMonochrome('transparent')).toBe('transparent');
+    expect(toMonochrome('#12')).toBe('#12');
   });
 });
 
@@ -27,18 +37,25 @@ describe('colorForMode', () => {
     expect(colorForMode('#6C63FF', true)).toBe(toMonochrome('#6C63FF'));
   });
 
-  it('keeps every status hue in low-power mode', () => {
-    for (const hue of STATUS_HUES) {
-      expect(colorForMode(hue, true)).toBe(hue);
+  it('grays every color in low-power mode, status and speed colors included', () => {
+    const colors = [
+      '#00E676', // ok
+      '#FFD600', // caution
+      '#FF9100', // warning
+      '#FF1744', // danger
+      '#00D4FF', // cold
+      '#D4FF00', // speed (dark theme)
+      '#7E9B00', // speed (light theme)
+      '#6C63FF',
+    ];
+    for (const color of colors) {
+      const out = colorForMode(color, true);
+      expect(out).toBe(toMonochrome(color));
+      expect(out).toMatch(/^#([0-9a-f]{2})\1\1$/);
     }
   });
 
-  it('keeps the speed readout color (lime) in low-power mode instead of graying it', () => {
-    expect(colorForMode('#D4FF00', true)).toBe('#D4FF00'); // dark theme speed
-    expect(colorForMode('#7E9B00', true)).toBe('#7E9B00'); // light theme speed
-  });
-
-  it('matches status hues case-insensitively', () => {
-    expect(colorForMode('#ff1744', true)).toBe('#ff1744');
+  it('matches colors case-insensitively', () => {
+    expect(colorForMode('#ff1744', true)).toBe(toMonochrome('#FF1744'));
   });
 });

@@ -3,6 +3,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { useDashboardColor } from '../hooks/useDashboardColor';
 
 interface BitDriveLogoProps {
   theme?: 'light' | 'dark';
@@ -24,7 +25,8 @@ const DASHBOARD_LETTERS = ['D', 'A', 'S', 'H', 'B', 'O', 'A', 'R', 'D'];
 
 export const BitDriveLogo = ({ theme = 'dark' }: BitDriveLogoProps) => {
   const isLight = theme === 'light';
-  const textColor = isLight ? '#000000' : '#FFFFFF';
+  const dc = useDashboardColor();
+  const textColor = dc(isLight ? '#000000' : '#FFFFFF');
 
   return (
     <View style={styles.container}>
@@ -42,7 +44,7 @@ export const BitDriveLogo = ({ theme = 'dark' }: BitDriveLogoProps) => {
         {DASHBOARD_LETTERS.map((letter, idx) => (
           <View
             key={`logo-sq-${idx}`}
-            style={[styles.square, { backgroundColor: LOGO_COLORS[idx] }]}
+            style={[styles.square, { backgroundColor: dc(LOGO_COLORS[idx]) }]}
           >
             <Text style={styles.squareText}>{letter}</Text>
           </View>

@@ -578,8 +578,8 @@ export const DashboardScreen = () => {
 
       {/* GPS Warning overlay banner */}
       {gpsError && settings.use_gps_speed && (
-        <View style={styles.gpsWarningBanner}>
-          <MaterialCommunityIcons name="alert" size={16} color="#FFFFFF" />
+        <View style={[styles.gpsWarningBanner, { backgroundColor: dc('#FF8F00') }]}>
+          <MaterialCommunityIcons name="alert" size={16} color={dc('#FFFFFF')} />
           <Text style={styles.gpsWarningText}>
             {gpsError === 'permission_denied'
               ? lang === 'es'
