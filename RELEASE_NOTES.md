@@ -4,7 +4,24 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.35 (code 35) - [Current]
+## 📱 Version 1.0.36 (code 36) - [Current]
+**Release Date:** November 18, 2026  
+**Type:** Traction Control Safety Fix & Display Refresh Hint
+
+### 🛠️ Changes Implemented:
+- **Control de Tracción (TC) seguro:**
+  - El botón TC escribía la configuración completa de la app del VESC (`COMM_SET_APPCONF`), que el controlador guarda de forma permanente en flash, modificando bytes en posiciones fijas y alternando también `multi_esc`. Con un firmware de estructura distinta esto podía corromper la configuración guardada.
+  - Ahora la app lee la configuración fresca, se niega a escribir si la estructura no es la esperada, modifica únicamente el indicador `tc` (nunca `multi_esc`), omite la escritura si ya tiene ese valor, relee y verifica el resultado y restaura la configuración original si cambió algo más.
+  - El botón solo cambia cuando el resultado está verificado; si falla, muestra un aviso y no modifica nada.
+  - Pide confirmación antes de aplicar, porque este ajuste se guarda de forma permanente en el VESC (a diferencia de los modos 1/2/3 y los límites, que siguen siendo temporales en RAM).
+  - Tras el cambio se reaplica el modo de marcha activo.
+  - Nota: el TC solo tiene efecto si `multi_esc` ya está activo en VESC Tool.
+- **Frecuencia de Pantalla en Bajo Consumo:**
+  - Pista nativa de tasa de refresco que solicita la menor frecuencia soportada por el panel mientras el modo bajo consumo está activo.
+
+---
+
+## 📱 Version 1.0.35 (code 35)
 **Release Date:** November 10, 2026  
 **Type:** Low-Power Mode & Type/Build Fixes
 
