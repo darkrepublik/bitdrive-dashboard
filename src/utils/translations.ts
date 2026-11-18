@@ -37,7 +37,8 @@ export const TRANSLATIONS = {
     amoledMode: 'AMOLED MODE',
     amoledModeDesc: 'Pure black background for OLED displays',
     lowPowerMode: 'LOW POWER MODE',
-    lowPowerModeDesc: 'Auto turns on with battery saver or below 20%. Lowers refresh and BLE polling.',
+    lowPowerModeDesc:
+      'Auto turns on with battery saver or below 20%. Lowers refresh and BLE polling.',
     lowPowerAuto: 'AUTO',
     lowPowerOn: 'ALWAYS',
     lowPowerOff: 'NEVER',
@@ -145,6 +146,10 @@ export const TRANSLATIONS = {
       'Unlike the gear modes, this setting is saved permanently in the VESC controller (flash memory). Continue?',
     tcConfirmApply: 'Apply',
     tcConfirmCancel: 'Cancel',
+    tcConfirmApplyNoAsk: "Apply, don't ask again",
+    tcNoticeSetting: 'TC CHANGE NOTICE',
+    tcNoticeSettingDesc:
+      'Warn that traction control is saved permanently in the VESC before changing it',
     tcFailedTitle: 'Traction control not changed',
     tcFailedMessage:
       'The VESC did not confirm the change or its configuration layout is not supported. Nothing was modified.',
@@ -199,7 +204,8 @@ export const TRANSLATIONS = {
     downloadUpdate: 'DOWNLOAD & INSTALL UPDATE',
     downloadingUpdate: 'Downloading update...',
     installingUpdate: 'Launching installer...',
-    installPermissionRequired: 'Permission needed: Please enable "Install unknown apps" for BitDrive.',
+    installPermissionRequired:
+      'Permission needed: Please enable "Install unknown apps" for BitDrive.',
     retryInstall: 'INSTALL NOW',
     remindLater: 'Remind Me Later',
     currentVersion: 'CURRENT',
@@ -264,7 +270,8 @@ export const TRANSLATIONS = {
     amoledMode: 'MODO AMOLED',
     amoledModeDesc: 'Fondo negro puro para pantallas OLED',
     lowPowerMode: 'MODO BAJO CONSUMO',
-    lowPowerModeDesc: 'Auto se activa con el ahorro de batería o debajo del 20 %. Reduce refresco y consultas BLE.',
+    lowPowerModeDesc:
+      'Auto se activa con el ahorro de batería o debajo del 20 %. Reduce refresco y consultas BLE.',
     lowPowerAuto: 'AUTO',
     lowPowerOn: 'SIEMPRE',
     lowPowerOff: 'NUNCA',
@@ -375,6 +382,10 @@ export const TRANSLATIONS = {
       'A diferencia de los modos de marcha, este ajuste se guarda de forma permanente en el controlador VESC (memoria flash). ¿Continuar?',
     tcConfirmApply: 'Aplicar',
     tcConfirmCancel: 'Cancelar',
+    tcConfirmApplyNoAsk: 'Aplicar y no volver a avisar',
+    tcNoticeSetting: 'AVISO DEL CONTROL DE TRACCIÓN',
+    tcNoticeSettingDesc:
+      'Avisar que el control de tracción se guarda de forma permanente en el VESC antes de cambiarlo',
     tcFailedTitle: 'Control de tracción sin cambios',
     tcFailedMessage:
       'El VESC no confirmó el cambio o su estructura de configuración no es compatible. No se modificó nada.',
@@ -430,7 +441,8 @@ export const TRANSLATIONS = {
     downloadUpdate: 'DESCARGAR E INSTALAR (.APK)',
     downloadingUpdate: 'Descargando actualización...',
     installingUpdate: 'Iniciando instalador...',
-    installPermissionRequired: 'Permiso requerido: Activa "Instalar aplicaciones desconocidas" para BitDrive.',
+    installPermissionRequired:
+      'Permiso requerido: Activa "Instalar aplicaciones desconocidas" para BitDrive.',
     retryInstall: 'INSTALAR AHORA',
     remindLater: 'Recordar más tarde',
     currentVersion: 'ACTUAL',

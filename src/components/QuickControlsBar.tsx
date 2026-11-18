@@ -20,6 +20,7 @@ export const QuickControlsBar: React.FC = () => {
   const driveMode = useVescStore((state) => state.driveMode);
   const setDriveMode = useVescStore((state) => state.setDriveMode);
   const toggleTractionControl = useVescStore((state) => state.toggleTractionControl);
+  const updateSettings = useVescStore((state) => state.updateSettings);
 
   const [gearModalVisible, setGearModalVisible] = useState(false);
 
@@ -36,6 +37,21 @@ export const QuickControlsBar: React.FC = () => {
   const barBorder = isAmoled ? '#1A1A22' : isLight ? '#E2E2EC' : '#1C1C28';
   const btnBg = isLight ? '#FFFFFF' : '#141424';
   const btnBorder = isLight ? '#DCDCE6' : '#222238';
+
+  // Persisted to the VESC flash: the store only changes the button after verifying the result.
+  const applyTractionControl = async () => {
+    const ok = await toggleTractionControl('all');
+    if (ok) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } else {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      const reason = useVescStore.getState().tractionControlError;
+      Alert.alert(
+        t.tcFailedTitle,
+        reason ? `${t.tcFailedMessage}\n\n${reason}` : t.tcFailedMessage,
+      );
+    }
+  };
 
   const modes: Array<{ id: 1 | 2 | 3; label: string; color: string }> = [
     { id: 1, label: t.mode1, color: '#00E676' }, // 1 ECO
@@ -107,22 +123,18 @@ export const QuickControlsBar: React.FC = () => {
           ]}
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            if (settings.tc_confirm_skip) {
+              applyTractionControl();
+              return;
+            }
             Alert.alert(t.tcConfirmTitle, t.tcConfirmMessage, [
               { text: t.tcConfirmCancel, style: 'cancel' },
+              { text: t.tcConfirmApply, onPress: applyTractionControl },
               {
-                text: t.tcConfirmApply,
-                onPress: async () => {
-                  const ok = await toggleTractionControl('all');
-                  if (ok) {
-                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                  } else {
-                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                    const reason = useVescStore.getState().tractionControlError;
-                    Alert.alert(
-                      t.tcFailedTitle,
-                      reason ? `${t.tcFailedMessage}\n\n${reason}` : t.tcFailedMessage,
-                    );
-                  }
+                text: t.tcConfirmApplyNoAsk,
+                onPress: () => {
+                  updateSettings({ tc_confirm_skip: true });
+                  applyTractionControl();
                 },
               },
             ]);

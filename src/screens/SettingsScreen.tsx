@@ -67,7 +67,9 @@ export const SettingsScreen = () => {
   );
   const [theme, setTheme] = useState<Required<VescSettings>['theme']>(settings.theme || 'dark');
   const [amoledMode, setAmoledMode] = useState(settings.amoled_mode ?? false);
-  const [lowPowerMode, setLowPowerMode] = useState<LowPowerSetting>(settings.low_power_mode ?? 'auto');
+  const [lowPowerMode, setLowPowerMode] = useState<LowPowerSetting>(
+    settings.low_power_mode ?? 'auto',
+  );
   const [keepScreenAwake, setKeepScreenAwake] = useState(settings.keep_screen_awake ?? true);
   const [useGpsSpeed, setUseGpsSpeed] = useState(settings.use_gps_speed ?? false);
   const [autoRecordLogs, setAutoRecordLogs] = useState(settings.auto_record_logs ?? false);
@@ -772,7 +774,11 @@ export const SettingsScreen = () => {
             <View
               style={[
                 styles.segmentedContainer,
-                { backgroundColor: isLight ? '#EAEAEA' : '#0A0A0F', borderColor: themeBorder, marginBottom: 12 },
+                {
+                  backgroundColor: isLight ? '#EAEAEA' : '#0A0A0F',
+                  borderColor: themeBorder,
+                  marginBottom: 12,
+                },
               ]}
             >
               {(['auto', 'on', 'off'] as const).map((mode) => {
@@ -866,6 +872,27 @@ export const SettingsScreen = () => {
                 }}
                 trackColor={{ false: '#333344', true: '#6C63FF' }}
                 thumbColor={autoRecordLogs ? '#FFFFFF' : '#888899'}
+              />
+            </View>
+
+            <View style={styles.divider} />
+
+            {/* Traction control notice toggle */}
+            <View style={styles.settingRow}>
+              <View style={styles.labelCol}>
+                <Text style={[styles.settingLabel, { color: themeText }]}>{t.tcNoticeSetting}</Text>
+                <Text style={[styles.settingDesc, { color: themeDescColor }]}>
+                  {t.tcNoticeSettingDesc}
+                </Text>
+              </View>
+              <Switch
+                value={!settings.tc_confirm_skip}
+                onValueChange={async (val) => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  await updateSettings({ tc_confirm_skip: !val });
+                }}
+                trackColor={{ false: '#333344', true: '#6C63FF' }}
+                thumbColor={!settings.tc_confirm_skip ? '#FFFFFF' : '#888899'}
               />
             </View>
 

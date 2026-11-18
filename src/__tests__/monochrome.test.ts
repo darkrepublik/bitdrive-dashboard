@@ -33,6 +33,11 @@ describe('colorForMode', () => {
     }
   });
 
+  it('keeps the speed readout color (lime) in low-power mode instead of graying it', () => {
+    expect(colorForMode('#D4FF00', true)).toBe('#D4FF00'); // dark theme speed
+    expect(colorForMode('#7E9B00', true)).toBe('#7E9B00'); // light theme speed
+  });
+
   it('matches status hues case-insensitively', () => {
     expect(colorForMode('#ff1744', true)).toBe('#ff1744');
   });

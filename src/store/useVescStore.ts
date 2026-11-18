@@ -47,6 +47,8 @@ export interface VescSettings {
   keep_screen_awake?: boolean;
   use_gps_speed?: boolean;
   auto_record_logs?: boolean;
+  /** Skip the "saved permanently in the VESC" notice before changing traction control. */
+  tc_confirm_skip?: boolean;
   auto_connect_last_device?: boolean;
   use_gforce?: boolean;
   gforce_only_connected?: boolean;
@@ -172,6 +174,7 @@ const DEFAULT_SETTINGS: VescSettings = {
   low_power_mode: 'auto',
   use_gps_speed: false,
   auto_record_logs: false,
+  tc_confirm_skip: false,
   auto_connect_last_device: false,
   use_gforce: true,
   gforce_only_connected: true,

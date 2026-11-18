@@ -21,6 +21,8 @@ export const STATUS_HUES: ReadonlySet<string> = new Set([
   '#FF3D5A',
   '#D50000',
   '#00D4FF', // cold temperature
+  '#D4FF00', // speed readout (dark theme): must stay lime, not gray
+  '#7E9B00', // speed readout (light theme)
 ]);
 
 /** Converts a 6-digit hex color to its luminance-equivalent gray. Other formats pass through. */
