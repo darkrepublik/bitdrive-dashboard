@@ -15,6 +15,9 @@ import {
 import VescBLE from '../ble/VescBLE';
 import { setRefreshRateHint } from '../native/BitDriveDisplay';
 
+/** How often the OS battery state is re-read while the app is open. */
+const POWER_STATE_POLL_MS = 20000;
+
 export function useLowPowerMonitor(): void {
   const setting = useVescStore((s) => s.settings.low_power_mode ?? 'auto');
   const systemLowPower = useVescStore((s) => s.systemLowPower);
@@ -37,10 +40,12 @@ export function useLowPowerMonitor(): void {
         .catch(() => {});
 
     readPowerState();
-    // Battery events can be missed while the app is in the background, so re-read on resume.
+    // Battery events can be missed or arrive late, so also re-read on resume and periodically
+    // while the app is open. The read is a cheap sticky-intent query.
     const appStateSub = AppState.addEventListener('change', (next) => {
       if (next === 'active') readPowerState();
     });
+    const pollId = setInterval(readPowerState, POWER_STATE_POLL_MS);
 
     // Subscriptions may be missing on unsupported platforms (web, some test mocks).
     let powerSub: { remove?: () => void } | undefined;
@@ -59,6 +64,7 @@ export function useLowPowerMonitor(): void {
     return () => {
       mounted = false;
       appStateSub.remove();
+      clearInterval(pollId);
       powerSub?.remove?.();
       levelSub?.remove?.();
     };

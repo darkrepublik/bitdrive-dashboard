@@ -3,13 +3,15 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDisplayMeter } from '../hooks/useDisplayMeter';
 import { formatDisplayMeter } from '../utils/displayMeter';
 
 export const DisplayMeter: React.FC = () => {
   const { hz, fps } = useDisplayMeter(true);
+  const insets = useSafeAreaInsets();
   return (
-    <View pointerEvents="none" style={styles.badge}>
+    <View pointerEvents="none" style={[styles.badge, { top: (insets?.top || 0) + 6 }]}>
       <Text style={styles.text}>{formatDisplayMeter(hz, fps)}</Text>
     </View>
   );
@@ -18,7 +20,6 @@ export const DisplayMeter: React.FC = () => {
 const styles = StyleSheet.create({
   badge: {
     position: 'absolute',
-    top: 4,
     alignSelf: 'center',
     zIndex: 50,
     paddingHorizontal: 10,
