@@ -4,7 +4,21 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.40 (code 40) - [Current]
+## 📱 Version 1.0.41 (code 41) - [Current]
+**Release Date:** November 18, 2026  
+**Type:** Fully Monochrome Low-Power Mode
+
+### 🛠️ Changes Implemented:
+- **Modo Bajo Consumo en blanco y grises:**
+  - Con el modo activo, el dashboard muestra solo blanco y grises. Se eliminó la excepción de los colores de estado (temperatura, batería, zonas de RPM, LEDs, fallos) y la de la velocidad: todos se convierten a su gris equivalente.
+  - La conversión ahora también entiende colores `rgb()`, `rgba()` y `#RGB`.
+  - El indicador de conexión, el logo, el banner de fallos, la barra de controles rápidos (modos, TC y límites), el aviso de GPS y la barra de pestañas siguen la misma paleta.
+  - Con el modo apagado, todos los colores se ven como siempre.
+- **Nota:** en bajo consumo las alertas de temperatura o batería ya no se distinguen por color; las vibraciones de alerta se mantienen. Las pantallas de Ajustes, Dispositivos, Registros y las ventanas emergentes conservan sus colores.
+
+---
+
+## 📱 Version 1.0.40 (code 40)
 **Release Date:** November 18, 2026  
 **Type:** TC Notice Option & Speed Color Fix
 
