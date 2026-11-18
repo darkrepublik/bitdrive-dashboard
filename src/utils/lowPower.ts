@@ -16,26 +16,17 @@ export const LOW_POWER_POLL_HZ = 5;
 /** Dashboard UI update interval in low-power mode (10 updates per second). */
 export const LOW_POWER_UI_INTERVAL_MS = 100;
 
-/** Panel refresh-rate hint in low-power mode (Hz). */
+/**
+ * Panel refresh-rate hint in low-power mode (Hz).
+ * We always ask for the lowest practical rate and let Android snap it to what the panel
+ * supports: it does not report the real list to apps (Display.supportedModes shows only the
+ * physical modes). Measured on a Galaxy Z Fold 8 (Android 17, variable refresh): hints of
+ * 10, 15 and 1 Hz all resolve to 20 Hz, the lowest rate the display service exposes.
+ */
 export const LOW_POWER_REFRESH_HZ = 10;
 
 /** Panel refresh-rate hint to restore the system default. */
 export const NORMAL_REFRESH_HZ = 0;
-
-/** Lowest refresh rate worth requesting; panels rarely go below 10 Hz. */
-export const MIN_REFRESH_HZ = 10;
-
-/**
- * Picks the lowest panel rate at or above minHz from the supported list.
- * Falls back to minHz when the list is unknown. The vendor may still clamp it
- * (Samsung One UI floors app requests at 60 Hz on the Fold 8).
- */
-export function pickLowPowerRefreshRate(supported: number[] | undefined | null): number {
-  if (!supported || supported.length === 0) return MIN_REFRESH_HZ;
-  const candidates = supported.filter((r) => Number.isFinite(r) && r >= MIN_REFRESH_HZ);
-  if (candidates.length === 0) return MIN_REFRESH_HZ;
-  return Math.round(Math.min(...candidates) * 100) / 100;
-}
 
 /**
  * Decides whether low-power mode is active.

@@ -4,7 +4,20 @@ This document records the chronological development history, feature upgrades, b
 
 ---
 
-## 📱 Version 1.0.41 (code 41) - [Current]
+## 📱 Version 1.0.42 (code 42) - [Current]
+**Release Date:** November 18, 2026  
+**Type:** Lower Refresh Rate in Low-Power Mode
+
+### 🛠️ Changes Implemented:
+- **Frecuencia de pantalla más baja en bajo consumo:**
+  - En un Galaxy Z Fold 8 (Android 17, pantalla de refresco variable) medimos que la pantalla acepta frecuencias de hasta 20 Hz, pero la lista de modos que Android muestra a las apps solo incluye 60 y 120 Hz, por lo que la app se quedaba en 60 Hz.
+  - Ahora, con el modo bajo consumo activo, la app pide siempre la frecuencia más baja posible (10 Hz) y Android la ajusta al mínimo que soporta el panel (20 Hz en el Fold 8). Al desactivarse, vuelve la frecuencia normal del sistema.
+  - Pruebas en el Fold: peticiones de 40, 30 y 20 Hz se aplicaron tal cual y las de 15, 10 y 1 Hz quedaron en 20 Hz. La API por vista de Android 15 no tuvo efecto y no se usa.
+- **Nota:** los 1-10 Hz de las pantallas LTPO con la imagen estática los gestiona el sistema; las apps no pueden fijarlos.
+
+---
+
+## 📱 Version 1.0.41 (code 41)
 **Release Date:** November 18, 2026  
 **Type:** Fully Monochrome Low-Power Mode
 
