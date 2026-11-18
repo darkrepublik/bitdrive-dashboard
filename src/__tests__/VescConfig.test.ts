@@ -153,6 +153,13 @@ describe('VescConfig & Protocol Extensions', () => {
       adc: { multiEsc: 134, tc: 135, maxDiff: 136 },
       chuk: { multiEsc: 172, tc: 173, maxDiff: 174 },
     };
+    const FW_7_00 = { ...FW_6X, signature: 2384027283 }; // Spintend / VESC 7.00
+    const FW_7_DEV = {
+      signature: 2802465283, // vedderb/bldc master (7.x development)
+      ppm: { multiEsc: 74, tc: 75, maxDiff: 76 },
+      adc: { multiEsc: 131, tc: 132, maxDiff: 133 },
+      chuk: { multiEsc: 175, tc: 176, maxDiff: 177 },
+    };
     type Fw = typeof FW_6X;
 
     // Builds an APPCONF-shaped buffer for a firmware layout.
@@ -181,6 +188,8 @@ describe('VescConfig & Protocol Extensions', () => {
     it.each([
       ['6.x', FW_6X, [75, 132, 170]],
       ['5.03', FW_5_03, [71, 135, 173]],
+      ['7.00', FW_7_00, [75, 132, 170]],
+      ['7.x development', FW_7_DEV, [75, 132, 176]],
     ])(
       'patches only the tc bytes of the %s layout (PPM, ADC, Chuk) and round-trips',
       (_name, fw, expected) => {
@@ -209,6 +218,8 @@ describe('VescConfig & Protocol Extensions', () => {
     it('accepts APPCONF buffers of every supported firmware layout', () => {
       expect(validateAppConfTcLayout(makeAppConf(FW_6X))).toEqual({ ok: true });
       expect(validateAppConfTcLayout(makeAppConf(FW_5_03))).toEqual({ ok: true });
+      expect(validateAppConfTcLayout(makeAppConf(FW_7_00))).toEqual({ ok: true });
+      expect(validateAppConfTcLayout(makeAppConf(FW_7_DEV))).toEqual({ ok: true });
     });
 
     it('rejects an APPCONF with an unknown signature and reports it', () => {

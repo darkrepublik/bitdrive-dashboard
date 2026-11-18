@@ -557,7 +557,7 @@ const section = (multiEsc: number): AppConfTcSection => ({
 /**
  * APPCONF layouts by firmware signature (first 4 bytes of the payload). The offsets are
  * computed from `confgenerator_serialize_appconf` in the VESC firmware sources
- * (vedderb/bldc: 5.00-5.03 and 6.00-6.06). Each layout change bumps APPCONF_SIGNATURE,
+ * (vedderb/bldc: 5.00-5.03, 6.00-6.06, 7.00 and the 7.x development branch). Each layout change bumps APPCONF_SIGNATURE,
  * so an unknown signature means the offsets cannot be trusted and nothing is written.
  */
 const APPCONF_TC_LAYOUTS: Record<number, AppConfTcLayout> = {
@@ -566,6 +566,8 @@ const APPCONF_TC_LAYOUTS: Record<number, AppConfTcLayout> = {
   3733512279: { sections: [section(70), section(134), section(172)] }, // 5.03
   486554156: { sections: [section(74), section(131), section(169)] }, // 6.00 / 6.02
   2099347128: { sections: [section(74), section(131), section(169)] }, // 6.05 / 6.06
+  2384027283: { sections: [section(74), section(131), section(169)] }, // 7.00 (Spintend Ubox)
+  2802465283: { sections: [section(74), section(131), section(175)] }, // 7.x development (master)
 };
 
 /** Used only to read the tc flag when the signature is unknown (never to write). */
