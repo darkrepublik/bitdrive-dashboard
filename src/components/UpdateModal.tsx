@@ -11,6 +11,7 @@ import {
   ScrollView,
   Platform,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -64,9 +65,17 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ visible, updateInfo, o
     if (downloadedUri) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       setDownloadStatusText(t.installingUpdate);
-      const res = await BitDriveNative.installApk(downloadedUri);
-      if (res === 'PERMISSION_REQUIRED') {
-        setPermissionNeeded(true);
+      try {
+        const res = await BitDriveNative.installApk(downloadedUri);
+        if (res === 'PERMISSION_REQUIRED') {
+          setPermissionNeeded(true);
+        } else if (res !== 'INSTALL_LAUNCHED' && updateInfo.apkDownloadUrl) {
+          // Native installer unavailable: fall back to the browser download.
+          await Linking.openURL(updateInfo.apkDownloadUrl);
+        }
+      } catch (e) {
+        console.error('[UpdateModal] Install failed:', e);
+        setDownloadStatusText(null);
       }
       return;
     }

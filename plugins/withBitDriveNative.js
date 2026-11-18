@@ -92,7 +92,11 @@ function withNativeKotlinFiles(config) {
 
 // Native sources kept in the repo (plugins/native) so `expo prebuild` does not lose them.
 const DISPLAY_NATIVE_DIR = path.join(__dirname, 'native');
-const DISPLAY_NATIVE_FILES = ['BitDriveDisplayModule.kt', 'BitDrivePackage.kt'];
+const DISPLAY_NATIVE_FILES = [
+  'BitDriveDisplayModule.kt',
+  'BitDriveNativeModule.kt',
+  'BitDrivePackage.kt',
+];
 
 function withDisplayNativeModule(config) {
   return withDangerousMod(config, [

@@ -16,7 +16,7 @@ interface BitDriveNativeInterface {
     tempFet: string,
     connected: boolean,
   ): void;
-  canRequestPackageInstalls(): boolean;
+  canRequestPackageInstalls(): Promise<boolean>;
   openInstallPermissionSettings(): void;
   installApk(fileUri: string): Promise<string>;
 }
@@ -25,7 +25,7 @@ const noop: BitDriveNativeInterface = {
   startBackgroundService() {},
   stopBackgroundService() {},
   updateWidgetData() {},
-  canRequestPackageInstalls() {
+  async canRequestPackageInstalls() {
     return true;
   },
   openInstallPermissionSettings() {},

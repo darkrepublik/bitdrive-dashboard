@@ -8,7 +8,10 @@ import com.facebook.react.uimanager.ViewManager
 /** Registers the BitDrive native modules with React Native. */
 class BitDrivePackage : ReactPackage {
     override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> =
-        listOf(BitDriveDisplayModule(reactContext))
+        listOf(
+            BitDriveDisplayModule(reactContext),
+            BitDriveNativeModule(reactContext),
+        )
 
     override fun createViewManagers(
         reactContext: ReactApplicationContext,

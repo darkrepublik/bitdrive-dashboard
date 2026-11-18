@@ -10,6 +10,9 @@ export const CURRENT_APP_VERSION = appConfig.expo.version || '1.0.34';
 export const RELEASE_REPO = 'darkrepublik/BitDrive-Release';
 export const FALLBACK_RELEASE_REPO = 'darkrepublik/bitdrive-dashboard';
 
+/** Status returned by the JS no-op stub of BitDriveNative.installApk when the native module is missing. */
+export const NATIVE_STUB_STATUS = 'NOOP';
+
 export interface UpdateInfo {
   isAvailable: boolean;
   currentVersion: string;
@@ -173,6 +176,15 @@ export async function downloadAndInstallApk(
 
     // Launch native package installer
     const status = await BitDriveNative.installApk(result.uri);
+    if (status === NATIVE_STUB_STATUS) {
+      // The native module is not linked (JS fell back to its no-op stub), so nothing was
+      // launched. Don't fail silently: let the browser download/install the APK instead.
+      console.warn('[AppUpdater] Native installer unavailable, opening download in browser');
+      try {
+        await Linking.openURL(apkUrl);
+      } catch {}
+      return { success: false, status, localUri: result.uri };
+    }
     return { success: true, status, localUri: result.uri };
   } catch (err: any) {
     console.error('[AppUpdater] Direct download & install failed:', err);

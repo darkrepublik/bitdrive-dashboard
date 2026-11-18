@@ -47,7 +47,7 @@ Single Zustand store, the hub for all app state:
 - Multi-ESC: `polledEscIds` and `activeEscId` control which controller's data drives session/speed/haptics; `setPolledEscIds` auto-corrects `activeEscId` if it's no longer polled.
 
 ### Native bridge (`src/native/BitDriveNative.ts`)
-Thin wrapper around `NativeModules.BitDriveNative` (Android-only, module `com.bitdrive.dashboard.BitDriveNativeModule`, declared in `expo-module.config.json`). Provides `startBackgroundService`/`stopBackgroundService` (foreground service for background BLE) and `updateWidgetData`. Falls back to a no-op stub on platforms where the native module isn't present (iOS/web), so call sites can call it unconditionally.
+Thin wrapper around `NativeModules.BitDriveNative` (Android-only, classic RN module `com.bitdrive.dashboard.BitDriveNativeModule`, registered through `BitDrivePackage` in `MainApplication`; it is NOT an Expo Module, so it is not autolinked). Provides `startBackgroundService`/`stopBackgroundService` (foreground service for background BLE) and `updateWidgetData`. Falls back to a no-op stub on platforms where the native module isn't present (iOS/web), so call sites can call it unconditionally.
 
 ### Screens & components (`src/screens/`, `src/components/`)
 - **App.tsx** — entry point: loads custom fonts (Inter, JetBrains Mono, Orbitron, Chakra Petch, plus a local `Minecraft.ttf`) with a 10s timeout fallback, handles onboarding (`OnboardingScreen`, gated by `AsyncStorage` key `onboarding_done`), manages dark/light/AMOLED theming for `NavigationContainer`, controls `expo-keep-awake` based on settings, and auto-starts/stops `SessionLogger` recording based on `auto_record_logs` + connection state. Renders a bottom tab navigator: Dashboard, Devices, Logs, Settings.
